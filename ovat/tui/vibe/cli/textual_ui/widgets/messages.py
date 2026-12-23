@@ -356,9 +356,9 @@ class AssistantMessage(StreamingMessageBase):
         self.add_class("assistant-message")
 
     def compose(self) -> ComposeResult:
-        from textual.widgets import Markdown
+        from ovat.tui.widgets.growing_markdown import GrowingMarkdown
 
-        markdown = Markdown("")
+        markdown = GrowingMarkdown("")
         self._markdown = markdown
         yield markdown
 
@@ -393,9 +393,9 @@ class ReasoningMessage(ClickWithoutDragMixin, SpinnerMixin, StreamingMessageBase
                     classes="reasoning-collapsed-text",
                 )
                 yield self._status_text_widget
-            from textual.widgets import Markdown
+            from ovat.tui.widgets.growing_markdown import GrowingMarkdown
 
-            markdown = Markdown("", classes="reasoning-message-content")
+            markdown = GrowingMarkdown("", classes="reasoning-message-content")
             markdown.display = not self.collapsed
             self._markdown = markdown
             yield markdown
