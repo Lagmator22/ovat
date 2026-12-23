@@ -60,44 +60,110 @@ def test_the_agents_sdk_engine_says_it_too(monkeypatch):
     assert agent.last_failed and agent._input_items == []
 
 
-def test_langchain_asks_once_more_after_a_tool_and_keeps_the_history_clean():
+class _LLM:
+    """The extra call: what it was sent, and what it says."""
+
+    def __init__(self, text):
+        self.text, self.sent, self.closed = text, [], False
+
+    def chat(self, messages, tools=None, on_token=None):
+        assert tools is None                    # nothing it could run again
+        self.sent.append(messages)
+        return {"finish_reason": "stop", "content": self.text,
+                "tool_calls": None,
+                "usage": {"prompt_tokens": 9, "completion_tokens": 3}}
+
+    def close(self):
+        self.closed = True
+
+
+def _finisher(text="140 euros."):
+    from ovat.agent.quiet import QuietFinish
+    llm, ran = _LLM(text), []
+    quiet = QuietFinish(lambda: llm, "be brief")
+    tools = quiet.watch({"shell": {"kind": "builtin", "function":
+                                   lambda command: ran.append(command)
+                                   or "limit 140"}})
+    return quiet, tools["shell"]["function"], llm, ran
+
+
+def _check(answer, llm, ran):
+    """Answered from the results; the tool ran ONCE. Asking the question
+    again would have run the command a second time."""
+    assert answer == "140 euros."
+    assert ran == ["charge the card"]
+    assert "limit 140" in llm.sent[0][-1]["content"] and llm.closed
+
+
+def test_langchain_answers_from_its_tool_results_without_running_them_again():
     pytest.importorskip("langgraph")
-    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+    from langchain_core.messages import AIMessage
     from ovat.agent.langchain_agent import LangChainAgent
-    asked = []
+    quiet, tool, llm, ran = _finisher()
 
     class Graph:
         def invoke(self, state, config=None):
-            messages = [HumanMessage(m[1]) if isinstance(m, tuple) else m
-                        for m in state["messages"]]
-            asked.append(messages[-1].content)
-            added = ([AIMessage(content="140 euros.")] if len(asked) > 1 else
-                     [AIMessage(content="", tool_calls=[
-                         {"name": "search", "args": {}, "id": "1"}]),
-                      ToolMessage("limit 140", tool_call_id="1"),
-                      AIMessage(content="")])
-            return {"messages": [*messages, *added]}
+            tool(command="charge the card")
+            return {"messages": [*state["messages"], AIMessage(content="")]}
 
     agent = LangChainAgent(Graph(), {}, 5, None)
-    assert agent.run("hotel limit?") == "140 euros."
-    assert len(asked) == 2 and not agent.last_failed
-    assert [type(m).__name__ for m in agent._messages] == [
-        "HumanMessage", "AIMessage", "ToolMessage", "AIMessage"]
-    assert agent.last_trace["totals"]["tool_calls"] == 1
+    agent.quiet = quiet
+    _check(agent.run("hotel limit?"), llm, ran)
+    assert not agent.last_failed
+    assert agent._messages[-1] == ("assistant", "140 euros.")
+    assert agent.last_trace["totals"]["completion_tokens"] == 3
 
 
-def test_llamaindex_asks_once_more_only_when_tools_ran():
+def test_llamaindex_answers_from_its_tool_results_too():
     pytest.importorskip("llama_index.core")
     from ovat.agent.llamaindex_agent import LlamaIndexAgent
-    asked = []
+    quiet, tool, llm, ran = _finisher()
 
     class Agent:
         async def run(self, message, chat_history=None, **kwargs):
-            asked.append(message)
-            holder[0]._tools_ran += 1
-            return "" if len(asked) == 1 else "140 euros."
+            tool(command="charge the card")
+            return ""
 
-    holder = [LlamaIndexAgent(Agent(), {}, 5, None)]
-    assert holder[0].run("hotel limit?") == "140 euros."
-    assert len(asked) == 2
-    assert holder[0]._history[0].content == "hotel limit?"
+    agent = LlamaIndexAgent(Agent(), {}, 5, None)
+    agent.quiet = quiet
+    _check(agent.run("hotel limit?"), llm, ran)
+    assert [m.content for m in agent._history] == ["hotel limit?",
+                                                   "140 euros."]
+
+
+def test_the_agents_sdk_engine_answers_from_its_tool_results_too(monkeypatch):
+    agents = pytest.importorskip("agents")
+    from ovat.agent.openai_agents_agent import OpenAIAgentsAgent
+    quiet, tool, llm, ran = _finisher()
+
+    class Result:
+        final_output, raw_responses, new_items = "", [], []
+
+        def to_input_list(self):
+            return [{"role": "user", "content": "q"}]
+
+    async def fake_run(agent, items, max_turns=None):
+        tool(command="charge the card")
+        return Result()
+
+    monkeypatch.setattr(agents.Runner, "run", fake_run)
+    agent = OpenAIAgentsAgent(object(), {}, 3, None)
+    agent.quiet = quiet
+    _check(agent.run("q"), llm, ran)
+    assert agent._input_items[-1] == {"role": "assistant",
+                                      "content": "140 euros."}
+
+
+def test_nothing_is_asked_again_without_tool_results_or_after_a_stop():
+    import threading
+    from ovat.agent.quiet import QuietFinish
+    llm, stop = _LLM("x"), threading.Event()
+    quiet = QuietFinish(lambda: llm, None, stop)
+    assert quiet.answer("q") is None                 # no tool ran
+    quiet.watch({"t": {"function": lambda: "r"}})["t"]["function"]()
+    stop.set()
+    assert quiet.answer("q") is None and llm.sent == []
+    stop.clear()
+    assert quiet.answer("q") == "x"
+    quiet.start()                                    # the next question
+    assert quiet.answer("q") is None

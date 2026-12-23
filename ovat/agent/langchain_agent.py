@@ -11,7 +11,7 @@ import time
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
 from ovat.providers.backend import LLMBackend, http_timeout
-from ovat.text import ANSWER_NOW, NO_ANSWER, says_nothing
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -69,6 +69,8 @@ def _build_chat_model(config: WorkflowConfig):
 class LangChainAgent:
     """Adapter presenting a LangChain agent behind the ``AgentLoop`` interface."""
 
+    quiet = None            # agent/quiet.py, set by the factory
+
     def __init__(self, graph, tools: dict, max_iterations: int,
                  system_prompt: str | None, engine_name: str = "react"):
         self._graph = graph
@@ -91,27 +93,13 @@ class LangChainAgent:
         # cost. Empty until a run has finished.
         self.last_trace: dict = {}
 
-    def _ask_once_more(self, result: dict, new: list) -> tuple[dict, list]:
-        """The model used its tools and then said nothing: ask for the answer
-        once, as the native loop does. Neither the extra line nor the empty
-        reply stays in the messages."""
-        from langgraph.errors import GraphRecursionError
-
-        so_far = result["messages"][:-1]
-        try:
-            again = self._graph.invoke(
-                {"messages": [*so_far, ("user", ANSWER_NOW)]},
-                config={"recursion_limit": self._recursion_limit})
-        except GraphRecursionError:
-            return result, new
-        added = again["messages"][len(so_far) + 1:]
-        return {"messages": [*so_far, *added]}, [*new, *added]
-
     def run(self, user_message: str) -> str:
         """Run the LangChain agent for one message and return the final text."""
         from langgraph.errors import GraphRecursionError
 
         self.last_failed = False
+        if self.quiet is not None:
+            self.quiet.start()
         started = time.monotonic()
         try:
             result = self._graph.invoke(
@@ -133,15 +121,19 @@ class LangChainAgent:
         # added: one AIMessage per model call, one ToolMessage per tool that
         # actually ran.
         new = result["messages"][len(self._messages) + 1:]
-        if (_quiet(result["messages"][-1])
-                and any(getattr(m, "type", None) == "tool" for m in new)):
-            result, new = self._ask_once_more(result, new)
+        messages, calls = result["messages"], _usage_per_call(new)
+        answer = getattr(messages[-1], "content", str(messages[-1]))
+        if (isinstance(answer, str) and says_nothing(answer)
+                and self.quiet is not None):
+            finished = self.quiet.answer(user_message)
+            if finished is not None:
+                answer = finished
+                messages = [*messages[:-1], ("assistant", finished)]
+                calls.append(self.quiet.usage)
         self.last_trace = framework_trace(
-            self.engine_name, _usage_per_call(new),
+            self.engine_name, calls,
             sum(1 for m in new if getattr(m, "type", None) == "tool"),
             False, started)
-        final = result["messages"][-1]
-        answer = getattr(final, "content", str(final))
         if isinstance(answer, str) and says_nothing(answer):
             # A blank answer was shown as one. History stays as it was, as
             # for any failed run.
@@ -150,13 +142,8 @@ class LangChainAgent:
             return NO_ANSWER
         # The graph returns the FULL message list (input plus everything new),
         # so storing it back is the whole memory update.
-        self._messages = result["messages"]
+        self._messages = messages
         return answer
-
-
-def _quiet(message) -> bool:
-    content = getattr(message, "content", None)
-    return isinstance(content, str) and says_nothing(content)
 
 
 def build_react_agent(config: WorkflowConfig, tools: dict,

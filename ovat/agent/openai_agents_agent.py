@@ -131,6 +131,8 @@ def _trace_parts(run) -> tuple[list, int]:
 class OpenAIAgentsAgent:
     """Adapter presenting an OpenAI Agents SDK agent behind the ``AgentLoop`` interface."""
 
+    quiet = None            # agent/quiet.py, set by the factory
+
     def __init__(self, agent, tools: dict, max_iterations: int,
                  system_prompt: str | None,
                  engine_name: str = "openai-agents"):
@@ -183,6 +185,8 @@ class OpenAIAgentsAgent:
 
         from agents.exceptions import MaxTurnsExceeded, ModelBehaviorError
 
+        if self.quiet is not None:
+            self.quiet.start()
         self.last_failed = False
         started = time.monotonic()
         try:
@@ -216,12 +220,19 @@ class OpenAIAgentsAgent:
                     f"Naming them in agent.system_prompt usually helps; the "
                     f"native engine also recovers near-miss names itself.")
         answer = str(getattr(result, "final_output", result) or "").strip()
+        finished = (self.quiet.answer(user_message)
+                    if says_nothing(answer) and self.quiet is not None
+                    else None)
         # A blank answer is a failed run, and leaves the history as it was.
-        self.last_failed = says_nothing(answer)
+        self.last_failed = says_nothing(finished or answer)
         self._record(result, started)
         if self.last_failed:
             return NO_ANSWER
         self._input_items = result.to_input_list()
+        if finished is not None:
+            self._input_items.append({"role": "assistant",
+                                      "content": finished})
+            return finished
         return answer
 
     def _record(self, outcome, started: float) -> None:

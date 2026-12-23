@@ -615,6 +615,12 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
         if select_tools is not None:
             tools = select_tools(tools)
         tools = observe_tools(tools, events)
+        quiet = None
+        if agent_type != "native":
+            from ovat.agent.quiet import QuietFinish
+            quiet = QuietFinish(lambda: build_llm(config),
+                                config.agent.system_prompt, events.stop)
+            tools = quiet.watch(tools)
 
         subagent_runner = next((t["runner"] for t in tools.values()
                                 if t.get("runner") is not None), None)
@@ -624,6 +630,8 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
             agent.mcp_servers = mcp_servers
             agent.events = events
             agent.retriever = retriever
+            if quiet is not None:
+                agent.quiet = quiet
             if llm is not None and not hasattr(agent, "llm"):
                 agent.llm = llm
             if subagent_runner is not None:

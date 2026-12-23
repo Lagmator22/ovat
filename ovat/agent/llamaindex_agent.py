@@ -89,6 +89,8 @@ def _usage_of(raw) -> tuple:
 class LlamaIndexAgent:
     """Adapter exposing a LlamaIndex ``FunctionAgent`` behind the ``AgentLoop`` API."""
 
+    quiet = None            # agent/quiet.py, set by the factory
+
     def __init__(self, agent, tools: dict, max_iterations: int,
                  system_prompt: str | None, engine_name: str = "llamaindex"):
         self._agent = agent
@@ -143,6 +145,8 @@ class LlamaIndexAgent:
 
         self.last_failed = False
         self._calls, self._tools_ran = [], 0
+        if self.quiet is not None:
+            self.quiet.start()
         started = time.monotonic()
         try:
             return self._run_loop(self._arun(user_message))
@@ -171,12 +175,10 @@ class LlamaIndexAgent:
 
     async def _arun(self, user_message: str) -> str:
         text = await self._ask(user_message)
-        if says_nothing(text) and self._tools_ran:
-            # Used its tools, then said nothing: once more, as the native
-            # loop does. This engine does not hand back the tool results, so
-            # the question is asked again with the line added.
-            text = await self._ask(f"{user_message}\n\nUse your tools, then "
-                                   f"write the answer in words.")
+        if says_nothing(text) and self.quiet is not None:
+            text = self.quiet.answer(user_message) or ""
+            if text:
+                self._calls.append(self.quiet.usage)
         if says_nothing(text):
             self.last_failed = True
             return NO_ANSWER
