@@ -229,6 +229,7 @@ def test_a_device_this_machine_does_not_show_is_a_warning(
         "name": "m", "device": device, "ovms_url": url}))
     assert row.status == status
     assert ("driver" in row.detail) == (status == "warn")
+    assert len(row.detail) <= 76
 
 
 def test_the_routing_line_fits_the_doctor_table():
@@ -237,8 +238,9 @@ def test_the_routing_line_fits_the_doctor_table():
     from ovat.cli.diagnostics import check_device_routing
     from ovat.config.workflow import WorkflowConfig
 
-    config = WorkflowConfig(model={"name": "m", "device": "GPU"})
-    assert len(check_device_routing(config).detail) <= 76
+    for device in ("GPU", "NPU"):           # seen on this machine or not
+        config = WorkflowConfig(model={"name": "m", "device": device})
+        assert len(check_device_routing(config).detail) <= 76
 
 
 def test_doctor_warns_when_a_declared_tool_has_no_model_on_disk(tmp_path, monkeypatch):

@@ -126,11 +126,11 @@ def check_device_routing(config=None) -> Check:
                 and not any(d.split(".")[0] == wanted
                             for d in summary["available"])):
             # Green here, and then `ovat serve` ended with "device not
-            # registered": on Linux the driver is a separate install.
+            # registered": on Linux the driver is a separate install. Within
+            # the 76 columns, so the advice above it gives way.
             return Check("Device routing", WARN,
-                         f"the workflow asks for {wanted}, and OpenVINO does "
-                         f"not see one. Install its driver (links in the "
-                         f"README), or set model.device: CPU  ·  {detail}")
+                         f"{configured}; no {wanted} seen: install its driver "
+                         f"or use CPU")
     return Check("Device routing", OK, detail)
 
 
