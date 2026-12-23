@@ -24,8 +24,21 @@ from ovat.a2a.policy import Admission, Ask
 from ovat.agent.events import TOOL_STARTED, Event, describe
 from ovat.agent.factory import close_agent
 from ovat.config.workflow import A2AServerConfig
+from ovat.text import strip_thinking
 
 log = logging.getLogger(__name__)
+
+
+def _answer_only(answer: str) -> str:
+    """What a remote caller gets: the answer, never the model's reasoning.
+
+    The agent's own session keeps the raw reply (the CLI and the TUI split it
+    for display), so a thinking model's whole monologue went out over the
+    wire, system prompt remarks included."""
+    if not answer:
+        return answer
+    return strip_thinking(answer) or (
+        "The model used its whole reply on reasoning and wrote no answer.")
 
 
 class Reporter(Protocol):
@@ -424,7 +437,7 @@ class A2AService:
                     try:
                         answer = agent.run(task.text)
                         counted = True
-                        return agent, answer
+                        return agent, _answer_only(answer)
                     finally:
                         agent.events.approver = old_approver
                         unsubscribe()

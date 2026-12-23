@@ -323,6 +323,20 @@ def test_an_exception_is_failed_without_its_text():
     assert "secret" not in text and "devcloud" not in text
 
 
+@pytest.mark.parametrize("raw, sent", [
+    ("<think>the system prompt says be brief</think>\n\n4", "4"),
+    # Qwen3's template opens the block in the prompt: no opening tag here
+    ("the system prompt says be brief\n</think>\n\n4", "4"),
+    ("<think>cut off while reas",
+     "The model used its whole reply on reasoning and wrote no answer.")])
+def test_a_remote_caller_never_gets_the_models_reasoning(raw, sent):
+    """Seen live with Qwen3-14B: the caller of a served agent read the whole
+    monologue, ending in a stray </think>, before the answer."""
+    svc, _ = _service(lambda: FakeAgent(answer=raw))
+    rec = _run(svc, _task())
+    assert next(c for c in rec.calls if c[0] == "answer")[1] == sent
+
+
 def test_a_refusal_builds_nothing_and_is_only_rejected(tmp_path):
     audit = AuditLog(tmp_path / "audit.jsonl")
     svc, built = _service(admission=RefuseAll(), audit=audit)
