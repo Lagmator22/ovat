@@ -408,18 +408,6 @@ Markdown {
             margin-top: 0;
         }
     }
-
-    &.no-separator .user-message-separator {
-        display: none;
-    }
-
-    &.follows-user {
-        margin-top: 0;
-
-        .user-message-wrapper {
-            margin-top: 0;
-        }
-    }
 }
 
 .user-message-wrapper {

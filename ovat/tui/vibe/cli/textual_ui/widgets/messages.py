@@ -227,12 +227,6 @@ class UserMessage(Static):
 
         self.remove_class("pending")
 
-    def set_show_separator(self, show: bool) -> None:
-        self.set_class(not show, "no-separator")
-
-    def set_follows_previous(self, follows: bool) -> None:
-        self.set_class(follows, "follows-user")
-
 
 class QueueHeaderMessage(Static):
     DEFAULT_LABEL = "» Queued"

@@ -839,7 +839,6 @@ class VibeApp(App):  # noqa: PLR0904
                 queue_item_id
             ),
             resume_turn_queue=lambda: self.app_server.resume_turn_queue(),
-            steer_turn=self._steer_queue_prompts,
             steer_queued_turn=self._steer_queued_turn,
             refresh_session_state=lambda: self.app_server.refresh_state(),
             turn_has_started=self._queued_turn_has_started,
@@ -909,24 +908,6 @@ class VibeApp(App):  # noqa: PLR0904
     ) -> PublicQueuedTurn | None:
         return await self.app_server.replace_queued_turn(
             queue_item_id, content, images=images, message_entry_id=message_entry_id
-        )
-
-    async def _steer_queue_prompts(
-        self,
-        content: str,
-        images: list[ImageAttachment] | None = None,
-        client_message_id: str | None = None,
-    ) -> None:
-        # Fail closed when the turn already ended: inject_user_context would
-        # otherwise write idle session context and steer_pending would drop the
-        # queue. Raising here re-enqueues the block as the next turn.
-        await self.app_server.inject_user_context(
-            content,
-            as_message=True,
-            inject_invoked_skill=True,
-            images=images,
-            client_message_id=client_message_id,
-            require_active_turn=True,
         )
 
     async def _steer_queued_turn(
@@ -2086,12 +2067,9 @@ class VibeApp(App):  # noqa: PLR0904
             return False
         if not self._queue.has_removable or not self.app_server.turn_active:
             return False
-        unified = self.app_server.state.session.harness == "unified"
-        expected_turn_id: str | None = None
-        if unified:
-            expected_turn_id = self.app_server.active_turn_id
-            if expected_turn_id is None:
-                return False
+        expected_turn_id = self.app_server.active_turn_id
+        if expected_turn_id is None:
+            return False
         try:
             return await self._queue.steer_pending(expected_turn_id=expected_turn_id)
         except AppServerResponseError as error:

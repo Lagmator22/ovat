@@ -1258,6 +1258,83 @@ def test_ctrl_enter_steers_a_waiting_prompt_into_the_running_turn():
     run(go())
 
 
+def test_prompts_typed_while_busy_each_get_their_own_turn():
+    """They were folded into one turn: two questions, one answer. And a
+    waiting `@name task` behind another prompt no longer began the text, so
+    it went to the main model instead of that subagent."""
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "@researcher find it")
+            await say(pilot, "third")
+            await until(pilot, lambda: "third" in screen_text(app))
+            assert fake.asked == ["first"]
+            fake.turn_gate.set()
+            await until(pilot, lambda: "third" in fake.asked
+                        and not app._is_busy())
+            assert [a for a in fake.asked if a in ("first", "second", "third")
+                    ] == ["first", "second", "third"]
+            assert fake.subagent_calls == [("researcher", "find it")]
+            assert not app._queue and app._queue.header is None
+            # every prompt is a message of its own, so rewind can reach it
+            ids = [w.history_entry_id for w in app.query(UserMessage)]
+            assert len(set(ids)) == 4 and None not in ids
+    run(go())
+
+
+def test_ctrl_enter_takes_the_oldest_waiting_prompt_and_leaves_the_rest():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "third")
+            await until(pilot, lambda: len(app._queue) == 2)
+            await pilot.press("ctrl+enter")
+            await until(pilot, lambda: fake.steered == ["second"])
+            await until(pilot, lambda: len(app._queue) == 1)
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.asked == ["first", "third"])
+    run(go())
+
+
+def test_ctrl_c_takes_back_only_the_last_waiting_prompt():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "third")
+            await until(pilot, lambda: len(app._queue) == 2
+                        and app._queue.has_removable)
+            assert await app._queue.pop_last()
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.asked == ["first", "second"])
+            await pilot.pause(0.3)
+            assert fake.asked == ["first", "second"]
+    run(go())
+
+
+def test_after_esc_the_waiting_prompts_are_held_until_enter():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "third")
+            await until(pilot, lambda: len(app._queue) == 2)
+            await pilot.press("escape")
+            await until(pilot, lambda: app._queue.paused)
+            assert fake.asked == ["first"]
+            fake.turn_gate.set()
+            await pilot.press("enter")
+            await until(pilot, lambda: fake.asked == ["first", "second",
+                                                      "third"])
+    run(go())
+
+
 def test_ctrl_enter_on_a_framework_engine_says_why_and_the_prompt_still_runs():
     async def go():
         async with running(hold_turn=True, native=False) as (
