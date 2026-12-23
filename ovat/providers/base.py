@@ -44,6 +44,12 @@ class RetrieverProvider(ABC):
     def retrieve(self, query: str, top_k: int = 5) -> list[dict]:
         ...
 
+    def forget(self, sources: list[str]) -> None:
+        """Drop everything stored for these sources (files that were deleted
+        or emptied). A no-op for a backend that cannot, which then keeps
+        answering from them, as every backend did before this existed."""
+        return None
+
     def close(self) -> None:
         """Release any underlying database connections or file handles.
 

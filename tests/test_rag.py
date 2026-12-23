@@ -671,3 +671,69 @@ def test_record_index_writes_manifest_atomically(tmp_path, monkeypatch):
     indexer.record_index(db, {"a.md": {"path": str(doc), "mtime": 1.0}})
     assert calls == [db + indexer.MANIFEST_SUFFIX]
 
+
+
+def _both_retrievers(tmp_path):
+    """The two stores behind one socket: both must forget the same way."""
+    from ovat.providers.retriever_memory import InMemoryRetrieverProvider
+    from ovat.providers.retriever_sqlitevec import SQLiteVecRetrieverProvider
+    yield InMemoryRetrieverProvider(embedder=FakeEmbedder())
+    yield SQLiteVecRetrieverProvider(embedder=FakeEmbedder(), dim=384,
+                                     db_path=str(tmp_path / "v.db"))
+
+
+def test_reindexing_removes_what_a_deleted_or_emptied_file_left_behind(
+        tmp_path):
+    """The index kept answering from files that were gone, because only the
+    files found were ever replaced."""
+    import pytest
+    pytest.importorskip("sqlite_vec")
+    from ovat.rag.indexer import index_folder, record_index, removed_sources
+
+    for n, retriever in enumerate(_both_retrievers(tmp_path)):
+        docs = tmp_path / f"docs{n}"
+        docs.mkdir()
+        (docs / "keep.md").write_text("the policy is twenty days",
+                                      encoding="utf-8")
+        (docs / "gone.md").write_text("secret launch codes live here",
+                                      encoding="utf-8")
+        (docs / "emptied.md").write_text("old claim about the npu",
+                                         encoding="utf-8")
+        db = str(tmp_path / f"index{n}.db")
+        first = index_folder(str(docs), retriever)
+        record_index(db, first["indexed"])
+        before = {r["source"].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+                  for r in retriever.retrieve("launch codes npu", top_k=9)}
+        assert before == {"keep.md", "gone.md", "emptied.md"}
+
+        (docs / "gone.md").unlink()
+        (docs / "emptied.md").write_text("", encoding="utf-8")
+        second = index_folder(str(docs), retriever)
+        gone = removed_sources(db, str(docs), second["indexed"])
+        assert [g.rsplit("/", 1)[-1].rsplit("\\", 1)[-1] for g in gone] == [
+            "emptied.md", "gone.md"]
+        still = {r["source"].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+                 for r in retriever.retrieve("launch codes npu", top_k=9)}
+        assert still == {"keep.md", "gone.md", "emptied.md"}  # the old bug
+        retriever.forget(gone)
+        record_index(db, second["indexed"], removed=gone)
+
+        left = {r["source"].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+                for r in retriever.retrieve("launch codes npu", top_k=9)}
+        assert left == {"keep.md"}
+        # and they are not reported again next time
+        assert removed_sources(db, str(docs), second["indexed"]) == []
+        retriever.close()
+
+
+def test_a_run_over_one_folder_does_not_forget_another_folders_files(tmp_path):
+    from ovat.rag.indexer import index_folder, record_index, removed_sources
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    (a / "one.md").write_text("alpha", encoding="utf-8")
+    (b / "two.md").write_text("beta", encoding="utf-8")
+    db = str(tmp_path / "i.db")
+    record_index(db, index_folder(str(a), _NullRetriever())["indexed"])
+    record_index(db, index_folder(str(b), _NullRetriever())["indexed"])
+    again = index_folder(str(a), _NullRetriever())
+    assert removed_sources(db, str(a), again["indexed"]) == []

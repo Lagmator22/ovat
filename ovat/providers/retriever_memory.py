@@ -106,6 +106,13 @@ class InMemoryRetrieverProvider(RetrieverProvider):
         self._vectors = (self._vectors[keep] if keep and self._vectors is not None
                          else None)
 
+    def forget(self, sources: list[str]) -> None:
+        """Remove what was held for each of these sources."""
+        with self._write_lock:
+            self._check_open()
+            for source in dict.fromkeys(sources):
+                self._forget_source(source)
+
     def add(self, texts: list[str], sources: list[str] | None = None) -> None:
         """Embed each text and hold the vector + text + optional source.
 

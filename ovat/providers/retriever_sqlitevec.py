@@ -130,6 +130,14 @@ class SQLiteVecRetrieverProvider(RetrieverProvider):
             self.db.executemany("DELETE FROM docs WHERE rowid = ?", [(r,) for r in rowids])
         self.db.execute("DELETE FROM chunks WHERE source = ?", (source,))
 
+    def forget(self, sources: list[str]) -> None:
+        """Remove what was stored for each of these sources, in one commit."""
+        with self._write_lock:
+            self._check_open()
+            for source in dict.fromkeys(sources):
+                self._forget_source(source)
+            self.db.commit()
+
     def add(self, texts: list[str], sources: list[str] | None = None) -> None:
         """Embed each text and store the vector + text + optional source.
 

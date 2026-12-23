@@ -853,7 +853,8 @@ def index(
     chunks. After this, `ovat run` can answer questions from those documents.
     """
     from ovat.agent.factory import build_rag
-    from ovat.rag.indexer import index_folder, iter_text_files, record_index
+    from ovat.rag.indexer import (index_folder, iter_text_files, record_index,
+                                  removed_sources)
 
     cfg = _load_config(config)
     if cfg.rag is None:
@@ -924,6 +925,12 @@ def index(
                 size=cfg.rag.chunk.size, overlap=cfg.rag.chunk.overlap,
                 on_progress=tick,
             )
+        # Files that were deleted or emptied since the last run: take their
+        # chunks out, or the index keeps answering from them.
+        gone = removed_sources(cfg.rag.retriever.db_path, folder,
+                               summary["indexed"])
+        if gone:
+            retriever.forget(gone)
     except FileNotFoundError as exc:
         rprint(f"[red]{esc(exc)}[/red]")
         raise typer.Exit(code=1)
@@ -931,9 +938,13 @@ def index(
         # Close the vector store so every chunk is flushed to the .db file and
         # its lock is released, even when indexing fails halfway.
         retriever.close()
-    record_index(cfg.rag.retriever.db_path, summary["indexed"])
+    record_index(cfg.rag.retriever.db_path, summary["indexed"], removed=gone)
     rprint(f"[green]Indexed[/green] {summary['chunks']} chunks "
            f"from {summary['files']} files.")
+    if gone:
+        rprint(f"[yellow]Removed[/yellow] {len(gone)} file"
+               f"{'' if len(gone) == 1 else 's'} that no longer exist or are "
+               f"empty from the index.")
 
 
 def _trust_after_init(written: str) -> None:
