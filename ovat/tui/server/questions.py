@@ -49,8 +49,20 @@ class Questions:
 
     # ---- the broker asks -------------------------------------------------------
 
+    def _broker_finished(self, request: QuestionRequest) -> None:
+        """The broker ended a question nobody answered (timeout, turn or
+        subagent cancelled); close it on the server's own loop."""
+        try:
+            self._ctx.loop.call_soon_threadsafe(
+                self.cancel, f"{PREFIX}{request.id}",
+                "No answer was given, so the agent was told nobody answered",
+                True)
+        except RuntimeError:
+            pass                    # the loop is closed: the server is gone
+
     def request(self, request: QuestionRequest) -> None:
         ctx = self._ctx
+        ctx.agent.questions.on_finish = self._broker_finished
         projector = ctx.projector
         broker = ctx.agent.questions
         if projector is None or ctx.rpc is None:
@@ -148,7 +160,8 @@ class Questions:
 
     # ---- the question went away ------------------------------------------------
 
-    def cancel(self, callback_id: str, reason: str) -> None:
+    def cancel(self, callback_id: str, reason: str,
+               resume: bool = False) -> None:
         record = self._open.pop(callback_id, None)
         if record is None:
             return
@@ -156,6 +169,9 @@ class Questions:
         self._ctx.agent.questions.resolve(record.request.id, None)
         self._ctx.projector.close_callback(callback_id, {
             "status": "cancelled", "reason": reason})
+        if resume and self._ctx.turns.active_id and not self._open:
+            self._ctx.projector.set_status({
+                "type": "running", "activeTurnId": self._ctx.turns.active_id})
 
     def cancel_all(self, reason: str) -> None:
         for callback_id in list(self._open):

@@ -72,6 +72,7 @@ from ovat.tui.vibe.app_server.models import (
     ImageAttachment,
     MCPSourceKind,
     MentionStats,
+    OpenCallbackState,
     PathGrantScope,
     PreparedPrompt,
     PublicCallbackEntry,
@@ -2713,7 +2714,14 @@ class VibeApp(App):  # noqa: PLR0904
         callback = self._active_callback
         if callback is None:
             return
-        await self.app_server.respond_to_callback(callback.callback_id, output)
+        try:
+            await self.app_server.respond_to_callback(callback.callback_id, output)
+        except AppServerResponseError as exc:
+            # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
+            # The server closed it first (a timeout, a cancelled turn). Not an
+            # error for the person; before, it went uncaught and ended the TUI.
+            if exc.error.code is not ProtocolErrorCode.CALLBACK_CLOSED:
+                raise
         if self._active_callback is callback:
             self._active_callback = None
             if self._pending_callbacks:
@@ -2723,6 +2731,32 @@ class VibeApp(App):  # noqa: PLR0904
                 self._loading_widget.end_action_required()
             self._on_busy_state_changed(self._agent_job_active())
             await self._switch_to_input_app()
+
+    async def _drop_callback_the_server_closed(
+        self, entry: PublicCallbackEntry
+    ) -> None:
+        # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
+        # The server can settle a callback on its own (an approval that timed
+        # out, a turn that ended). Without this the panel stayed on screen and
+        # an answer typed into it hit a closed callback.
+        if isinstance(entry.state, OpenCallbackState):
+            return
+        self._pending_callbacks = deque(
+            pending
+            for pending in self._pending_callbacks
+            if pending.callback_id != entry.callback_id
+        )
+        active = self._active_callback
+        if active is None or active.callback_id != entry.callback_id:
+            return
+        self._active_callback = None
+        if self._pending_callbacks:
+            await self._show_callback(self._pending_callbacks.popleft())
+            return
+        if self._loading_widget is not None:
+            self._loading_widget.end_action_required()
+        self._on_busy_state_changed(self._agent_job_active())
+        await self._switch_to_input_app()
 
     async def _handle_turn_error(self, *, cancelled: bool = False) -> None:
         if self._loading_widget and self._loading_widget.parent:
@@ -2762,6 +2796,10 @@ class VibeApp(App):  # noqa: PLR0904
             await self._queue.steering_history_added(event.entry.id)
         if isinstance(event, HistoryEntryAdded | HistoryEntryUpdated):
             self._remember_subagent_instruction(event.entry)
+        if isinstance(event, HistoryEntryUpdated) and isinstance(
+            event.entry, PublicCallbackEntry
+        ):
+            await self._drop_callback_the_server_closed(event.entry)
         self._track_narrator_event(event)
         if isinstance(
             event,

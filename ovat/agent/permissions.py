@@ -116,6 +116,10 @@ class ApprovalBroker:
                  always: Iterable[str] = (),
                  on_always: Callable[[str], None] | None = None):
         self.on_request = on_request
+        # Called (on the thread that ended it) when a request ends with no one
+        # answering: the wait timed out, or the turn or a subagent was
+        # cancelled. A UI that is still showing the question can close it.
+        self.on_finish: Callable[[ApprovalRequest], None] | None = None
         self.timeout = timeout
         self.auto_approve = False            # /yolo: every ask is a yes
         # Tools a person said "always allow" to, in this project: loaded from
@@ -177,7 +181,7 @@ class ApprovalBroker:
             request = self._open.get(request_id)
         if request is None:
             return False
-        return self._finish(request, decision)
+        return self._finish(request, decision, by_person=True)
 
     def cancel_all(self) -> None:
         """Deny everything still open (the turn was cancelled)."""
@@ -204,10 +208,16 @@ class ApprovalBroker:
         with self._lock:
             self._session_allowed.clear()
 
-    def _finish(self, request: ApprovalRequest, decision: str) -> bool:
+    def _finish(self, request: ApprovalRequest, decision: str,
+                by_person: bool = False) -> bool:
         with self._lock:
             if self._open.pop(request.id, None) is None:
                 return False
         request.decision = decision
         request._done.set()
+        if not by_person and self.on_finish is not None:
+            try:
+                self.on_finish(request)
+            except Exception:
+                pass            # the UI's notice must never break the agent
         return True
