@@ -2676,6 +2676,11 @@ class VibeApp(App):  # noqa: PLR0904
                 )
                 loading.begin_action_required(status)
             await self._wait_for_typing_pause()
+            if self._active_callback is not callback:
+                # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See
+                # NOTICE. The server closed it while the client waited for a
+                # pause in the typing: do not open a panel nobody can answer.
+                return
             self._terminal_notifier.notify(NotificationContext.ACTION_REQUIRED)
             match callback.detail:
                 case ApprovalCallbackDetail() as detail:

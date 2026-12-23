@@ -268,7 +268,9 @@ def test_answering_an_approval_the_broker_already_closed_does_not_crash(
     run(go())
 
 
-def test_an_approval_that_timed_out_closes_its_panel_by_itself(monkeypatch):
+@pytest.mark.parametrize("timeout", [0.4, 0.01])
+def test_an_approval_that_timed_out_closes_its_panel_by_itself(
+        monkeypatch, timeout):
     from ovat.tui.vibe.cli.textual_ui.widgets import approval_app
     from ovat.tui.vibe.cli.textual_ui.widgets.approval_app import ApprovalApp
     monkeypatch.setattr(approval_app, "_INPUT_GRACE_PERIOD_S", 0.0)
@@ -276,15 +278,18 @@ def test_an_approval_that_timed_out_closes_its_panel_by_itself(monkeypatch):
     async def go():
         async with running(approval={"task": "t"}) as (
                 app, pilot, fake, handle):
-            fake.broker.timeout = 0.4
+            fake.broker.timeout = timeout
             await say(pilot, "q")
-            await until(pilot, lambda: app.query(ApprovalApp), app=app)
             await until(pilot, lambda: fake.approved is not None,
                         timeout=5, app=app)
             # nobody pressed anything: the panel must not wait for a person
             # to answer a question the agent has already given up on
             await until(pilot, lambda: not app.query(ApprovalApp),
                         timeout=5, app=app)
+            # and it does not open late, after the client was already told
+            await pilot.pause(1.5)
+            assert not app.query(ApprovalApp)
+            assert app._active_callback is None
     run(go())
 
 
