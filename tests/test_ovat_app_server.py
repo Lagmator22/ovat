@@ -3790,3 +3790,27 @@ def test_image_only_turn_pasted_file_and_queued_image(tmp_path, monkeypatch):
         run(go())
     finally:
         pasted_img.unlink(missing_ok=True)
+
+
+def test_the_folder_of_the_workflow_that_is_running_is_not_called_ignored(
+        tmp_path, monkeypatch):
+    """`ovat agent workflow.yml` in a new folder loaded the file and then
+    warned that the folder was "being ignored"."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "workflow.yml").write_text("model: {name: m}\n")
+
+    monkeypatch.chdir(project)
+
+    async def dirs(workflow):
+        async with served(workflow=workflow) as (
+                session, handle, fake):
+            r = session.resources.workspace
+            return (await r.untrusted_config_dirs()).dirs
+
+    assert asyncio.run(dirs(str(project / "workflow.yml"))) == []
+    assert asyncio.run(dirs("workflow.yml")) == []
+    # nothing loaded from here: the warning is right
+    assert asyncio.run(dirs("other.yml")) == [str(project.resolve())]

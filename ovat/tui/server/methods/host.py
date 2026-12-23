@@ -133,6 +133,13 @@ async def trust_decision(ctx, params: WorkspaceTrustDecisionParams):
 async def untrusted_config(ctx, params: WorkspaceUntrustedConfigParams):
     cwd = _target_cwd(ctx, params.cwd)
     dirs, settings_path = trust.untrusted_config_dirs(cwd)
+    # A workflow the person named on the command line IS loaded, trusted
+    # folder or not. Saying its folder "is being ignored" under a banner that
+    # lists its tools was wrong, and it was the first thing they read.
+    loaded = getattr(ctx.agent, "workflow", None)
+    if loaded:
+        running = (Path(cwd) / loaded).resolve()
+        dirs = [d for d in dirs if Path(d) / "workflow.yml" != running]
     return WorkspaceUntrustedConfigResponse(dirs=dirs, settings_path=settings_path)
 
 

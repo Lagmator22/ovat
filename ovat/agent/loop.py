@@ -427,10 +427,11 @@ class AgentLoop:
                             "enable_thinking: false on an api subagent) or "
                             "raise max_tokens. This is NOT a tool_parser "
                             "problem.")
-                    hint = (" This is usually a tool_parser that does not "
-                            "match the model (Qwen3.5 needs qwen3coder, "
-                            "Qwen3 needs hermes3), which can swallow the "
-                            "reply rather than pass it on." if self.tools
+                    hint = (" Ask again. If it keeps happening, the model "
+                            "may be too small to use tools (Qwen3.5-0.8B "
+                            "does this; a 4B one does not), or model."
+                            "tool_parser does not match it (Qwen3.5 needs "
+                            "qwen3coder, Qwen3 needs hermes3)." if self.tools
                             else "")
                     return _finish(
                         "Error: the model returned no answer. Its reply "
