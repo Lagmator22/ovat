@@ -120,11 +120,9 @@ class LlamaIndexAgent:
         return self._loop.run_until_complete(coro)
 
     def close(self) -> None:
-        if self._loop is not None and not self._loop.is_closed():
-            try:
-                self._loop.close()
-            except Exception:
-                pass
+        from ovat.agent.own_loop import close_loop
+        close_loop(self._loop, getattr(getattr(self._agent, "llm", None),
+                                       "_aclient", None))
 
     def run(self, user_message: str) -> str:
         """Execute one synchronous turn on the adapter's background event loop.

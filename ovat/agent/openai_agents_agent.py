@@ -158,11 +158,9 @@ class OpenAIAgentsAgent:
         return self._loop.run_until_complete(coro)
 
     def close(self) -> None:
-        if self._loop is not None and not self._loop.is_closed():
-            try:
-                self._loop.close()
-            except Exception:
-                pass
+        from ovat.agent.own_loop import close_loop
+        close_loop(self._loop, getattr(getattr(self._agent, "model", None),
+                                       "_client", None))
 
     def run(self, user_message: str) -> str:
         """Run for one message and return the final text.
