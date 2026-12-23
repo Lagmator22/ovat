@@ -461,6 +461,9 @@ class ToolCallMessage(StatusMessage):
             self._verb_widget.update(verb)
             self._verb_widget.display = bool(verb)
         if self._text_widget:
+            # OVAT: a header can carry text from a remote agent's error, and
+            # Textual writes escape bytes to the terminal as they are.
+            text = " ".join(clean_output(text).split())
             content = linkify_urls_in_text(text) if linkify else text
             self._text_widget.update(content)
         self._update_suffix(suffix)

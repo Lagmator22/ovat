@@ -114,3 +114,24 @@ def test_the_failed_card_inside_the_group_says_failed_not_delegated():
     run(go())
 
 
+
+
+def test_a_failed_calls_reason_cannot_smuggle_terminal_escapes_into_the_header():
+    """The reason can be a remote agent's error text. Textual writes escape
+    bytes through, so the card header must not carry them."""
+    from ovat.agent.events import Event, TOOL_ENDED, TOOL_STARTED
+    from ovat.tui.server.bridge import Bridge
+    b = Bridge("s")
+    b.convert(Event(TOOL_STARTED, {
+        "call_id": "d1", "name": "delegate", "kind": "subagent",
+        "arguments": {"agent": "researcher", "task": "look"}}), {})
+    update = b.convert(Event(TOOL_ENDED, {
+        "call_id": "d1", "name": "delegate", "status": "error",
+        "duration_s": 1.0, "result_chars": 9,
+        "display": {"kind": "subagent", "failed": True,
+                    "error": "Error: bad \x1b[31mred\x1b[0m \x1b]0;pwn\x07"
+                             "title\x07 \x9b1m end"}}), {})
+    shown = update.entry.detail.display.settled_message
+    assert "\x1b" not in shown and "\x07" not in shown
+    assert not any(0x80 <= ord(c) <= 0x9f for c in shown)
+    assert "bad red" in shown and "title" in shown

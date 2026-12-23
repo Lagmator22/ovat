@@ -13,6 +13,7 @@ publishes: it sets `session_id` and `turn_id` so every entry names the
 conversation and the turn it belongs to.
 """
 import itertools
+import re
 import time
 
 from ovat.agent.events import (REMOTE_STATUS, SUBAGENT_STATUS, TOOL_ENDED,
@@ -233,9 +234,18 @@ def _coding_text(shown: dict) -> str:
     return shown.get("file") or shown.get("file_path") or ""
 
 
+_TERMINAL_CONTROL = re.compile(
+    r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"      # OSC ... BEL or ST
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"                  # CSI ... final byte
+    r"|\x1b[@-Z\\-_]"                           # two-byte escapes
+    r"|[\x00-\x08\x0b-\x1f\x7f-\x9f]")          # other C0, DEL and C1
+
+
 def _one_line(text: str, limit: int = 120) -> str:
-    """The first line of a message, cut to fit a card header."""
-    line = " ".join(str(text).split())
+    """A message as one plain line cut to fit a card header. The text can come
+    from a remote agent, and Textual passes escape bytes through to the
+    terminal, so escape sequences and control characters are dropped."""
+    line = " ".join(_TERMINAL_CONTROL.sub("", str(text)).split())
     return line if len(line) <= limit else line[:limit - 1] + "…"
 
 
