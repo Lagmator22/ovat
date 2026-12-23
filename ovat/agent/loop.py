@@ -12,6 +12,7 @@ because some backends (including OVMS on NPU) report ``finish_reason="stop"``
 even when returning decoded tool calls. Bounded by ``max_iterations``.
 """
 import inspect
+import contextvars
 import json
 import re
 import threading
@@ -146,7 +147,7 @@ class AgentLoop:
         when both the bus and the provider's `on_token` parameter are there."""
         bus = self.events
         if bus is None or not _accepts_on_token(self.llm.chat):
-            return self.llm.chat(self.session.messages, tools=self._menu())
+            return self._chat(None)
         parts: list[str] = []
         sent_reasoning = ""
         sent_answer = ""
@@ -181,8 +182,52 @@ class AgentLoop:
                 sent_answer = answer
             return False
 
-        return self.llm.chat(self.session.messages, tools=self._menu(),
-                             on_token=on_token)
+        return self._chat(on_token)
+
+    def _chat(self, on_token) -> dict:
+        """One model call that a stop ends at once.
+
+        The stop flag used to be read when a token arrived. None arrives while
+        the server reads a long prompt, nor while a tool call is being
+        written, nor at all without streaming, so Esc took nine seconds on an
+        8B model (measured) and could take minutes on a slow one. The call
+        runs on a helper thread; on a stop this returns and the helper closes
+        its connection at the first thing it hears.
+        """
+        messages, tools = list(self.session.messages), self._menu()
+        if self.stop is None:
+            return (self.llm.chat(messages, tools=tools) if on_token is None
+                    else self.llm.chat(messages, tools=tools,
+                                       on_token=on_token))
+        abandoned = threading.Event()
+        box: dict = {}
+
+        def heard(piece: str) -> bool:
+            # Its own flag, not self.stop: that one is cleared for the next
+            # question, and a call left behind must not write into it.
+            return True if abandoned.is_set() else on_token(piece)
+
+        def call() -> None:
+            try:
+                box["reply"] = (
+                    self.llm.chat(messages, tools=tools) if on_token is None
+                    else self.llm.chat(messages, tools=tools, on_token=heard))
+            except BaseException as exc:
+                box["error"] = exc
+
+        worker = threading.Thread(
+            target=contextvars.copy_context().run, args=(call,), daemon=True,
+            name="ovat-model-call")
+        worker.start()
+        while worker.is_alive():
+            worker.join(0.05)
+            if self.stop.is_set() and worker.is_alive():
+                abandoned.set()
+                return {"finish_reason": "stop", "content": None,
+                        "tool_calls": None, "usage": None}
+        if "error" in box:
+            raise box["error"]
+        return box["reply"]
 
     @staticmethod
     def _sources_in(result) -> list[str]:

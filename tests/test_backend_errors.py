@@ -73,3 +73,15 @@ def test_each_server_failure_says_its_own_thing(server, path, timeout, needle):
 def test_a_failure_that_is_not_the_servers_is_left_alone():
     assert backend.explain_error(ValueError("bad tool"), "http://localhost:1",
                                  "m", 1.0) is None
+
+
+def test_a_timeout_with_no_cause_is_settled_by_asking_the_port(server):
+    """openai 3 raises the same bare APITimeoutError when nothing picks up."""
+    import httpx
+    try:
+        bare = openai.APITimeoutError(request=httpx.Request("POST", server))
+    except TypeError:
+        bare = openai.APITimeoutError(None)
+    nobody = f"http://127.0.0.1:{_free_port()}/v3"
+    assert "not answering" in backend.explain_error(bare, nobody, "m", 600.0)
+    assert "request_timeout" in backend.explain_error(bare, server, "m", 600.0)

@@ -697,3 +697,50 @@ def test_loop_treats_non_dict_tool_arguments_as_invalid_json():
     assert "not valid JSON" in tool_msg["content"]
 
 
+
+
+def test_a_stop_does_not_wait_for_the_model_to_say_something():
+    """Esc was seen only when a token arrived: nine seconds on an 8B model
+    still reading its prompt. And the call left behind must not write into
+    the next answer."""
+    import threading
+    import time
+
+    from ovat.agent.events import ANSWER_DELTA, EventBus
+
+    release = threading.Event()
+    left_behind = []
+
+    class Slow:
+        calls = 0
+
+        def chat(self, messages, tools=None, on_token=None):
+            self.calls += 1
+            if self.calls == 1:
+                release.wait(20)                   # reading a long prompt
+                left_behind.append(on_token("late words"))
+                return reply("stop", content="late words")
+            on_token("fresh")
+            return reply("stop", content="fresh")
+
+    bus = EventBus()
+    heard = []
+    bus.subscribe(lambda e: heard.append(e.data["text"])
+                  if e.type == ANSWER_DELTA else None)
+    loop = AgentLoop(Slow(), {}, events=bus)
+    threading.Timer(0.3, bus.stop.set).start()
+    started = time.monotonic()
+    assert loop.run("a long one").startswith("Error: cancelled")
+    assert time.monotonic() - started < 2
+
+    bus.stop.clear()
+    release.set()                       # the first call wakes up only now
+    assert loop.run("next") == "fresh"
+    deadline = time.monotonic() + 5
+    while not left_behind and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert left_behind == [True]        # told to close, not listened to
+    assert heard == ["fresh"]
+    # and the history still alternates for the model
+    assert [m["role"] for m in loop.session.messages] == [
+        "user", "assistant", "user", "assistant"]

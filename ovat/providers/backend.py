@@ -22,6 +22,7 @@ engines own their own client construction, because each framework's client
 takes different arguments; what they share is the endpoint, model, timeout,
 and sampling configuration.
 """
+import socket
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -115,14 +116,29 @@ def _chain(exc: BaseException | None):
         exc = exc.__cause__ or exc.__context__
 
 
-def is_unreachable(exc: BaseException) -> bool:
+def _picks_up(url: str) -> bool:
+    """Does anything accept a connection at `url` right now?"""
+    parts = urlsplit(url)
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        with socket.create_connection((parts.hostname or "", port),
+                                      timeout=2.0):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def is_unreachable(exc: BaseException, url: str) -> bool:
     """The server did not pick up (not started, wrong port, firewall), as
     opposed to one that did and then took too long."""
     names = {type(e).__name__ for e in _chain(exc)}
     if names & {"ReadTimeout", "WriteTimeout"}:
         return False
-    return bool(names & {"ConnectError", "ConnectTimeout"}
-                or "APIConnectionError" in names)
+    if names & {"ConnectError", "ConnectTimeout", "APIConnectionError"}:
+        return True
+    # openai 3 raises a bare APITimeoutError for both, with no cause attached
+    # to tell them apart. Asking the port settles it.
+    return "APITimeoutError" in names and not _picks_up(url)
 
 
 def explain_error(exc: BaseException, url: str, model: str,
@@ -131,7 +147,7 @@ def explain_error(exc: BaseException, url: str, model: str,
     None when it is not the model server's failure."""
     names = {type(e).__name__ for e in _chain(exc)}
     local = (urlsplit(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
-    if is_unreachable(exc):
+    if is_unreachable(exc, url):
         start = (f" Start it with `ovat serve {workflow or 'workflow.yml'}`, "
                  f"then ask again." if local
                  else " Check that machine, and model.ovms_url.")

@@ -356,7 +356,7 @@ def run(
         # which is why this had to be found on the slowest machine, not the
         # fastest.
         from ovat.providers.backend import is_unreachable
-        if not is_unreachable(exc) and (
+        if not is_unreachable(exc, cfg.model.ovms_url) and (
                 "timed out" in str(exc).lower()
                 or "timeout" in type(exc).__name__.lower()):
             rprint("")
