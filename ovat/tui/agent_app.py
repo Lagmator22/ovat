@@ -221,6 +221,9 @@ class OvatAgentApp(WaitingInputs, VibeApp):
 
     # ---- start, hardware, the bottom bar --------------------------------------
 
+    # /btw: (the conversation it belongs to, its questions and answers)
+    _btw_thread: tuple[str | None, list[tuple[str, str]]] = (None, [])
+
     def on_mount(self) -> None:
         bar = self.query_one("#bottom-bar")
         bar.mount(Static("", id="agent-facts"),
@@ -563,6 +566,23 @@ class OvatAgentApp(WaitingInputs, VibeApp):
             if widget._entry.id == entry.id:
                 return widget
         return None
+
+    # ---- /btw ------------------------------------------------------------------
+
+    async def _cmd_btw(self, cmd_args: str = "", **kwargs: Any) -> None:
+        from ovat.tui.btw_screen import BtwScreen
+        from ovat.tui.find_screen import text_of
+
+        def said() -> list[tuple[str, str]]:
+            return [text_of(entry) for entry in self._handle.history]
+        # The thread is kept for this conversation: /btw again goes on.
+        session_id = self.app_server.session_id
+        if self._btw_thread[0] != session_id:
+            self._btw_thread = (session_id, [])
+        self.push_screen(BtwScreen(
+            said, self._btw_thread[1],
+            lambda *args: self._agent.ask_aside(*args), cmd_args.strip()),
+            lambda _: self._update_bar())
 
     # ---- keys of the copied app whose server side OVAT does not have ---------
     #

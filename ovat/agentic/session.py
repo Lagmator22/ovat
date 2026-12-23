@@ -490,6 +490,44 @@ class AgentSession:
             with self._lock:
                 self.busy = False
 
+    # ---- `/btw` ------------------------------------------------------------
+
+    def ask_aside(self, messages: list[dict], on_token, stop) -> str:
+        """One model call beside the agent, which keeps working: `on_token`
+        hears the reply as it comes, and `stop` (an Event) ends it. BLOCKING,
+        for a worker thread. Nothing it says enters the agent's memory; its
+        tokens count, since the machine spent them. Raises RuntimeError with
+        a sentence on any failure."""
+        from ovat.agent.factory import build_llm
+        if self.config is None:
+            raise RuntimeError("There is no agent yet.")
+        if self.config.model.provider != "ovms":
+            raise RuntimeError("Side questions need the model on OVMS: a "
+                               "local pipeline answers one at a time.")
+        llm = build_llm(self.config)
+        ended = threading.Event()
+
+        def close_on_stop() -> None:
+            # Closing the client ends the request even before a first token.
+            while not ended.wait(0.05):
+                if stop.is_set():
+                    llm.close()
+                    return
+        threading.Thread(target=close_on_stop, daemon=True,
+                         name="ovat-aside-stop").start()
+        try:
+            reply = llm.chat(messages, on_token=lambda piece: (
+                stop.is_set() or bool(on_token(piece))))
+        except Exception as exc:
+            if stop.is_set():
+                return ""
+            raise RuntimeError(self._explain(exc)) from exc
+        finally:
+            ended.set()
+            llm.close()
+        self._count_child_tokens(reply.get("usage") or {})
+        return split_thinking(reply.get("content") or "")[1]
+
     def close(self) -> None:
         self.cancel()
         self.stop_server()

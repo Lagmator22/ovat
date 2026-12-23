@@ -66,7 +66,7 @@ DROPPED_ALIASES = {"mcp": {"/connectors"}}
 
 # Read-only OVAT commands that may run while the agent works.
 SIDE_CHANNEL = frozenset({"tools", "agents", "trace", "yolo", "serve",
-                          "doctor", "telemetry", "find"})
+                          "doctor", "telemetry", "find", "btw"})
 
 KEYS = """### Keys
 

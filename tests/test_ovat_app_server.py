@@ -158,6 +158,7 @@ class FakeSession:
         self.info = {}
         self.serving = False
         self.listening = False
+        self.asides, self.aside_pause = [], 0.0  # /btw
         self.server_calls = []                  # "start" / "stop" for /serve
         self.last_trace, self.last_answer = {}, ""
         self.totals = {"turns": 0, "prompt_tokens": 0, "completion_tokens": 0}
@@ -414,6 +415,14 @@ class FakeSession:
             "Error: cancelled by the caller." if cancelled else self.answer,
             0.5, dict(self.totals_per_turn), [], self.failed, cancelled,
             self.reasoning))
+
+    def ask_aside(self, messages, on_token, stop):
+        self.asides.append(messages)
+        for piece in ("On ", "the ", "side."):
+            if stop.wait(self.aside_pause):
+                return ""
+            on_token(piece)
+        return "On the side."
 
     def start_server(self):
         self.server_calls.append("start")

@@ -35,6 +35,8 @@ COMMANDS: tuple[Command, ...] = (
     Command("trust", "Trust this folder and load its workflow.yml"),
     Command("save", "Save the conversation", usage="[name]"),
     Command("load", "Load a saved conversation", usage="<name>"),
+    Command("btw", "Ask a side question; the agent keeps working and does "
+                   "not see it", usage="[question]"),
     Command("find", "Search this conversation (Ctrl+F)", usage="[text]"),
     Command("copy", "Copy the last answer to the clipboard"),
     Command("doctor", "Check this machine, OVMS and the workflow",

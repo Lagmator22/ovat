@@ -82,6 +82,9 @@ on, and `r` refreshes.
   press `Enter`.
 - `PageUp` and `PageDown` page the conversation; `Ctrl+Home` and `Ctrl+End` go
   to its top and bottom.
+- `/btw <question>` asks something on the side, even while the agent works. It
+  knows the conversation, the agent never sees it, and it is not saved. `/btw`
+  alone opens the panel again.
 - `Ctrl+F` or `/find <text>` searches the whole conversation, also what is no
   longer on screen. The arrows pick a match and `Enter` jumps to it.
 - `Esc Esc` on an empty prompt opens rewind. The left arrow picks an older
