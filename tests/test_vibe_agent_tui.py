@@ -572,8 +572,18 @@ def test_a_click_on_a_row_of_the_completion_popup_chooses_it():
             await until(pilot, lambda: popup.styles.display == "block"
                         and bool(popup.query(".completion-command")))
             rows = list(popup.query("_CompletionRow"))
-            label = str(rows[2].query_one(".completion-command").render())
-            await pilot.click(rows[2].query_one(".completion-command"))
+            cell = rows[2].query_one(".completion-command")
+            label = str(cell.render())
+
+            def on_screen() -> bool:
+                # Mounted is not drawn: before the first layout the row has no
+                # place, and the click lands on nothing (seen on Windows CI).
+                if not cell.region.area:
+                    return False
+                under, _ = app.screen.get_widget_at(*cell.region.offset)
+                return under is cell
+            await until(pilot, on_screen)
+            await pilot.click(cell)
             box = app.query_one("#input-body")
             await until(pilot, lambda: box.value.strip() == label.strip())
             assert popup.styles.display == "none"
