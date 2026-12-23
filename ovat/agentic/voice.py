@@ -127,6 +127,22 @@ def phrase_cut(phrases, size: int):
             " ".join(p[2].strip() for p in done).split())
 
 
+def split_at_cut(committed: list[str], cut_words: list[str]
+                 ) -> tuple[list[str], list[str]]:
+    """(the words before the cut, the settled words after it).
+
+    `cut_words` is what Whisper put before the cut. Words can be settled past
+    it already, since two decodes agreed on the start of the next phrase too.
+    Their audio stays for the next segment, so they go there with it. Left in
+    this one they came out twice: "write a summary for the finance team After
+    that, write a summary for the finance team"."""
+    inside = _aligned_end(committed, cut_words)
+    if inside < len(cut_words) or not cut_words:
+        return [*committed, *cut_words[inside:]], []
+    end = _aligned_end(cut_words, committed)
+    return committed[:end], committed[end:]
+
+
 def quiet_point(audio: np.ndarray, floor: int = 0) -> int:
     """The sample to cut long speech at: the middle of the quietest 0.1 s
     block in the last CUT_SEARCH_SECONDS (leaving the last 0.3 s alone, which
@@ -476,12 +492,13 @@ class VoiceManager:
                         if self._cancel.is_set():
                             return
                 if cut is not None:
+                    after = []
                     if cut_words is not None:
-                        seg = [*seg, *cut_words[_aligned_end(seg, cut_words):]]
+                        seg, after = split_at_cut(seg, cut_words)
                         tail = []
                     done += (drop_overlap(done, [*seg, *tail]) if overlap
                              else [*seg, *tail])
-                    seg, previous, tail, last_size = [], [], [], -1
+                    seg, previous, tail, last_size = after, [], [], -1
                     # Not after a forced cut: the words spoken after the cut
                     # are not decoded yet, and showing now would hide them
                     # for a moment. The next decode shows everything.
