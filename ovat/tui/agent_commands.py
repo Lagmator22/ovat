@@ -66,7 +66,7 @@ DROPPED_ALIASES = {"mcp": {"/connectors"}}
 
 # Read-only OVAT commands that may run while the agent works.
 SIDE_CHANNEL = frozenset({"tools", "agents", "trace", "yolo", "serve",
-                          "doctor", "telemetry"})
+                          "doctor", "telemetry", "find"})
 
 KEYS = """### Keys
 
@@ -76,6 +76,7 @@ KEYS = """### Keys
 - `Esc` stops the answer or the command
 - `Esc Esc` on an empty prompt goes back to an earlier message (rewind)
 - `PageUp`/`PageDown` page the conversation, `Ctrl+Home`/`Ctrl+End` go to its top and bottom
+- `Ctrl+F` searches the conversation and jumps to a match
 - `Ctrl+O` (or `Ctrl+T`) opens or folds the tool calls
 - `Ctrl+R` records local voice until you press it again or 10 seconds pass in quiet, `Esc` cancels
 - `Shift+Tab` switches between asking and auto-approve

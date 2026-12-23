@@ -36,6 +36,7 @@ from textual.css.query import NoMatches
 from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import Static
+from textual.widgets.markdown import MarkdownBlock
 
 from ovat.agentic import session as s
 from ovat.cli.theme import OVAT_THEME
@@ -43,6 +44,7 @@ from ovat.tui import agent_completion, agent_text
 from ovat.tui.agent_commands import OvatCommandRegistry
 from ovat.tui.server import OvatServerHandle, start_ovat_app_server
 from ovat.tui.vibe.app_server import AppServerSession
+from ovat.tui.vibe.app_server.models import PublicMessageEntry
 from ovat.tui.vibe.app_server.protocol import AppServerResponseError
 from ovat.tui.vibe.app_server.events import (AppServerEvent, ServerError,
                                              ServerWarning)
@@ -57,7 +59,10 @@ from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.completion_popup import Com
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.text_area import ChatTextArea
 from ovat.tui.vibe.cli.textual_ui.count_format import format_count_markdown
 from ovat.tui.vibe.cli.textual_ui.widgets.messages import (
-    ErrorMessage, SlashCommandMessage, UserCommandMessage, WarningMessage)
+    AssistantMessage, ErrorMessage, SlashCommandMessage, UserCommandMessage,
+    UserMessage, WarningMessage)
+from ovat.tui.vibe.cli.textual_ui.widgets.tools import (ToolCallMessage,
+                                                        ToolGroup)
 from ovat.tui.vibe.cli.textual_ui.word_selection import WordSelectScreen
 from ovat.tui.vibe.cli.textual_ui.widgets.theme_picker import (
     ThemePickerApp, sorted_theme_names)
@@ -146,6 +151,7 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         width: 1fr; height: auto; margin: 0 1 0 1; text-align: right;
         background: transparent; color: $text-muted;
     }
+    #messages .found { background: $primary 30%; }
     #waiting-line { height: 1; padding: 0 1; color: $text-muted; }
     """
 
@@ -165,6 +171,7 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         Binding("pagedown", "page_chat(1)", show=False, priority=True),
         Binding("ctrl+home", "chat_edge(-1)", show=False, priority=True),
         Binding("ctrl+end", "chat_edge(1)", show=False, priority=True),
+        Binding("ctrl+f", "find_text", show=False, priority=True),
     ]
 
     def __init__(self, session: AppServerSession, handle: OvatServerHandle, *,
@@ -421,6 +428,8 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         it and leave the page on screen."""
         if action == "interrupt" and len(self.screen_stack) > 1:
             return False
+        if action == "find_text":
+            return len(self.screen_stack) == 1
         if action in ("page_chat", "chat_edge"):
             return self._prompt_has_the_keys()
         return super().check_action(action, parameters)
@@ -445,6 +454,115 @@ class OvatAgentApp(WaitingInputs, VibeApp):
             self._chat_widget.anchor()
         else:
             self._chat_widget.scroll_to(y=0, animate=False)
+
+    # ---- the start of a long conversation --------------------------------------
+    # The screen keeps the newest messages mounted and drops the rest. The
+    # copied client offered "load more" only for a conversation it had
+    # resumed: in a live one the beginning was simply gone. It also counted
+    # widgets to guess where the mounted part starts; a user message knows
+    # its entry, so here that is looked up.
+
+    async def _try_prune(self) -> None:
+        before = len(self._messages_area.children)
+        await super()._try_prune()
+        if len(self._messages_area.children) < before:
+            await self._offer_what_was_dropped()
+
+    async def _refresh_windowing_from_history(self) -> None:
+        if self._load_more.widget is None:
+            return
+        if self._picker.previewing or not await self._offer_what_was_dropped():
+            await super()._refresh_windowing_from_history()
+
+    async def _offer_what_was_dropped(self) -> bool:
+        area = self._messages_area
+        history = self.app_server.history
+        place = {entry.id: i for i, entry in enumerate(history)}
+        children = list(area.children)
+        first = next((i for i, w in enumerate(children)
+                      if isinstance(w, UserMessage)
+                      and w.history_entry_id in place), None)
+        if first is None:
+            return False
+        # The rest of a turn whose question is gone goes with it, so the
+        # mounted part starts at a question.
+        rest = [w for w in children[:first] if w is not self._load_more.widget
+                and w.id != "load-more"]
+        if rest:
+            await area.remove_children(rest)
+        start = place[children[first].history_entry_id]
+        self._windowing.set_backfill(history[:start])
+        await self._load_more.set_visible(
+            area, visible=self._has_older_history,
+            remaining=self._history_backfill_remaining)
+        return True
+
+    # ---- /find -----------------------------------------------------------------
+
+    def action_find_text(self) -> None:
+        self._open_find("")
+
+    async def _cmd_find(self, cmd_args: str = "", **kwargs: Any) -> None:
+        self._open_find(cmd_args.strip())
+
+    def _open_find(self, needle: str) -> None:
+        from ovat.tui.find_screen import FindScreen
+
+        def chosen(result) -> None:
+            if result is not None:
+                self.run_worker(self._jump_to(*result), exclusive=True,
+                                group="find")
+        self.push_screen(FindScreen(self._handle.history, needle), chosen)
+
+    async def _jump_to(self, entry, needle: str) -> None:
+        """Bring the entry on screen, loading older pages until it is there."""
+        if self._viewed_subagent_id is not None:
+            self._show_main_chat()
+        widget = self._widget_of(entry)
+        for _ in range(500):
+            if widget is not None or not self._has_older_history:
+                break
+            await self.on_history_load_more_requested(None)
+            widget = self._widget_of(entry)
+        if widget is None:
+            await self._note("That part of the conversation is not on screen "
+                             "any more.", "warn")
+            return
+        group = next((a for a in widget.ancestors
+                      if isinstance(a, ToolGroup)), None)
+        if group is not None:
+            group.set_collapsed(False)
+        # The block with the words, not the top of a long answer.
+        wanted = needle.casefold()
+        target = next((b for b in widget.query(MarkdownBlock)
+                       if wanted in str(b.render()).casefold()), widget)
+        self._chat_widget.release_anchor()
+        self.call_after_refresh(self._chat_widget.scroll_to_widget, target,
+                                animate=False, top=True)
+        target.add_class("found")
+        self.set_timer(2.0, lambda: target.remove_class("found"))
+
+    def _widget_of(self, entry):
+        """The mounted widget of a history entry, or None."""
+        if isinstance(entry, PublicMessageEntry) and entry.role != "user":
+            # A streamed answer's widget does not know its entry. The same
+            # words can be there twice ("ok"), so it is counted from the end.
+            text = entry.text.strip()
+            history = self._handle.history
+            ids = [e.id for e in history]
+            later = history[ids.index(entry.id) + 1:] if entry.id in ids else []
+            after = sum(1 for e in later if isinstance(e, PublicMessageEntry)
+                        and e.role == entry.role and e.text.strip() == text)
+            same = [w for w in self._messages_area.query(AssistantMessage)
+                    if w.get_content().strip() == text]
+            return same[-1 - after] if len(same) > after else None
+        for widget in self._messages_area.query(UserMessage):
+            if widget.history_entry_id == entry.id:
+                return widget
+        for widget in self._messages_area.query(ToolCallMessage):
+            if widget._entry.id == entry.id:
+                return widget
+        return None
 
     # ---- keys of the copied app whose server side OVAT does not have ---------
     #
