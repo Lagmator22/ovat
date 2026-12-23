@@ -1058,3 +1058,22 @@ def test_the_child_tab_shows_the_answer_without_the_model_facing_frame():
     assert "20 days." in texts
     assert not any("[Answer from subagent" in t for t in texts)
     assert any(isinstance(e, PublicReasoningEntry) for e in entries)
+
+
+def test_escape_sequences_in_a_childs_words_never_reach_its_tab():
+    from ovat.agent.events import Event, SUBAGENT_DONE, SUBAGENT_STARTED
+    from ovat.tui.server.projector import Projector
+    from ovat.tui.vibe.app_server.models import IdleSessionStatus, PublicSession
+    session = PublicSession(id="p", status=IdleSessionStatus(),
+                            created_at=0, updated_at=0)
+    projector = Projector(session, lambda m, p: None)
+    projector.agent_event(Event(SUBAGENT_STARTED, {
+        "call_id": "c5", "agent": "peer", "kind": "a2a",
+        "task": "ask\x1b[2J now"}), {})
+    projector.agent_event(Event(SUBAGENT_DONE, {
+        "call_id": "c5", "status": "ok", "totals": {},
+        "answer": "[Reply from peer (h)]\nfine \x1b]0;pwn\x07done\nline two",
+        "reasoning": "think \x1b[31mred"}), {})
+    blob = repr(projector.child_histories["child-c5"])
+    assert "\\x1b" not in blob and "\\x07" not in blob and "\x1b" not in blob
+    assert "line two" in blob and "fine" in blob and "think red" in blob

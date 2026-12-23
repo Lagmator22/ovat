@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from ovat.agent.events import (SUBAGENT_DONE, SUBAGENT_EVENT,
                                SUBAGENT_STARTED, TOOL_ENDED, Event)
-from ovat.tui.server.bridge import Bridge
+from ovat.tui.server.bridge import _TERMINAL_CONTROL, Bridge
 from ovat.tui.vibe.app_server._model import ProtocolModel
 from ovat.tui.vibe.app_server._patch import apply_json_patch, make_json_patch
 from ovat.tui.vibe.app_server.events import (HistoryEntryAdded,
@@ -71,6 +71,13 @@ def _unframed(answer: str) -> str:
     if answer.startswith(_ANSWER_FRAMES) and "\n" in answer:
         return answer.split("\n", 1)[1]
     return answer
+
+
+def _plain(text: str) -> str:
+    """Text for a child's tab without terminal escape sequences or control
+    characters (newlines and tabs stay). A child's words can come from a
+    remote agent, and Textual writes escape bytes to the terminal as they are."""
+    return _TERMINAL_CONTROL.sub("", text or "")
 
 
 def now_ms() -> int:
@@ -272,7 +279,7 @@ class Projector:
             agent_name = event.data.get("agent") or "subagent"
             kind = event.data.get("kind", "workflow")
             active_turn = self.bridge.turn_id or f"turn-{call_id}"
-            task_text = event.data.get("task") or ""
+            task_text = _plain(event.data.get("task") or "")
             child_session = PublicChildSession(
                 id=child_id,
                 name=agent_name,
@@ -352,8 +359,8 @@ class Projector:
                 self.child_sessions[child_id] = child
                 self._emit("session/childSessionUpdated", ChildSessionUpdatedParams,
                            child_session=child)
-                answer_text = _unframed(answer_text)
-                reasoning_text = event.data.get("reasoning") or ""
+                answer_text = _plain(_unframed(answer_text))
+                reasoning_text = _plain(event.data.get("reasoning") or "")
                 if reasoning_text and child_id in self.child_histories:
                     stamp = now_ms()
                     self.child_histories[child_id].append(PublicReasoningEntry(
