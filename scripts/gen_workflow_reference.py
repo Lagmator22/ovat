@@ -261,7 +261,9 @@ PURPOSE = {
                                   "reads this to choose it.",
     ("subagents", "workflow"): "Another OVAT workflow file, run "
                                "in-process with a fresh conversation per "
-                               "task.",
+                               "task. A relative path is read from the "
+                               "folder of this file first, then from the "
+                               "folder OVAT was started in.",
     ("subagents", "api"): "A model behind an OpenAI-compatible API, such as "
                           "a cloud provider. Its data leaves this machine.",
     ("subagents", "a2a"): "Another agent reached over A2A.",

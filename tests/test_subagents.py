@@ -162,9 +162,10 @@ def test_an_api_key_is_a_variable_name_never_a_key():
             "api_key_env": "sk-live-abc123/xyz"}}])
 
 
-def test_subagents_add_one_delegate_tool_with_their_names():
+def test_subagents_add_one_delegate_tool_with_their_names(tmp_path):
+    (tmp_path / "w.yml").write_text("model:\n  name: m\n", encoding="utf-8")
     cfg = _cfg([{"name": "researcher", "description": "reads docs",
-                 "workflow": "w.yml"},
+                 "workflow": str(tmp_path / "w.yml")},
                 {"name": "cloud", "description": "hard maths",
                  "api": {"base_url": "https://api.x/v1", "model": "big"}}])
     tools = build_tools(cfg)
@@ -1277,3 +1278,52 @@ def test_escape_sequences_in_a_childs_words_never_reach_its_tab():
     blob = repr(projector.child_histories["child-c5"])
     assert "\\x1b" not in blob and "\\x07" not in blob and "\x1b" not in blob
     assert "line two" in blob and "fine" in blob and "think red" in blob
+
+
+def _parent_yaml(folder, child="child.yml"):
+    (folder / "parent.yml").write_text(
+        "model:\n  name: m\nsubagents:\n"
+        f"  - name: reader\n    description: reads\n    workflow: {child}\n",
+        encoding="utf-8")
+    return str(folder / "parent.yml")
+
+
+def test_a_relative_subagent_workflow_is_read_from_beside_the_parent_file(
+        tmp_path, monkeypatch):
+    """It was read from wherever OVAT was started."""
+    from ovat.config.workflow import load_workflow
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "child.yml").write_text("model:\n  name: m\n", encoding="utf-8")
+    parent = _parent_yaml(project)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    cfg = load_workflow(parent)
+    assert cfg.subagents[0].workflow == str(project / "child.yml")
+
+
+def test_a_relative_subagent_workflow_still_resolves_from_the_current_folder(
+        tmp_path, monkeypatch):
+    """An older config named it relative to where OVAT was run."""
+    from ovat.config.workflow import load_workflow
+    here = tmp_path / "here"
+    here.mkdir()
+    (here / "child.yml").write_text("model:\n  name: m\n", encoding="utf-8")
+    other = tmp_path / "configs"
+    other.mkdir()
+    parent = _parent_yaml(other)            # no child.yml beside it
+    monkeypatch.chdir(here)
+    assert load_workflow(parent).subagents[0].workflow == "child.yml"
+
+
+def test_a_missing_subagent_workflow_stops_the_build_with_one_sentence(
+        tmp_path, monkeypatch):
+    """It was found out when the model first delegated, as a failed call."""
+    from ovat.agent.factory import build_tools
+    from ovat.config.workflow import load_workflow
+    monkeypatch.chdir(tmp_path)
+    cfg = load_workflow(_parent_yaml(tmp_path, child="typo.yml"))
+    with pytest.raises(ValueError, match=r"subagent 'reader'.*typo\.yml.*"
+                                         r"does not exist"):
+        build_tools(cfg)

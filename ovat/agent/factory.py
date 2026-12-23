@@ -507,6 +507,12 @@ def build_tools(config: WorkflowConfig,
         if "delegate" in tools:
             raise ValueError("a tool named 'delegate' clashes with the tool "
                              "subagents: adds; rename it.")
+        for sub in config.subagents:
+            if sub.workflow and not os.path.isfile(sub.workflow):
+                raise ValueError(
+                    f"subagent '{sub.name}': its workflow "
+                    f"'{sub.workflow}' does not exist (looked in "
+                    f"{os.path.abspath(sub.workflow)}).")
         tools["delegate"] = make_delegate_tool(
             config.subagents, events if events is not None else EventBus())
     return tools

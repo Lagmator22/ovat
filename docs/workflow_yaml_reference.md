@@ -130,7 +130,7 @@ One specialist per entry. `subagents:` is a LIST.
 | --- | --- | --- | --- | --- |
 | `name` | string | **required** | - | Short id: lowercase letters, digits, `-`, `_`. |
 | `description` | string | **required** | - | What it is good at. The main model reads this to choose it. |
-| `workflow` | string \| null | `null` | - | Another OVAT workflow file, run in-process with a fresh conversation per task. |
+| `workflow` | string \| null | `null` | - | Another OVAT workflow file, run in-process with a fresh conversation per task. A relative path is read from the folder of this file first, then from the folder OVAT was started in. |
 | `api` | section \| null | `null` | - | A model behind an OpenAI-compatible API, such as a cloud provider. Its data leaves this machine. |
 | `a2a` | section \| null | `null` | - | Another agent reached over A2A. |
 | `system_prompt` | string \| null | `null` | - | Instructions for an `api` subagent. |

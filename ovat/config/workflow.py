@@ -817,4 +817,22 @@ def load_workflow(path: str) -> WorkflowConfig:
             f"a workflow must be a YAML mapping of key: value pairs, but "
             f"{path} parses as a {type(data).__name__}. A leading '- ' makes "
             f"a list; remove it, or check the indentation of the first line.")
-    return WorkflowConfig(**data)
+    config = WorkflowConfig(**data)
+    _rebase_subagent_workflows(config, path)
+    return config
+
+
+def _rebase_subagent_workflows(config: WorkflowConfig, path: str) -> None:
+    """A subagent's `workflow:` that is relative means "next to this file".
+
+    It used to be read from the folder OVAT was started in, so a setup that
+    worked from one folder failed from another, or from the TUI started
+    elsewhere. A file that is not next to the parent but is in the current
+    folder is still found there, so an older config keeps working."""
+    base = os.path.dirname(os.path.abspath(path))
+    for sub in config.subagents:
+        if not sub.workflow or os.path.isabs(sub.workflow):
+            continue
+        beside = os.path.join(base, sub.workflow)
+        if os.path.isfile(beside):
+            sub.workflow = beside
