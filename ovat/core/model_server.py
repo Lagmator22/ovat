@@ -266,16 +266,27 @@ class ModelServer:
         self.process: subprocess.Popen | None = None
 
     @property
+    def _host(self) -> str:
+        """Where this server answers, as a client reaches it. A server bound
+        to one address (--host 192.168.1.5) does not answer on localhost, so
+        probing localhost never saw it ready."""
+        address = (self.bind_address or "").strip()
+        if address in ("", "0.0.0.0", "::", "[::]") or is_loopback(address):
+            return "localhost"
+        return f"[{address}]" if ":" in address and not address.startswith(
+            "[") else address
+
+    @property
     def base_url(self) -> str:
-        return f"http://localhost:{self.port}/v3"
+        return f"http://{self._host}:{self.port}/v3"
 
     @property
     def health_url(self) -> str:
-        return f"http://localhost:{self.port}/v2/health/ready"
+        return f"http://{self._host}:{self.port}/v2/health/ready"
 
     @property
     def models_url(self) -> str:
-        return f"http://localhost:{self.port}/v3/models"
+        return f"http://{self._host}:{self.port}/v3/models"
 
     def already_serving(self) -> str | None:
         """Which model is already answering on this port, or None.

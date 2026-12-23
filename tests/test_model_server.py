@@ -878,3 +878,16 @@ def test_wait_until_ready_deletes_the_api_key_file_once_ready(monkeypatch, tmp_p
 ])
 def test_is_loopback(address, expected):
     assert model_server.is_loopback(address) is expected
+
+
+@pytest.mark.parametrize("bind, host", [
+    ("127.0.0.1", "localhost"), ("localhost", "localhost"),
+    ("0.0.0.0", "localhost"), ("::", "localhost"),
+    ("192.168.1.5", "192.168.1.5"), ("fd00::5", "[fd00::5]")])
+def test_the_server_is_probed_where_it_listens(bind, host):
+    """--host 192.168.1.5 made OVMS listen on that address only, and the
+    readiness check asked localhost, which never answered."""
+    server = model_server.ModelServer("m", bind_address=bind)
+    assert server.health_url == f"http://{host}:8000/v2/health/ready"
+    assert server.models_url == f"http://{host}:8000/v3/models"
+    assert server.base_url == f"http://{host}:8000/v3"
