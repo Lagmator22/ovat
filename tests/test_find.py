@@ -133,6 +133,30 @@ def test_the_start_of_a_long_conversation_can_be_scrolled_back_to():
     run(go())
 
 
+def test_looking_for_what_is_missing_while_a_page_loads_does_not_repeat_it(
+        monkeypatch):
+    """The Windows runner, live: four turns came twice."""
+    async def go():
+        async with running(size=(90, 24), session_factory=Talk) as (
+                app, pilot, fake, handle):
+            for n in range(75):
+                await _ask(app, pilot, fake, f"q{n}")
+            await until(pilot, lambda: app._has_older_history)
+            mount = app._mount_history_batch
+
+            async def slow(*args, **kwargs):
+                await app._offer_what_was_dropped()     # the prune's turn
+                return await mount(*args, **kwargs)
+            monkeypatch.setattr(app, "_mount_history_batch", slow)
+            for _ in range(60):
+                if not app._has_older_history:
+                    break
+                await app.on_history_load_more_requested(None)
+            asked = [w._content for w in app.query(UserMessage)]
+            assert asked == [f"q{n}" for n in range(75)]
+    run(go())
+
+
 def test_the_same_answer_twice_jumps_to_the_one_that_was_picked():
     async def go():
         async with running(size=(90, 24), session_factory=Talk) as (

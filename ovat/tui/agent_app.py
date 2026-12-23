@@ -477,7 +477,25 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         if self._picker.previewing or not await self._offer_what_was_dropped():
             await super()._refresh_windowing_from_history()
 
+    _loading_older = False
+    _offer_again = False
+
+    async def on_history_load_more_requested(self, event) -> None:
+        """Loading takes its page off the list, then mounts it. Working out
+        what is missing in between put the page back, and it came twice."""
+        self._loading_older = True
+        try:
+            await super().on_history_load_more_requested(event)
+        finally:
+            self._loading_older = False
+        if self._offer_again:
+            self._offer_again = False
+            await self._offer_what_was_dropped()
+
     async def _offer_what_was_dropped(self) -> bool:
+        if self._loading_older:
+            self._offer_again = True
+            return True
         area = self._messages_area
         history = self.app_server.history
         place = {entry.id: i for i, entry in enumerate(history)}
