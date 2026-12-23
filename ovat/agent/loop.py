@@ -205,9 +205,13 @@ class AgentLoop:
         runs on a helper thread; on a stop this returns and the helper closes
         its connection at the first thing it hears.
         """
-        messages, tools = list(self.session.messages), self._menu()
+        messages = list(self.session.messages)
         if nudge:
             messages.append({"role": "user", "content": nudge})
+        return self.call_model(messages, self._menu(), on_token)
+
+    def call_model(self, messages: list[dict], tools, on_token) -> dict:
+        """`_chat` for any messages: /compact asks for its summary here."""
         if self.stop is None:
             return (self.llm.chat(messages, tools=tools) if on_token is None
                     else self.llm.chat(messages, tools=tools,

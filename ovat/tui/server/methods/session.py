@@ -228,12 +228,17 @@ async def session_compact(ctx, params: SessionCompactParams):
     transcript and adding a compaction checkpoint. Refuses while a turn runs
     and returns COMPACTION_FAILED when summarization fails."""
     projector = _idle_session(ctx, params.session_id, "compacting")
+    ctx.turns.compacting = True
     try:
         # The summary is a blocking model call: off the event loop.
         summary = await asyncio.to_thread(
             ctx.agent.compact, params.extra_instructions)
     except CompactionFailed as exc:
         raise RpcError(ProtocolErrorCode.COMPACTION_FAILED, str(exc))
+    finally:
+        ctx.turns.compacting = False
+        # What waited starts after this method has answered.
+        ctx.loop.call_soon(ctx.turns.promote_next)
     # Every message before the summary is gone from the model's memory, so
     # no anchor points at a message that is still there.
     ctx.anchors.clear()
@@ -249,6 +254,7 @@ async def session_compact(ctx, params: SessionCompactParams):
                     [*projector.history, checkpoint], projector.turns,
                     child_sessions=projector.child_sessions,
                     child_histories=projector.child_histories)
+    projector.queue = ctx.turns.queue_state()
     saved.save(ctx)
     return SessionCompactResponse(
         summary=summary, state=projector.state(),

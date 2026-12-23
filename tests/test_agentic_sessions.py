@@ -365,7 +365,7 @@ def test_a_model_error_leaves_the_memory_alone(tmp_path):
     from ovat.agent.compaction import CompactionFailed
 
     class Down(FakeLLMProvider):
-        def chat(self, messages, tools=None):
+        def chat(self, messages, tools=None, on_token=None):
             raise ConnectionError("OVMS is not running")
 
     agent_session = native_session(tmp_path)
@@ -374,6 +374,41 @@ def test_a_model_error_leaves_the_memory_alone(tmp_path):
     before = agent_session.memory()
     with pytest.raises(CompactionFailed, match="OVMS is not running"):
         agent_session.compact()
+    assert agent_session.memory() == before and agent_session.busy is False
+
+
+def test_esc_ends_a_compaction_and_leaves_the_memory_alone(tmp_path):
+    """The model says nothing for a long time: the stop must not wait for it,
+    and a summary that arrives later must not be used."""
+    import threading
+    import time
+    from ovat.agent.compaction import CompactionFailed
+    from ovat.agent.events import EventBus
+    from tests.conftest import reply
+    asked, answer = threading.Event(), threading.Event()
+
+    class Slow(FakeLLMProvider):
+        def chat(self, messages, tools=None, on_token=None):
+            asked.set()
+            answer.wait(20)
+            return reply("stop", "<summary>too late</summary>")
+
+    agent_session = native_session(tmp_path)
+    agent_session.agent.llm = Slow([])
+    agent_session.agent.events = EventBus()
+    agent_session.agent.stop = agent_session.agent.events.stop
+    _talked(agent_session)
+    before = agent_session.memory()
+    threading.Thread(target=lambda: (asked.wait(20), agent_session.cancel()),
+                     daemon=True).start()
+    started = time.monotonic()
+    try:
+        with pytest.raises(CompactionFailed, match="interrupted"):
+            agent_session.compact()
+        assert time.monotonic() - started < 10
+    finally:
+        answer.set()
+    agent_session.agent.wait_model_idle()
     assert agent_session.memory() == before and agent_session.busy is False
 
 

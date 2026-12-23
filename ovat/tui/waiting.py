@@ -4,7 +4,8 @@
 A plain prompt waits in the server's queue. A slash command or a `!` command
 runs in the client, so it waits here. Everything typed AFTER one waits here
 too, prompts included: `/new` and then a question must not run the question
-first and then throw its answer away.
+first and then throw its answer away. So does a prompt typed while /compact
+runs, which empties the app's view of the server's queue when it is done.
 """
 from __future__ import annotations
 
@@ -87,7 +88,7 @@ class WaitingInputs:
             return False                        # made to run alongside
         runs_here = resolved is not None or (value.startswith("!")
                                              and value != "!")
-        if not runs_here and not self._waiting:
+        if not runs_here and not self._waiting and not self._compacting():
             return False                        # the server's queue has it
         self._waiting.append(value)
         self._waiting_held = False              # typing on means go on

@@ -111,6 +111,9 @@ class FakeSession:
         self.workflow, self.sink = workflow, sink
         self.compact_error = compact_error      # a model that cannot summarize
         self.compacts = []                      # the instructions it was given
+        self.compact_gate = threading.Event()   # clear() makes it take long
+        self.compact_gate.set()
+        self.compacting = threading.Event()
         self.cwd = cwd or os.getcwd()
         self.broker = ApprovalBroker(
             on_request=lambda r: sink(s.ApprovalNeeded(r)))
@@ -335,6 +338,17 @@ class FakeSession:
             raise CompactionFailed("Compacting needs the native engine")
         if self.compact_error:
             raise CompactionFailed(self.compact_error)
+        self.busy = True
+        self.stop.clear()
+        self.compacting.set()
+        try:
+            while not self.compact_gate.wait(0.02):
+                if self.stop.is_set():
+                    raise CompactionFailed("Compaction interrupted, so "
+                                           "nothing was compacted.")
+        finally:
+            self.busy = False
+            self.compacting.clear()
         self.compacts.append(instructions)
         memory = self.remembered.snapshot()
         summary = "they asked: " + ", ".join(
@@ -2614,6 +2628,34 @@ def test_compact_replaces_the_memory_and_leaves_a_checkpoint(saved_sessions):
             assert [e["type"] for e in rec["history"]].count("checkpoint") == 1
             await _ask(session, "three")        # the conversation goes on
             assert _remembered_questions(fake)[-1] == "three"
+    run(go())
+
+
+def test_a_prompt_sent_during_a_compaction_waits_for_it():
+    """The agent refused it ("could not start this turn") and it was lost,
+    and so was the prompt of a /loop that came due."""
+    async def go():
+        async with served() as (session, handle, fake):
+            await session.resources.runtime.wait_until_ready()
+            await _ask(session, "one")
+            fake.compact_gate.clear()
+            compacting = asyncio.create_task(session.compact())
+            await asyncio.to_thread(fake.compacting.wait, T)
+            turns = handle._ctx.turns
+            with pytest.raises(AppServerResponseError) as err:
+                await session.compact()
+            assert err.value.error.code is ProtocolErrorCode.CONFLICT
+            turns._submit_scheduled_prompt("from a loop")
+            await session.enqueue("two")
+            assert fake.asked == ["one"] and turns.active is None
+            fake.compact_gate.set()
+            await compacting
+            for _ in range(2):
+                done = (await events_until(session, is_completed))[-1]
+                assert done.turn.error is None
+            assert fake.asked == ["one", "from a loop", "two"]
+            assert _remembered_questions(fake)[0].startswith(
+                "You are continuing a trajectory")
     run(go())
 
 

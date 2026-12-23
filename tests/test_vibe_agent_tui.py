@@ -1340,6 +1340,53 @@ def test_a_shell_command_waits_too():
     run(go())
 
 
+def test_a_prompt_typed_while_compact_runs_is_asked_after_it():
+    """It went to the agent at once, which refused it, and it was lost."""
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.asked == ["first"]
+                        and not app._is_busy())
+            fake.compact_gate.clear()
+            await say(pilot, "/compact")
+            await until(pilot, fake.compacting.is_set)
+            await say(pilot, "second")
+            await until(pilot, lambda: "second" in waiting_line(app))
+            assert fake.asked == ["first"]
+            fake.compact_gate.set()
+            await until(pilot, lambda: fake.asked == ["first", "second"]
+                        and not app._is_busy())
+            assert fake.compacts == [""] and waiting_line(app) == ""
+            assert not app.query(ErrorMessage), [
+                e._error for e in app.query(ErrorMessage)]
+    run(go())
+
+
+def test_esc_really_stops_a_compaction():
+    """The app said "interrupted" while the memory was rewritten anyway."""
+    from ovat.tui.vibe.cli.textual_ui.widgets.compact import CompactMessage
+
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.asked == ["first"]
+                        and not app._is_busy())
+            before = fake.memory()
+            fake.compact_gate.clear()
+            await say(pilot, "/compact")
+            await until(pilot, fake.compacting.is_set)
+            await say(pilot, "second")
+            await pilot.press("escape")
+            await until(pilot, lambda: "interrupted" in app.query_one(
+                CompactMessage).get_content() and not app._is_busy())
+            fake.compact_gate.set()
+            await until(pilot, lambda: "Enter runs it" in waiting_line(app))
+            assert fake.compacts == [] and fake.memory() == before
+            await pilot.press("enter")          # what waited is still there
+            await until(pilot, lambda: fake.asked == ["first", "second"])
+    run(go())
+
+
 def test_after_esc_a_waiting_command_is_held_and_ctrl_c_drops_it():
     async def go():
         async with running(hold_turn=True) as (app, pilot, fake, handle):

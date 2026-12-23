@@ -460,7 +460,7 @@ class AgentSession:
         a worker thread, so its event loop keeps answering. It holds `busy`
         for the whole call, so a turn cannot start in the middle of it and
         change the memory under it. Any failure (a framework engine, an OVMS
-        error, an empty summary) raises CompactionFailed with one sentence
+        error, an empty summary, Esc) raises CompactionFailed with one sentence
         and leaves the memory as it was. Returns the summary."""
         from ovat.agent.compaction import (CompactionFailed, compacted_memory,
                                            summary_messages, summary_of)
@@ -475,14 +475,22 @@ class AgentSession:
                     "Wait for the current turn to end, or interrupt it, "
                     "before compacting.")
             self.busy = True
+            stop = self.agent.stop
+            if stop is not None:
+                stop.clear()
         try:
             try:
-                reply = self.agent.llm.chat(summary_messages(memory,
-                                                             instructions))
+                reply = self.agent.call_model(
+                    summary_messages(memory, instructions), None,
+                    # Heard only so that a stop can end the call.
+                    None if stop is None else lambda piece: False)
             except Exception as exc:
                 raise CompactionFailed(
                     f"The model could not write the summary, so nothing was "
                     f"compacted: {_brief(exc)}") from exc
+            if stop is not None and stop.is_set():
+                raise CompactionFailed(
+                    "Compaction interrupted, so nothing was compacted.")
             summary = summary_of(reply)
             self.restore_memory(compacted_memory(memory, summary))
             return summary

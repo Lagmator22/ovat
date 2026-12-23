@@ -271,6 +271,21 @@ class OvatAgentApp(WaitingInputs, VibeApp):
             return
         super().action_interrupt_or_quit()
 
+    def _compacting(self) -> bool:
+        return (self.event_handler is not None
+                and self.event_handler.current_compact is not None)
+
+    async def _interrupt_turn(self) -> None:
+        """Esc during /compact. The copied app only stops listening: it says
+        "interrupted" while the server goes on and rewrites the memory. Here
+        the summary is really stopped, and its own line says how it ended."""
+        task = self._agent_task
+        if self._compacting() and task is not None:
+            self._hold_waiting()
+            self._agent.cancel()
+            await asyncio.wait({task}, timeout=5)
+        await super()._interrupt_turn()
+
     def _subagent_names(self) -> list[tuple[str, str]]:
         return [(x["name"], x.get("description") or "subagent")
                 for x in (self._agent.info or {}).get("subagents", [])]
