@@ -421,6 +421,16 @@ def build_tools(config: WorkflowConfig,
     builders.update({name: (lambda cfg, _f=fn: _f)
                      for name, fn in coding.items()})
     tools = {}
+
+    def claim(key: str, entry) -> None:
+        """A name is one tool. A second tool with it used to replace the
+        first without a word, and with it the first one's permission."""
+        if key in tools:
+            raise ValueError(
+                f"Tool name '{key}' is used twice: by '{tools[key]['_entry'].name}' "
+                f"({tools[key]['_entry'].type}) and by '{entry.name}' "
+                f"({entry.type}). Rename or remove one.")
+
     for tool_cfg in config.tools:
         if tool_cfg.type == "builtin":
             if tool_cfg.name not in BUILTIN_TOOL_SCHEMAS:
@@ -428,6 +438,7 @@ def build_tools(config: WorkflowConfig,
                     f"Unknown builtin tool '{tool_cfg.name}'. "
                     f"Available: {list(BUILTIN_TOOL_SCHEMAS)}"
                 )
+            claim(tool_cfg.name, tool_cfg)
             tools[tool_cfg.name] = {
                 "schema": BUILTIN_TOOL_SCHEMAS[tool_cfg.name],
                 "function": builders[tool_cfg.name](tool_cfg),
@@ -460,6 +471,7 @@ def build_tools(config: WorkflowConfig,
             for remote in server.tools:
                 tool_key = (f"{tool_cfg.name}__{remote.name}"
                             if remote.name in tools else remote.name)
+                claim(tool_key, tool_cfg)
                 schema = openai_schema_from_mcp_tool(remote)
                 schema["function"]["name"] = tool_key
                 tools[tool_key] = {
@@ -471,6 +483,7 @@ def build_tools(config: WorkflowConfig,
                     "_entry": tool_cfg,
                 }
         elif tool_cfg.type == "a2a":
+            claim(tool_cfg.name, tool_cfg)
             tools[tool_cfg.name] = {**_make_a2a_tool(tool_cfg, servers, events),
                                     "_entry": tool_cfg}
         else:

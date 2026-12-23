@@ -766,6 +766,20 @@ class WorkflowConfig(StrictModel):
     subagents: list[SubagentConfig] = Field(default_factory=list)
 
     @model_validator(mode="after")
+    def _tool_names_are_unique(self):
+        # A repeated name used to overwrite the first entry silently, so a
+        # `permission: deny` line followed by the same tool again came out as
+        # an ordinary, asking tool.
+        names = [t.name for t in self.tools]
+        dupes = sorted({n for n in names if names.count(n) > 1})
+        if dupes:
+            raise ValueError(
+                f"tool names must be unique, and these are listed more than "
+                f"once: {', '.join(dupes)}. Keep one entry for each, with "
+                f"the permission you want.")
+        return self
+
+    @model_validator(mode="after")
     def _subagent_names_are_unique(self):
         names = [s.name for s in self.subagents]
         dupes = sorted({n for n in names if names.count(n) > 1})

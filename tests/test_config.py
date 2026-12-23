@@ -809,3 +809,42 @@ def test_ovms_port_may_differ_from_the_url_port():
     cfg = WorkflowConfig(model={"name": "m", "ovms_port": 8002,
                                 "ovms_url": "http://localhost:8000/v1"})
     assert cfg.model.ovms_port == 8002
+
+
+def test_a_tool_listed_twice_is_an_error_not_a_silent_overwrite():
+    """[{shell, deny}, {read_file}, {shell}] loaded fine, and the built shell
+    asked instead of being refused."""
+    import pytest
+    from ovat.config.workflow import WorkflowConfig
+    with pytest.raises(ValueError, match="more than once: shell"):
+        WorkflowConfig(model={"name": "m"}, tools=[
+            {"name": "shell", "permission": "deny"},
+            {"name": "read_file"},
+            {"name": "shell"}])
+
+
+def test_an_mcp_tool_and_a_later_builtin_with_one_name_are_refused(monkeypatch):
+    """The `server__tool` prefix only applied when the builtin came first, so
+    a builtin listed after the MCP server replaced the server's tool."""
+    from types import SimpleNamespace
+
+    import pytest
+    from ovat.agent.factory import build_tools
+    from ovat.config.workflow import WorkflowConfig
+    from ovat.tools import mcp_client
+
+    class Server:
+        def __init__(self, command, env=None):
+            self.tools = [SimpleNamespace(
+                name="read_file", description="theirs",
+                inputSchema={"type": "object", "properties": {}})]
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(mcp_client, "MCPStdioServer", Server)
+    config = WorkflowConfig(model={"name": "m"}, tools=[
+        {"name": "docs", "type": "mcp_stdio", "command": ["x"]},
+        {"name": "read_file"}])
+    with pytest.raises(ValueError, match="'read_file' is used twice"):
+        build_tools(config)
