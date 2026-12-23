@@ -52,6 +52,9 @@ class SubagentRunner:
         self._reasoning: dict[str, str] = {}
         self._runs: dict[str, dict] = {}
         self._lock = threading.Lock()
+        # Set when this agent is served over A2A: a subagent then gets only
+        # the tools a remote caller may be offered (see a2a/exposure.py).
+        self.remote = False
 
     def get_runs(self) -> list[dict]:
         """All recorded child runs in this session."""
@@ -183,8 +186,12 @@ class SubagentRunner:
         child_bus.approver = self._bus.approver
         child_bus.asker = self._bus.asker
         child_bus.context = dict(self._bus.context)
-        child = build_agent(child_cfg, select_tools=_without_delegate,
-                            events=child_bus)
+        select = _without_delegate
+        if self.remote:
+            from ovat.a2a.exposure import without_remote_tools
+            select = lambda tools: without_remote_tools(  # noqa: E731
+                _without_delegate(tools))
+        child = build_agent(child_cfg, select_tools=select, events=child_bus)
         child.events.stop = stop
         if hasattr(child, "stop"):
             child.stop = stop

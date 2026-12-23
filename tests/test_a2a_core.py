@@ -748,14 +748,50 @@ def test_delegate_may_be_offered_when_the_subagent_has_nothing_local(tmp_path):
     assert exp.exposed == ["delegate"] and not exp.warnings
 
 
-def test_a_subagent_workflow_that_cannot_be_read_is_said_not_assumed_safe(
+def test_a_subagent_workflow_that_cannot_be_read_is_not_assumed_safe(
         tmp_path):
     tools = _tools(search_docs="builtin", delegate="subagent")
-    exp = exposure.decide(tools, ["delegate"],
-                          _subagents(str(tmp_path / "missing.yml")))
+    with pytest.raises(ValueError, match=r"reader.*cannot be read"):
+        exposure.decide(tools, ["delegate"],
+                        _subagents(str(tmp_path / "missing.yml")))
+
+
+def test_tools_held_back_from_remote_callers_are_warned_about_by_subagent(
+        tmp_path):
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "model:\n  name: m\ntools:\n  - name: search_docs\n"
+        "  - name: transcribe\n"
+        "  - name: fs\n    type: mcp_stdio\n    command: [x]\n",
+        encoding="utf-8")
+    exp = exposure.decide(tools, ["delegate"], _subagents(str(path)))
     assert exp.exposed == ["delegate"]
-    assert any("could not be read" in w and "reader" in w
+    assert any("reader (fs, transcribe)" in w or "reader (transcribe, fs)" in w
                for w in exp.warnings)
+
+
+def test_a_served_agents_subagent_is_built_with_the_remote_tool_rules():
+    """The check at startup reads a file; this is what holds when the call
+    arrives, whatever the file says by then."""
+    held = exposure.without_remote_tools({
+        "search_docs": {"kind": "builtin"}, "read_file": {"kind": "builtin"},
+        "shell": {"kind": "builtin"}, "web_fetch": {"kind": "builtin"},
+        "transcribe": {"kind": "builtin"}, "fs": {"kind": "mcp_stdio"},
+        "peer": {"kind": "a2a"}, "ask_user": {"kind": "builtin"},
+        "delegate": {"kind": "subagent"}})
+    assert list(held) == ["search_docs"]
+
+
+def test_serving_marks_the_delegate_runner_remote():
+    class Runner:
+        remote = False
+    runner = Runner()
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    tools["delegate"]["runner"] = runner
+    exp = exposure.decide(tools, ["delegate"])
+    exp.select(tools)
+    assert runner.remote is True
 
 
 def test_a2a_call_returns_the_remote_totals_checked():

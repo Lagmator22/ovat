@@ -40,6 +40,24 @@ _HIDDEN_BY_KIND = {
 }
 
 
+def _hidden_from_remote(name: str, spec: dict) -> bool:
+    """True for a tool the default rules never offer a remote caller."""
+    kind = spec.get("kind", "builtin")
+    return (kind in _HIDDEN_BY_KIND
+            or (kind == "builtin" and (name in NEVER_REMOTE
+                                       or name in PATH_TOOLS)))
+
+
+def without_remote_tools(tools: dict) -> dict:
+    """`tools` as a subagent reached by a remote caller may use them: the
+    parent's default exposure rules, applied to the subagent's own tools. A
+    served agent's delegate hands the subagent a build made through this, so
+    the rule holds when the call happens, whatever its workflow file says by
+    then."""
+    return {n: spec for n, spec in tools.items()
+            if not _hidden_from_remote(n, spec)}
+
+
 @dataclass
 class Exposure:
     exposed: list[str] = field(default_factory=list)
@@ -48,15 +66,23 @@ class Exposure:
 
     def select(self, tools: dict) -> dict:
         """The subset of `tools` a served agent is built with."""
-        return {n: spec for n, spec in tools.items() if n in self.exposed}
+        chosen = {n: spec for n, spec in tools.items() if n in self.exposed}
+        for spec in chosen.values():
+            runner = spec.get("runner")
+            if runner is not None:
+                # What delegate hands a subagent now follows the remote rules.
+                runner.remote = True
+        return chosen
 
 
-def _reach_of_subagents(subagents) -> tuple[list[str], list[str]]:
-    """What a caller could do through `delegate`: the subagents whose own
-    workflow holds a tool that is never offered remotely, and the ones whose
-    workflow could not be read to check."""
+def _reach_of_subagents(subagents) -> tuple[list[str], list[str], list[str]]:
+    """What a caller could do through `delegate`, by subagent: the ones whose
+    own workflow holds a tool that is never offered remotely, the ones with
+    tools that are held back from a remote caller by default (they are
+    dropped when the call comes from far away), and the ones whose workflow
+    could not be read."""
     from ovat.config.workflow import load_workflow
-    reaching, unreadable = [], []
+    never, dropped, unreadable = [], [], []
     for sub in subagents or ():
         if not sub.workflow:
             continue
@@ -65,11 +91,16 @@ def _reach_of_subagents(subagents) -> tuple[list[str], list[str]]:
         except Exception:
             unreadable.append(sub.name)
             continue
-        names = [t.name for t in child.tools
-                 if t.type == "builtin" and t.name in NEVER_REMOTE]
-        if names:
-            reaching.append(f"{sub.name} ({', '.join(names)})")
-    return reaching, unreadable
+        refused = [t.name for t in child.tools
+                   if t.type == "builtin" and t.name in NEVER_REMOTE]
+        if refused:
+            never.append(f"{sub.name} ({', '.join(refused)})")
+        held = [t.name for t in child.tools
+                if t.name not in refused and (
+                    t.type != "builtin" or t.name in PATH_TOOLS)]
+        if held:
+            dropped.append(f"{sub.name} ({', '.join(held)})")
+    return never, dropped, unreadable
 
 
 def decide(tools: dict, expose_tools: list[str] | None,
@@ -91,19 +122,27 @@ def decide(tools: dict, expose_tools: list[str] | None,
                 f"user). They are never offered to a remote caller; remove "
                 f"them from the list.")
         if "delegate" in expose_tools and "delegate" in tools:
-            reaching, unreadable = _reach_of_subagents(subagents)
-            if reaching:
+            never, dropped, unreadable = _reach_of_subagents(subagents)
+            if never:
                 raise ValueError(
                     f"a2a.server.expose_tools offers delegate, and these "
                     f"subagents have tools that are never offered to a "
-                    f"remote caller: {'; '.join(reaching)}. A caller could "
+                    f"remote caller: {'; '.join(never)}. A caller could "
                     f"use them through delegate. Take delegate out of the "
                     f"list, or the tools out of that subagent's workflow.")
             if unreadable:
+                raise ValueError(
+                    f"a2a.server.expose_tools offers delegate, but the "
+                    f"workflow of {', '.join(unreadable)} cannot be read, "
+                    f"so what that subagent could do for a remote caller "
+                    f"is not known. Fix its path or take delegate out of "
+                    f"the list.")
+            if dropped:
                 result.warnings.append(
-                    f"delegate is exposed, and the workflow of "
-                    f"{', '.join(unreadable)} could not be read to check "
-                    f"what tools it has.")
+                    f"delegate is exposed: these subagents lose the tools "
+                    f"in brackets when a remote caller reaches them, as the "
+                    f"agent itself would not offer them: "
+                    f"{'; '.join(dropped)}.")
         unknown = [n for n in expose_tools if n not in tools]
         if unknown:
             raise ValueError(

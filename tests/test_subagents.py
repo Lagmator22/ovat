@@ -240,6 +240,31 @@ def test_a_workflow_subagent_runs_once_and_reports_progress(monkeypatch,
     assert "calling search_docs" in texts
 
 
+def test_a_remote_callers_subagent_gets_no_coding_tools_when_it_is_built(
+        monkeypatch, tmp_path):
+    from ovat.agent import subagents as sub_mod
+    runner, bus, built = _workflow_runner(monkeypatch, tmp_path)
+    import ovat.agent.factory as factory
+
+    seen = {}
+
+    def fake_build(config, select_tools=None, events=None, **kw):
+        agent = ChildAgent()
+        agent.events = events
+        seen["tools"] = select_tools({
+            "search_docs": {"kind": "builtin"},
+            "read_file": {"kind": "builtin"}, "grep": {"kind": "builtin"},
+            "fs": {"kind": "mcp_stdio"}, "delegate": {"kind": "subagent"}})
+        return agent
+
+    monkeypatch.setattr(factory, "build_agent", fake_build)
+    runner.run("researcher", "x")
+    assert set(seen["tools"]) == {"search_docs", "read_file", "grep", "fs"}
+    runner.remote = True                    # as serving does
+    runner.run("researcher", "x")
+    assert set(seen["tools"]) == {"search_docs"}
+
+
 def test_a_failed_subagent_is_an_error_sentence(monkeypatch, tmp_path):
     runner, _, _ = _workflow_runner(monkeypatch, tmp_path,
                                     child=ChildAgent(failed=True))
