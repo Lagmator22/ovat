@@ -50,6 +50,8 @@ as always `"stop"`.
   `close_agent`.
 - `ovat/agent/usage.py`: `framework_trace()`, the framework engines'
   last_trace in the native totals shape, and `sum_known` (absent is not zero).
+- `ovat/agent/quiet.py`: the answer for a framework run whose model used its
+  tools and then said nothing.
 - `ovat/agent/arg_models.py`: derives per-framework argument models from
   each tool's SCHEMA. Pydantic only, no framework imports. EVERY engine
   derives from here; a hand-kept second registry is how a tool ended up
@@ -613,6 +615,21 @@ Do not "improve" any of these without reading the reason first.
 - **A2A approval: never hold the model gate while a person decides, and take
   the conversation's slot lock BEFORE the gate**, or two messages in one
   conversation deadlock.
+- **Never give the chat's Markdown a plain `Markdown` widget.** Textual
+  restyles every child after a mount when the CSS has a `:first-child` or
+  `:last-child` rule for it, so a streamed answer cost O(n) per paragraph and
+  the prompt lagged seconds. `tui/widgets/growing_markdown.py` limits it.
+- **`AgentLoop.run` returns on a stop before the model server is done.**
+  Whoever rations the model must call `wait_model_idle()` first (the A2A
+  service does), or the next caller gets in while OVMS is still busy.
+- **Never retry a run by asking the question again**: its tools run twice.
+  A quiet framework engine is finished by `agent/quiet.py`, one call with the
+  tool results and no tools.
+- **The permission gate must read a URL the way `web_fetch` does**
+  (`targets_this_machine`): `localhost:8000/x` and `///localhost/x` reach
+  localhost and do not look like it.
+- **Fakes hid most of this.** The bugs above were found by driving the real
+  TUI against real OVMS. A TUI change is not done until that has been tried.
 - **Voice: while recording every key is swallowed; only Ctrl+R stops.**
 - **The A2A audit log is 0600**, a pool refuses a new conversation when all
   `max_contexts` are busy, and the public card shows only the model's last

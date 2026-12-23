@@ -19,8 +19,7 @@ from ovat.agent.events import (SUBAGENT_DONE, SUBAGENT_EVENT,  # noqa: E402
                                SUBAGENT_STARTED, TOOL_ENDED, TOOL_STARTED,
                                Event)
 from ovat.agentic import session as s  # noqa: E402
-from tests.test_ovat_app_server import FakeSession  # noqa: E402
-from tests.test_vibe_agent_tui import (SIZE, AppFake, run,  # noqa: E402
+from tests.test_vibe_agent_tui import (AppFake, run,  # noqa: E402
                                        running, screen_text, say)
 from tests.test_vibe_agent_tui import until as _until  # noqa: E402
 

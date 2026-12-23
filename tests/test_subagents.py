@@ -243,7 +243,6 @@ def test_a_workflow_subagent_runs_once_and_reports_progress(monkeypatch,
 
 def test_a_remote_callers_subagent_gets_no_coding_tools_when_it_is_built(
         monkeypatch, tmp_path):
-    from ovat.agent import subagents as sub_mod
     runner, bus, built = _workflow_runner(monkeypatch, tmp_path)
     import ovat.agent.factory as factory
 
