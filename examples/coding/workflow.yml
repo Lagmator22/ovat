@@ -13,16 +13,17 @@
 # first time, pick "for the session" if you trust the task. `ovat run` has
 # nobody to ask, so those tools do not run there.
 #
-# The model is a 35B mixture-of-experts export (about 3B active per token).
-# Check that your machine has the memory for it before the first run, or
-# swap in a smaller Qwen3.5 export and keep the rest of the file.
+# The model is Gemma 4 E4B, about 7 GB. On a 32 GB Core Ultra AI PC it ran a
+# failing test suite, found two bugs, fixed them and ran the tests again in
+# about two minutes (December 2026). Qwen3.5-4B got one of the two and lost
+# the thread; Qwen3.6-35B-A3B needs more memory than that machine has spare.
 
 model:
-  name: Qwen3.6-35B-A3B-int4-ov
+  name: gemma-4-E4B-it-int4-ov
   device: GPU
   ovms_url: http://localhost:8000/v3
-  tool_parser: qwen3coder       # Qwen3.5, Qwen3.6 and Qwen3-Coder use this one
-  source_model: OpenVINO/Qwen3.6-35B-A3B-int4-ov
+  tool_parser: gemma4           # Qwen3.5, Qwen3.6 and Qwen3-Coder: qwen3coder
+  source_model: OpenVINO/gemma-4-E4B-it-int4-ov
   model_repository_path: models
   request_timeout: 1800         # a big model on a cold start is not quick
 

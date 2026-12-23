@@ -8,13 +8,18 @@ machine unless you allow a web tool.
 
 | | |
 | --- | --- |
-| Model | `OpenVINO/Qwen3.6-35B-A3B-int4-ov`, a 35B mixture-of-experts export (about 3B active per token) |
-| Memory | enough for the 35B weights. Check before the first run |
+| Model | `OpenVINO/gemma-4-E4B-it-int4-ov`, a 7.1 GB download |
+| Memory | about 7 GB for the model server |
 | Server | OVMS on Windows or Linux. macOS has no OVMS |
 | Install | `pip install "ovat[tui]"` |
 
-A smaller machine can use a smaller Qwen3.5 export. Change `model.name` and
-`model.source_model` in `workflow.yml` and keep the rest.
+On a 32 GB Core Ultra AI PC it ran a failing test suite, found both bugs,
+fixed them and ran the tests again in about two minutes. Small models still
+miss things: asked to add a method and a test for it, it added the method,
+said it had written no test, and stopped. Read the diff before you allow it.
+
+For another model change `model.name`, `model.source_model` and
+`model.tool_parser` in `workflow.yml` and keep the rest.
 
 ## Run it
 
