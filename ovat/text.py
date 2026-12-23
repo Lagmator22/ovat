@@ -147,3 +147,9 @@ def strip_code_fence(text: str) -> str:
     if stripped.endswith("```"):
         stripped = stripped[:-3]
     return stripped.strip()
+
+
+# What a run says when the model ended its turn with nothing in it.
+NO_ANSWER = ("Error: the model returned no answer. Its reply contained only "
+             "reasoning, or nothing at all. Ask again, or use a larger model "
+             "if it keeps happening.")

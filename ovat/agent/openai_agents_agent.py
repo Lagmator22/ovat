@@ -23,6 +23,7 @@ from ovat.text import strip_code_fence
 from ovat.agent.arg_models import json_schema_for_tool
 from ovat.agent.usage import framework_trace
 from ovat.providers.backend import LLMBackend, http_timeout
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -214,9 +215,14 @@ class OpenAIAgentsAgent:
                     f"the run stopped: {exc}. Tools available: {available}. "
                     f"Naming them in agent.system_prompt usually helps; the "
                     f"native engine also recovers near-miss names itself.")
+        answer = str(getattr(result, "final_output", result) or "").strip()
+        # A blank answer is a failed run, and leaves the history as it was.
+        self.last_failed = says_nothing(answer)
         self._record(result, started)
+        if self.last_failed:
+            return NO_ANSWER
         self._input_items = result.to_input_list()
-        return str(getattr(result, "final_output", result) or "").strip()
+        return answer
 
     def _record(self, outcome, started: float) -> None:
         """Fill last_trace from a RunResult, or from a failure's run_data.

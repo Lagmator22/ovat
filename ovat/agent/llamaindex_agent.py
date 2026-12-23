@@ -18,6 +18,7 @@ import time
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
 from ovat.providers.backend import LLMBackend
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -194,7 +195,12 @@ class LlamaIndexAgent:
         # FunctionAgent returns a response object whose str() is the answer.
         # Reading .response first keeps the text clean when the object grows
         # extra repr detail, which it has done between releases.
-        text = str(getattr(response, "response", response) or "").strip()
+        message = getattr(response, "response", response)
+        # A model that said nothing has content None, which str() turned into
+        # the word "None" as the answer.
+        if getattr(message, "content", "") is None:
+            message = ""
+        text = str(message or "").strip()
         # ChatMessage stringifies as "<role>: <content>", so every answer from
         # this engine arrived prefixed with "assistant: ". Harmless to a
         # reader, but it is not part of the model's answer, and it made
@@ -204,6 +210,9 @@ class LlamaIndexAgent:
             if text.startswith(role):
                 text = text[len(role):].lstrip()
                 break
+        if says_nothing(text):
+            self.last_failed = True
+            return NO_ANSWER
         # Recorded only on success: a failed run must not poison the next
         # question with a half-finished exchange.
         self._remember(user_message, text)

@@ -11,6 +11,7 @@ import time
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
 from ovat.providers.backend import LLMBackend, http_timeout
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -120,11 +121,18 @@ class LangChainAgent:
             self.engine_name, _usage_per_call(new),
             sum(1 for m in new if getattr(m, "type", None) == "tool"),
             False, started)
+        final = result["messages"][-1]
+        answer = getattr(final, "content", str(final))
+        if isinstance(answer, str) and says_nothing(answer):
+            # A blank answer was shown as one. History stays as it was, as
+            # for any failed run.
+            self.last_failed = True
+            self.last_trace["totals"]["failed"] = True
+            return NO_ANSWER
         # The graph returns the FULL message list (input plus everything new),
         # so storing it back is the whole memory update.
         self._messages = result["messages"]
-        final = result["messages"][-1]
-        return getattr(final, "content", str(final))
+        return answer
 
 
 def build_react_agent(config: WorkflowConfig, tools: dict,
