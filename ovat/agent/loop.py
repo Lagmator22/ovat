@@ -32,6 +32,10 @@ from ovat.providers.base import LLMProvider
 _PARTIAL_TAG = re.compile(r"</?[a-zA-Z_]*$")
 
 
+# What a model that went quiet after its tool results is asked, once.
+_ANSWER_NOW = "Use the tool results above and write your answer now."
+
+
 def _untag_thinking(text: str) -> str:
     return THINK_CLOSE.sub("", THINK_OPEN.sub("", text or "")).strip()
 
@@ -143,12 +147,12 @@ class AgentLoop:
         menu = [tool["schema"] for tool in self.tools.values()]
         return menu or None
 
-    def _ask_llm(self) -> dict:
+    def _ask_llm(self, nudge: str | None = None) -> dict:
         """Ask the provider for one turn, streaming deltas onto `self.events`
         when both the bus and the provider's `on_token` parameter are there."""
         bus = self.events
         if bus is None or not _accepts_on_token(self.llm.chat):
-            return self._chat(None)
+            return self._chat(None, nudge)
         parts: list[str] = []
         sent_reasoning = ""
         sent_answer = ""
@@ -183,7 +187,7 @@ class AgentLoop:
                 sent_answer = answer
             return False
 
-        return self._chat(on_token)
+        return self._chat(on_token, nudge)
 
     def wait_model_idle(self) -> None:
         """Wait until a call that a stop left behind has really ended.
@@ -195,7 +199,7 @@ class AgentLoop:
             left.join()
             self._left_behind = None
 
-    def _chat(self, on_token) -> dict:
+    def _chat(self, on_token, nudge: str | None = None) -> dict:
         """One model call that a stop ends at once.
 
         The stop flag used to be read when a token arrived. None arrives while
@@ -206,6 +210,8 @@ class AgentLoop:
         its connection at the first thing it hears.
         """
         messages, tools = list(self.session.messages), self._menu()
+        if nudge:
+            messages.append({"role": "user", "content": nudge})
         if self.stop is None:
             return (self.llm.chat(messages, tools=tools) if on_token is None
                     else self.llm.chat(messages, tools=tools,
@@ -339,6 +345,7 @@ class AgentLoop:
             }
             return answer
 
+        nudge: str | None = None
         for _ in range(self.max_iterations):
             if self.stop is not None and self.stop.is_set():
                 # Recorded as the assistant's turn so the history still
@@ -350,7 +357,7 @@ class AgentLoop:
             # BEAT 1, ASK: timed, and the token usage OVMS reports per
             # response is kept instead of dropped.
             ask_started = time.monotonic()
-            reply = self._ask_llm()
+            reply = self._ask_llm(nudge)
             usage = reply.get("usage") or {}
             turn = {
                 "latency_s": round(time.monotonic() - ask_started, 3),
@@ -391,6 +398,16 @@ class AgentLoop:
                 if self.stop is not None and self.stop.is_set():
                     self.session.add_assistant(content=CANCELLED_TEXT)
                     return _finish(CANCELLED_TEXT)
+                if (nudge is None and reply["finish_reason"] != "length"
+                        and any(t["tool_calls"] for t in turns)
+                        and says_nothing(reply["content"] or "")):
+                    # Small models now and then go quiet right after a tool
+                    # result (seen live with Gemma 4 E4B). At temperature 0
+                    # the same messages give the same silence, so it is asked
+                    # once more with one line added. Neither the line nor the
+                    # empty reply is kept in the conversation.
+                    nudge = _ANSWER_NOW
+                    continue
                 self.session.add_assistant(content=reply["content"])
                 # Guidance that arrived while the model was writing its
                 # answer is not dropped: ask again, now with it. Checked and

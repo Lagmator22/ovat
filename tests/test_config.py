@@ -422,6 +422,7 @@ def test_an_omitted_tool_parser_is_derived_from_the_model_not_hardcoded():
     ("Llama-3.2-3B-Instruct", "llama3"),             # agentic_ai/README.md:618
     ("Devstral-Small-2507", "devstral"),     # code_local_assistant/README.md:127
     # and the ones that were already right must stay right
+    ("gemma-4-E4B-it-int4-ov", "gemma4"),            # measured live
     ("Qwen3-8B-int4-ov", "hermes3"),                 # agentic_ai/README.md:572
     ("Qwen3-VL-8B-Instruct-int4-ov", "hermes3"),     # agentic_ai/README.md:54
 ])

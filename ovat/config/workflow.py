@@ -274,14 +274,17 @@ class ModelConfig(StrictModel):
     # OVMS 2026.2.1's own demos start a model with (agentic_ai and
     # code_local_assistant READMEs), matched no wider than the model named
     # there: OVMS documents phi4 for Phi-4-mini, not for every Phi-4.
-    # mistral, lfm2 and gemma4 are parsers OVMS accepts but pairs with no
-    # model in its docs, so they are left to the fallback rather than guessed.
+    # Gemma 4 is measured too (E4B on OVMS 2026.4.1, 2026-12-23: search,
+    # files, shell, todo and delegate all decoded with gemma4).
+    # mistral and lfm2 are parsers OVMS accepts but pairs with no model in
+    # its docs, so they are left to the fallback rather than guessed.
     _PARSER_BY_FAMILY = (("qwen3.5", "qwen3coder"),
                          ("qwen3_5", "qwen3coder"),
                          ("qwen3.6", "qwen3coder"),
                          ("qwen3-coder", "qwen3coder"),
                          ("qwen3", "hermes3"),
                          ("qwen2", "hermes3"),
+                         ("gemma-4", "gemma4"),
                          ("phi-4-mini", "phi4"),
                          ("gpt-oss", "gptoss"),
                          ("llama-3.2", "llama3"),

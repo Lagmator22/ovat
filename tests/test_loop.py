@@ -744,3 +744,37 @@ def test_a_stop_does_not_wait_for_the_model_to_say_something():
     # and the history still alternates for the model
     assert [m["role"] for m in loop.session.messages] == [
         "user", "assistant", "user", "assistant"]
+
+
+def test_a_model_that_goes_quiet_after_a_tool_is_asked_once_more():
+    """Gemma 4 E4B, live: the tool ran, then an empty reply, and the whole
+    turn was an error."""
+    seen = []
+
+    class Quiet:
+        def __init__(self, *replies):
+            self.replies = list(replies)
+
+        def chat(self, messages, tools=None):
+            seen.append([dict(m) for m in messages])
+            return self.replies.pop(0)
+
+    call = reply("tool_calls", tool_calls=[
+        make_tool_call("1", "pick", "{}")])
+    tools = {"pick": {"schema": {"type": "function",
+                                 "function": {"name": "pick"}},
+                      "function": lambda: "tea"}}
+    loop = AgentLoop(Quiet(call, reply("stop", content=""),
+                           reply("stop", content="You picked tea.")), tools)
+    assert loop.run("tea or coffee?") == "You picked tea."
+    assert seen[2][-1]["role"] == "user" and "answer now" in seen[2][-1][
+        "content"]
+    # the extra line and the empty reply are not part of the conversation
+    assert [m["role"] for m in loop.session.messages] == [
+        "user", "assistant", "tool", "assistant"]
+    assert not loop.last_trace["totals"]["empty_answer"]
+
+    # twice quiet is still said, and it is asked only once
+    loop = AgentLoop(Quiet(call, reply("stop", content=""),
+                           reply("stop", content="")), tools)
+    assert loop.run("again").startswith("Error: the model returned no answer")
