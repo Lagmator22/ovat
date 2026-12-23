@@ -333,3 +333,23 @@ def test_the_settled_delegate_card_unfolds_to_the_childs_answer():
             await until(pilot, lambda: "The policy is 20 days." in
                         screen_text(app), app=app)
     run(go())
+
+
+def test_a_tool_group_ended_while_it_is_being_mounted_is_still_used():
+    """Esc finishes the open tool group; if that lands while the group's mount
+    is awaited, the next card used to find no group (an AttributeError in a
+    worker, seen on the Windows runner)."""
+    from ovat.tui.vibe.cli.textual_ui.handlers.event_handler import (
+        EventHandler)
+
+    async def go():
+        handler = None
+
+        async def mount(widget, **kw):
+            await asyncio.sleep(0)
+            handler.current_tool_group = None      # the interrupt got in
+
+        handler = EventHandler(mount, lambda: True)
+        group = await handler._ensure_tool_group()
+        assert group is not None
+    run(go())
