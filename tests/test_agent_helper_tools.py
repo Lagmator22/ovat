@@ -491,10 +491,10 @@ def test_build_agent_hands_the_project_context_to_the_loop(
 def test_the_coding_example_is_what_it_says():
     from ovat.config.workflow import load_workflow
     cfg = load_workflow("examples/coding/workflow.yml")
-    assert cfg.model.name == "Qwen3.6-35B-A3B-int4-ov"
+    assert cfg.model.name == "gemma-4-E4B-it-int4-ov"
     assert cfg.model.device == "GPU"
-    assert cfg.model.tool_parser == "qwen3coder"
-    assert cfg.model.source_model == "OpenVINO/Qwen3.6-35B-A3B-int4-ov"
+    assert cfg.model.tool_parser == "gemma4"
+    assert cfg.model.source_model == "OpenVINO/gemma-4-E4B-it-int4-ov"
     assert cfg.model.model_repository_path == "models"
     assert cfg.agent.project_context is True
     names = [t.name for t in cfg.tools]
