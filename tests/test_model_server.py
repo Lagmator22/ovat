@@ -893,9 +893,21 @@ def test_the_server_is_probed_where_it_listens(bind, host):
     assert server.base_url == f"http://{host}:8000/v3"
 
 
-def test_why_ovms_ended_is_read_from_the_end_of_its_log(tmp_path):
+def test_why_ovms_ended_is_its_first_error_not_its_last_line(tmp_path):
+    """The last line of a failed start is "C-APIModule shutdown"."""
     server = model_server.ModelServer("m")
-    assert server.last_log_line() == ""               # never started
-    server.log_path = str(tmp_path / "ovms.log")
-    (tmp_path / "ovms.log").write_text("one\nlibx.so: not found\n\n")
-    assert server.last_log_line() == "libx.so: not found"
+    assert server.why_it_ended() == ""               # never started
+    log = tmp_path / "ovms.log"
+    server.log_path = str(log)
+    log.write_text("one\nlibx.so: not found\n\n")
+    assert server.why_it_ended() == "libx.so: not found"
+    log.write_text(
+        "[2026-12-23 13:28:16.05][2667][serving][info][a.cpp:1] starting\n"
+        "[2026-12-23 13:28:16.05][2667][serving][error][b.cpp:284] Error "
+        "during llm node initialization exception: Exception from core.cpp:\n"
+        "Device with \"GPU\" name is not registered in the OpenVINO Runtime\n"
+        "[2026-12-23 13:28:16.05][2664][serving][error][c.cpp:58] failed\n"
+        "[2026-12-23 13:28:16.06][2664][serving][info][d.cpp:52] shutdown\n")
+    why = server.why_it_ended()
+    assert why.startswith("Error during llm node") and "not registered" in why
+    assert "shutdown" not in why

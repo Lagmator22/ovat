@@ -329,16 +329,27 @@ class ModelServer:
                  if item.get("id")]
         return ", ".join(names) if names else "an unidentified server"
 
-    def last_log_line(self) -> str:
-        """The last line OVMS wrote, "" when there is none: why it ended is
-        nearly always there, and people were sent to look for it."""
+    def why_it_ended(self) -> str:
+        """The line of the log that says why OVMS ended, "" when none does.
+
+        The FIRST error, with the line after it: OVMS reports the cause once
+        and then every layer above it reports that something failed. Without
+        any error line, the last thing written (the loader's complaint about
+        a missing library is not in OVMS's own format)."""
         try:
             with open(self.log_path, encoding="utf-8",
                       errors="replace") as handle:
-                lines = [x.strip() for x in handle.readlines()[-50:]]
+                lines = [x.strip() for x in handle if x.strip()]
         except (OSError, AttributeError):
             return ""
-        return next((x for x in reversed(lines) if x), "")[:400]
+        for i, line in enumerate(lines):
+            if "[error]" in line:
+                # "[time][thread][module][error][file:line] what happened"
+                what = re.sub(r"^(\[[^\]]*\])+\s*", "", line)
+                after = [x for x in lines[i + 1:i + 4]
+                         if not x.startswith("[")]
+                return " ".join([what, *after])[:600]
+        return lines[-1][:400] if lines else ""
 
     def start(self, log_path: str = "ovms.log",
               pid_path: str = DEFAULT_PID_PATH) -> None:
