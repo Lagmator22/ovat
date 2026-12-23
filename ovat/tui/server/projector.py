@@ -79,6 +79,8 @@ class Projector:
         self.child_sessions: dict[str, PublicChildSession] = {}
         self.child_histories: dict[str, list[PublicHistoryEntry]] = {}
         self.child_bridges: dict[str, Bridge] = {}
+        # When a running child's tab was last told it changed (monotonic seconds).
+        self._child_pushed_at: dict[str, float] = {}
         self._send = send
 
     # ---- the state a request reads ---------------------------------------------
@@ -223,6 +225,26 @@ class Projector:
 
     # ---- the agent's tool, subagent and remote events --------------------------
 
+    # A running child's history grows many times a second. The client only
+    # re-reads an open child tab when it is told the child changed, so tell it
+    # on every new entry, and on in-place updates at most this often.
+    CHILD_PUSH_INTERVAL = 0.15
+
+    def _push_child_progress(self, child_id: str, force: bool = False) -> None:
+        child = self.child_sessions.get(child_id)
+        if child is None:
+            return
+        last = self._child_pushed_at.get(child_id)
+        stamp = time.monotonic()
+        if (not force and last is not None
+                and stamp - last < self.CHILD_PUSH_INTERVAL):
+            return
+        self._child_pushed_at[child_id] = stamp
+        child = child.model_copy(update={"updated_at": now_ms()})
+        self.child_sessions[child_id] = child
+        self._emit("session/childSessionUpdated", ChildSessionUpdatedParams,
+                   child_session=child)
+
     def agent_event(self, event: Event, kinds: dict[str, str]) -> None:
         if event.type == SUBAGENT_STARTED:
             call_id = event.data.get("call_id") or ""
@@ -267,10 +289,14 @@ class Projector:
                 child_history = self.child_histories.get(child_id, [])
                 if isinstance(child_update, HistoryEntryAdded):
                     child_history.append(child_update.entry)
+                    # A new card is rare and the tab may then sit quiet while
+                    # the model thinks: always tell the client.
+                    self._push_child_progress(child_id, force=True)
                 elif isinstance(child_update, HistoryEntryUpdated):
                     for idx, e in enumerate(child_history):
                         if e.id == child_update.entry.id:
                             child_history[idx] = child_update.entry
+                            self._push_child_progress(child_id)
                             break
             return
 
@@ -439,6 +465,7 @@ class Projector:
         self.child_sessions = dict(child_sessions or {})
         self.child_histories = dict(child_histories or {})
         self.child_bridges = {cid: Bridge(cid) for cid in self.child_sessions}
+        self._child_pushed_at = {}
         self.queue = PublicTurnQueue()
         # A new bridge counts from 1 again, and an entry it made would
         # collide with one the kept history already holds ("msg-1"): a
