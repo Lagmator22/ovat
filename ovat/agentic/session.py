@@ -359,6 +359,19 @@ class AgentSession:
             self.refresh_mcp()
             self._emit(Ready(self.info))
 
+    def _explain(self, exc: BaseException) -> str:
+        """A failed turn in words a person can act on: "Request timed out."
+        named neither the server nor the command that starts it."""
+        from ovat.providers.backend import explain_error
+        if self.config is not None:
+            m = self.config.model
+            name = os.path.basename(self.workflow or "") or None
+            text = explain_error(exc, m.ovms_url, m.name, m.request_timeout,
+                                 name)
+            if text:
+                return text
+        return _brief(exc)
+
     def _count_child_tokens(self, totals: dict) -> None:
         """A subagent's tokens belong to the session total: the parent's own
         trace never includes them, so without this the total fell back to the
@@ -549,7 +562,7 @@ class AgentSession:
         try:
             answer = run() if run else agent.run(text)
         except Exception as exc:
-            answer = f"Error: {_brief(exc)}"
+            answer = f"Error: {self._explain(exc)}"
         elapsed = time.monotonic() - started
         trace = {} if run else (getattr(agent, "last_trace", None) or {})
         totals = dict(trace.get("totals") or {})

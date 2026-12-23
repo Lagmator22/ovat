@@ -98,7 +98,7 @@ def test_build_llm_wires_the_request_timeout_into_the_client():
     cfg = _cfg()
     cfg.model.request_timeout = 5.0
     llm = build_llm(cfg)
-    assert llm.client.timeout == 5.0
+    assert llm.client.timeout.read == 5.0
 
 
 def test_build_tools_wires_both_builtins():

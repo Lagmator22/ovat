@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from openai import OpenAI
 
+from ovat.providers.backend import http_timeout
 from ovat.providers.base import LLMProvider
 
 
@@ -60,7 +61,7 @@ class OVMSLLMProvider(LLMProvider):
         # timeout caps each request; the SDK default (~600s) would freeze the
         # CLI for ten minutes on a hung server before erroring.
         self.client = OpenAI(base_url=base_url, api_key=api_key,
-                             timeout=timeout)
+                             timeout=http_timeout(timeout))
         self.model = model
         # None still means "do not send the field, let the server decide",
         # but it is no longer the DEFAULT: see DEFAULT_MAX_TOKENS above for

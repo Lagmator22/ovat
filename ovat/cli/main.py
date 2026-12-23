@@ -336,8 +336,13 @@ def run(
         import openai
 
         if isinstance(exc, openai.APIError):
+            from ovat.providers.backend import explain_error
             rprint(f"[red]Error talking to OVMS at "
                    f"{esc(cfg.model.ovms_url)}[/red]: {esc(exc)}")
+            hint = explain_error(exc, cfg.model.ovms_url, cfg.model.name,
+                                 cfg.model.request_timeout, config)
+            if hint:
+                rprint(esc(hint))
         else:
             rprint(f"[red]The run failed[/red] "
                    f"({esc(type(exc).__name__)}): {esc(exc)}")
@@ -350,7 +355,10 @@ def run(
         # budget that is too small. On a GPU the same run never comes close,
         # which is why this had to be found on the slowest machine, not the
         # fastest.
-        if "timed out" in str(exc).lower() or "timeout" in type(exc).__name__.lower():
+        from ovat.providers.backend import is_unreachable
+        if not is_unreachable(exc) and (
+                "timed out" in str(exc).lower()
+                or "timeout" in type(exc).__name__.lower()):
             rprint("")
             rprint("[yellow]That was a timeout, not a crash.[/yellow] The "
                    "server is probably fine, the budget was too small.")

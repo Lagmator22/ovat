@@ -23,6 +23,7 @@ takes different arguments; what they share is the endpoint, model, timeout,
 and sampling configuration.
 """
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from ovat.config.workflow import WorkflowConfig
 
@@ -89,3 +90,61 @@ class LLMBackend:
             body["chat_template_kwargs"] = {
                 "enable_thinking": self.enable_thinking}
         return body
+
+
+#: Seconds to wait for the server to pick up at all. Apart from the budget for
+#: an ANSWER (model.request_timeout, twenty minutes by default): a server that
+#: is not running does not deserve the same patience, and where a closed port
+#: is not refused (WSL2, a firewall) the wait was over two minutes.
+CONNECT_TIMEOUT = 10.0
+
+
+def http_timeout(seconds: float):
+    """The timeout every OpenAI-shaped client is built with. The class comes
+    from the SDK itself: which HTTP library is under it depends on its
+    version, and the SDK refuses the other one's."""
+    from openai import Timeout
+    return Timeout(seconds, connect=min(seconds, CONNECT_TIMEOUT))
+
+
+def _chain(exc: BaseException | None):
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def is_unreachable(exc: BaseException) -> bool:
+    """The server did not pick up (not started, wrong port, firewall), as
+    opposed to one that did and then took too long."""
+    names = {type(e).__name__ for e in _chain(exc)}
+    if names & {"ReadTimeout", "WriteTimeout"}:
+        return False
+    return bool(names & {"ConnectError", "ConnectTimeout"}
+                or "APIConnectionError" in names)
+
+
+def explain_error(exc: BaseException, url: str, model: str,
+                  timeout: float, workflow: str | None = None) -> str | None:
+    """What a failed model call means and what to do, in a sentence or two.
+    None when it is not the model server's failure."""
+    names = {type(e).__name__ for e in _chain(exc)}
+    local = (urlsplit(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+    if is_unreachable(exc):
+        start = (f" Start it with `ovat serve {workflow or 'workflow.yml'}`, "
+                 f"then ask again." if local
+                 else " Check that machine, and model.ovms_url.")
+        return f"The model server is not answering at {url}.{start}"
+    if "APITimeoutError" in names:
+        return (f"The model server at {url} did not finish within "
+                f"{timeout:g} s. Raise model.request_timeout, or use a "
+                f"smaller model.")
+    if type(exc).__name__ == "NotFoundError":
+        # (the native provider words a wrong URL path itself, better)
+        return (f"The model server at {url} does not serve {model}. "
+                f"Check model.name, or run `ovat serve` for this workflow.")
+    if names & {"AuthenticationError", "PermissionDeniedError"}:
+        return (f"The model server at {url} refused the API key. Check the "
+                f"variable model.ovms_api_key_env names.")
+    return None

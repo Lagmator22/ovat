@@ -22,7 +22,7 @@ import time
 from ovat.text import strip_code_fence
 from ovat.agent.arg_models import json_schema_for_tool
 from ovat.agent.usage import framework_trace
-from ovat.providers.backend import LLMBackend
+from ovat.providers.backend import LLMBackend, http_timeout
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -76,7 +76,8 @@ def _build_model(config: WorkflowConfig):
     # One shared description of the connection, so this engine cannot drift
     # from the other three. See ovat/providers/backend.py.
     b = LLMBackend.from_config(config)
-    client = AsyncOpenAI(base_url=b.url, api_key=b.api_key, timeout=b.timeout)
+    client = AsyncOpenAI(base_url=b.url, api_key=b.api_key,
+                         timeout=http_timeout(b.timeout))
     return OpenAIChatCompletionsModel(model=b.model, openai_client=client)
 
 
