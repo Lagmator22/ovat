@@ -52,6 +52,8 @@ as always `"stop"`.
   last_trace in the native totals shape, and `sum_known` (absent is not zero).
 - `ovat/agent/quiet.py`: the answer for a framework run whose model used its
   tools and then said nothing.
+- `ovat/agent/own_loop.py`: closes a framework engine's private event loop
+  after the async clients that live on it, never before.
 - `ovat/agent/arg_models.py`: derives per-framework argument models from
   each tool's SCHEMA. Pydantic only, no framework imports. EVERY engine
   derives from here; a hand-kept second registry is how a tool ended up
@@ -203,7 +205,8 @@ as always `"stop"`.
   Also here: `voice.py` (local dictation), `rules.py` and `prefs.py` (saved
   grants and UI preferences), `atomic.py` (all-or-nothing file writes),
   `workflow_edit.py` (/config edits keeping comments), `mcp.py`,
-  `sessions.py` (saved conversations), `trust.py` (workspace trust, kept in
+  `sessions.py` (saved conversations), `aside.py` (the messages of a `/btw`
+  side question, which never enter the agent's memory), `trust.py` (workspace trust, kept in
   `~/.ovat/trusted.json`: `./workflow.yml` is built on its own only in a
   trusted folder, because building it starts its `mcp_stdio` commands.
   `ovat init`, `ovat agent --trust` and `/trust` grant it).
@@ -216,7 +219,9 @@ as always `"stop"`.
   `grep.py`, `shell.py`, `todo.py`, `ask_user.py`, `web_fetch.py`,
   `web_search.py`. Writes are all-or-nothing. `shell` is not fenced in.
 - `ovat/tui/`: the agent TUI. `agent_app.py` starts it, `agent_commands.py`
-  is the slash-command table, `agents_screen.py` is /agents.
+  is the slash-command table, `agents_screen.py` is /agents, `find_screen.py`
+  is Ctrl+F, `btw_screen.py` is /btw, `waiting.py` holds the commands typed
+  while the agent works (plain prompts wait in the server's queue instead).
   `vibe/` is the COPIED terminal client (Apache-2.0, see `NOTICE` and
   `vibe/LICENSE`); it talks JSON-RPC to OVAT's own app server in `server/`
   (`projector`, `bridge`, `turns`, `approvals`, `questions`, `settings`,
