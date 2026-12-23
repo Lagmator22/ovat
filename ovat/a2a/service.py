@@ -445,6 +445,12 @@ class A2AService:
                         counted = True
                         return agent, _answer_only(answer)
                     finally:
+                        # One model at a time means until the request ENDS:
+                        # a cancelled run returns before that, and the gate
+                        # this thread holds must not open early.
+                        idle = getattr(agent, "wait_model_idle", None)
+                        if callable(idle):
+                            idle()
                         agent.events.approver = old_approver
                         unsubscribe()
                         agent.events.context = {}

@@ -10,6 +10,7 @@ import json
 import os
 import stat
 import sys
+import threading
 import time
 
 import pytest
@@ -433,6 +434,46 @@ class AsksFirst(FakeAgent):
             self.last_trace = {"turns": [], "totals": {"turns": 1}}
             return "deployed" if allowed else "not deployed"
         return super().run(text)
+
+
+def test_a_cancelled_run_keeps_the_model_until_its_request_has_ended():
+    """A stop returns from the native loop at once, while the model server is
+    still working on the request. The next caller must not get in before."""
+    from ovat.agent.loop import AgentLoop
+    from tests.conftest import reply
+
+    asked, release = threading.Event(), threading.Event()
+    busy, together = [0], []
+
+    class Slow:
+        def chat(self, messages, tools=None, on_token=None):
+            busy[0] += 1
+            together.append(busy[0])
+            asked.set()
+            release.wait(20)
+            busy[0] -= 1
+            return reply("stop", content="done")
+
+    def build():
+        bus = EventBus()
+        return AgentLoop(Slow(), {}, events=bus, stop=bus.stop)
+
+    svc, _ = _service(build)
+
+    async def go():
+        first = asyncio.create_task(svc.run(_task(), Recorder()))
+        while not asked.is_set():
+            await asyncio.sleep(0.01)
+        asked.clear()
+        svc.cancel("t1")
+        second = asyncio.create_task(svc.run(
+            _task(context="c2", task_id="t2", caller="other"), Recorder()))
+        await asyncio.sleep(0.5)
+        assert not asked.is_set(), "the next caller got in too early"
+        release.set()
+        await asyncio.gather(first, second)
+    asyncio.run(asyncio.wait_for(go(), 30))
+    assert together == [1, 1]
 
 
 def test_a_task_waiting_for_a_person_does_not_hold_the_model():

@@ -93,6 +93,7 @@ class AgentLoop:
         self.max_iterations = max_iterations
         self.engine_name = engine_name
         self.events = events
+        self._left_behind: threading.Thread | None = None
         # Set from another thread to cancel the run in progress (the TUI's
         # Esc, an A2A CancelTask). Checked before every model call; the
         # request already in flight still finishes, because a cancelled OVMS
@@ -184,6 +185,16 @@ class AgentLoop:
 
         return self._chat(on_token)
 
+    def wait_model_idle(self) -> None:
+        """Wait until a call that a stop left behind has really ended.
+
+        For whoever rations the model: run() returns at once on a stop, and
+        the server is still busy with that request until it hears back."""
+        left = self._left_behind
+        if left is not None:
+            left.join()
+            self._left_behind = None
+
     def _chat(self, on_token) -> dict:
         """One model call that a stop ends at once.
 
@@ -223,6 +234,7 @@ class AgentLoop:
             worker.join(0.05)
             if self.stop.is_set() and worker.is_alive():
                 abandoned.set()
+                self._left_behind = worker
                 return {"finish_reason": "stop", "content": None,
                         "tool_calls": None, "usage": None}
         if "error" in box:
