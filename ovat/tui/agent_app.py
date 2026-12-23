@@ -62,6 +62,7 @@ from ovat.tui.vibe.cli.textual_ui.word_selection import WordSelectScreen
 from ovat.tui.vibe.cli.textual_ui.widgets.theme_picker import (
     ThemePickerApp, sorted_theme_names)
 from ovat.tui.vibe.config_values import AUTO_THEME
+from ovat.tui.waiting import WaitingInputs
 from ovat.tui.widgets.banner import Banner as OvatBanner
 
 VIBE_APP_FILE = vibe_app.__file__
@@ -124,7 +125,7 @@ class HardwareReading(Message):
         self.reading = reading
 
 
-class OvatAgentApp(VibeApp):
+class OvatAgentApp(WaitingInputs, VibeApp):
     TITLE = "OVAT agent"
 
     def copy_to_clipboard(self, text: str) -> None:
@@ -145,6 +146,7 @@ class OvatAgentApp(VibeApp):
         width: 1fr; height: auto; margin: 0 1 0 1; text-align: right;
         background: transparent; color: $text-muted;
     }
+    #waiting-line { height: 1; padding: 0 1; color: $text-muted; }
     """
 
     # Shift+Up/Down scroll the transcript, but not as priority bindings
@@ -224,6 +226,7 @@ class OvatAgentApp(VibeApp):
             self._hardware = self._hardware_choice
         if self._hardware is not None:
             self.set_interval(HARDWARE_EVERY_S, self._sample_hardware)
+        self._start_waiting()
         self._update_bar()
         agent_completion.offer_subagents(
             self.query_one(ChatInputContainer), self._subagent_names)
@@ -252,6 +255,9 @@ class OvatAgentApp(VibeApp):
             # Stop the child being viewed, or, when it has ended, go back.
             if not self._stop_child(viewed):
                 self._show_main_chat()
+            return
+        typed = self._get_chat_input()
+        if typed is not None and not typed.value and self._drop_last_waiting():
             return
         super().action_interrupt_or_quit()
 
@@ -303,6 +309,8 @@ class OvatAgentApp(VibeApp):
         if not self.is_running:
             return
         name = type(event).__name__
+        if name == "TurnDone" and event.cancelled:
+            self._hold_waiting()
         if name in ("Ready", "BuildFailed"):
             self._refresh_banner()
         if name in ("Ready", "BuildFailed", "TurnDone", "Notice"):
@@ -339,6 +347,8 @@ class OvatAgentApp(VibeApp):
             await self._mount_and_scroll(SlashCommandMessage(value.lstrip("/")))
             await self._note(f"No command `{word}`.{hint} `/help` lists them.",
                              "warn")
+            return
+        if self._wait_in_line(value):
             return
         await super()._dispatch_submitted_value(raw_value)
 

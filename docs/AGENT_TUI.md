@@ -76,6 +76,8 @@ on, and `r` refreshes.
 - What you type while the agent works waits in line. Each prompt gets its own
   turn, in order. `Ctrl+Enter` hands the oldest one to the running answer
   (native engine).
+- Slash commands and `!` commands wait in line too, and what you type after
+  one runs after it. `/tools`, `/status` and other read-only ones run at once.
 - `Esc` stops the answer at once. The prompts still waiting are held until you
   press `Enter`.
 - `PageUp` and `PageDown` page the conversation; `Ctrl+Home` and `Ctrl+End` go

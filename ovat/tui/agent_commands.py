@@ -72,6 +72,7 @@ KEYS = """### Keys
 
 - `Enter` send, `Ctrl+J` new line, `Up/Down` history
 - `!cmd` runs a shell command here
+- While the agent works, prompts, commands and `!cmd` wait in line and run in order
 - `Esc` stops the answer or the command
 - `Esc Esc` on an empty prompt goes back to an earlier message (rewind)
 - `PageUp`/`PageDown` page the conversation, `Ctrl+Home`/`Ctrl+End` go to its top and bottom

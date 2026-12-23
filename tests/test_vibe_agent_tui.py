@@ -1284,6 +1284,84 @@ def test_prompts_typed_while_busy_each_get_their_own_turn():
     run(go())
 
 
+def waiting_line(app) -> str:
+    from ovat.tui.waiting import WaitingLine
+    line = app.query_one(WaitingLine)
+    return str(line.render()) if line.display else ""
+
+
+def test_a_command_typed_while_busy_runs_when_the_answer_is_done():
+    """It was refused: "Slash commands cannot be queued"."""
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "/engine react")
+            await until(pilot, lambda: "/engine react" in waiting_line(app))
+            assert not app._notifications and not any(fake.engines)
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.engines[-1] == "react")
+            assert waiting_line(app) == ""
+    run(go())
+
+
+def test_what_is_typed_after_a_waiting_command_keeps_its_place():
+    """/new and then a question: asked first, the question's answer would be
+    thrown away by the /new that came before it."""
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")            # the server's queue
+            await say(pilot, "/new")
+            await say(pilot, "third")
+            await until(pilot, lambda: "+1 more" in waiting_line(app))
+            assert "/new" in waiting_line(app)
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.asked == [
+                "first", "second", "third"] and not app._is_busy())
+            # what /new cleared is gone, and the question after it stayed
+            await until(pilot, lambda: [
+                w._content for w in app.query(UserMessage)] == [
+                    "clear", "third"])
+    run(go())
+
+
+def test_a_shell_command_waits_too():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "!echo later")
+            await until(pilot, lambda: "!echo later" in waiting_line(app))
+            fake.turn_gate.set()
+            await until(pilot, lambda: waiting_line(app) == ""
+                        and "echo later" in screen_text(app))
+    run(go())
+
+
+def test_after_esc_a_waiting_command_is_held_and_ctrl_c_drops_it():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "/engine react")
+            await say(pilot, "/engine llamaindex")
+            await until(pilot, lambda: "+1 more" in waiting_line(app))
+            await pilot.press("escape")
+            await until(pilot, lambda: "Enter runs it" in waiting_line(app)
+                        and not app._is_busy())
+            await pilot.pause(0.5)
+            assert not any(fake.engines)
+            await pilot.press("ctrl+c")                  # drops the last one
+            await until(pilot, lambda: "more" not in waiting_line(app))
+            await pilot.press("enter")
+            await until(pilot, lambda: fake.engines[-1] == "react")
+            await pilot.pause(0.5)
+            assert fake.engines[-1] == "react" and app.is_running
+    run(go())
+
+
 def test_ctrl_enter_takes_the_oldest_waiting_prompt_and_leaves_the_rest():
     async def go():
         async with running(hold_turn=True) as (app, pilot, fake, handle):
