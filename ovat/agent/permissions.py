@@ -32,6 +32,12 @@ ALWAYS = "always"          # this tool, in this project, saved for next time
 REFUSE = "deny"            # not this time
 
 
+# Reasons that make one call its own question: an answer to one of them is
+# never kept for the session or the project, however the person answers.
+PER_CALL_REASONS = ("modifying sensitive file", "reading sensitive file",
+                    "fetching from this machine")
+
+
 def is_loopback(url: str) -> bool:
     """True for a URL on this machine (localhost, 127.x, ::1). The parsed
     host, never a substring: "localhost" is also in localhost.example.com."""
@@ -137,9 +143,7 @@ class ApprovalBroker:
 
     def __call__(self, tool: str, arguments: dict, reason: str = "") -> bool:
         """The approver signature permissions.gate() expects."""
-        sensitive = reason.startswith(
-            ("modifying sensitive file", "reading sensitive file")
-        )
+        sensitive = reason.startswith(PER_CALL_REASONS)
         with self._lock:
             if not sensitive and (
                 self.auto_approve

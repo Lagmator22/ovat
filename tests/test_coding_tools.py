@@ -604,6 +604,44 @@ def test_sensitive_files_require_explicit_approval_even_when_tool_is_allowed(
     assert len(prompts) == 4
 
 
+def test_a_service_on_this_machine_asks_every_time_even_when_web_fetch_is_granted():
+    """A page the model read could send it to OVMS or a dev server under the
+    grant a person gave for web pages. Loopback is a question of its own."""
+    from ovat.agent.permissions import ApprovalBroker, ONCE, SESSION
+
+    bus = EventBus()
+    prompts = []
+
+    def on_req(req):
+        prompts.append((req.arguments["url"], req.reason))
+        broker.resolve(req.id, SESSION if len(prompts) == 1 else ONCE)
+
+    broker = ApprovalBroker(on_request=on_req, always=["web_fetch"])
+    bus.approver = broker
+    fetch = observed("web_fetch", lambda url: f"got {url}", bus,
+                     permission="allow")
+
+    assert fetch(url="https://example.com/a") == "got https://example.com/a"
+    assert prompts == []                           # the grant covers the web
+    for url in ("http://localhost:8000/v3/models", "http://127.0.0.1:9/x",
+                "http://[::1]:5/y"):
+        assert fetch(url=url) == f"got {url}"
+    assert len(prompts) == 3                       # a SESSION answer kept nothing
+    assert all(r.startswith("fetching from this machine") for _, r in prompts)
+    assert "localhost.example.com" not in "".join(u for u, _ in prompts)
+    fetch(url="http://localhost.example.com/")     # not this machine
+    assert len(prompts) == 3
+
+
+def test_a_local_fetch_with_nobody_to_ask_is_refused():
+    bus = EventBus()
+    fetch = observed("web_fetch", lambda url: "got it", bus,
+                     permission="allow")
+    assert fetch(url="https://example.com") == "got it"
+    refused = fetch(url="http://localhost:8000/v1/config")
+    assert refused.startswith("Error:") and "approval" in refused
+
+
 def test_ripgrep_command_passes_no_config_and_no_follow(root, monkeypatch):
     import io
     seen_cmd = []
