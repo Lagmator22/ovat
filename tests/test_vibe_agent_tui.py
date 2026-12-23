@@ -1618,17 +1618,16 @@ def test_page_keys_move_the_conversation_and_the_end_follows_again():
                             == i + 1)
             chat = app._chat_widget
             await until(pilot, lambda: chat.max_scroll_y > 30
-                        and chat.is_at_bottom)
+                        and chat.is_at_bottom and not app._is_busy())
+            await pilot.pause(0.3)        # the last answer's own scroll
             await pilot.press("pageup")
-            await pilot.pause(0.2)
+            await until(pilot, lambda: 0 < chat.max_scroll_y - chat.scroll_y
+                        <= 24)
             one_up = chat.scroll_y
-            assert 0 < chat.max_scroll_y - one_up <= 24
             await pilot.press("pageup")
-            await pilot.pause(0.2)
-            assert chat.scroll_y < one_up
+            await until(pilot, lambda: chat.scroll_y < one_up)
             await pilot.press("pagedown")
-            await pilot.pause(0.2)
-            assert chat.scroll_y == one_up
+            await until(pilot, lambda: chat.scroll_y == one_up)
             await pilot.press("ctrl+home")
             await until(pilot, lambda: chat.scroll_y == 0)
             await pilot.press("ctrl+end")
