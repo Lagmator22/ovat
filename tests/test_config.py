@@ -848,3 +848,20 @@ def test_an_mcp_tool_and_a_later_builtin_with_one_name_are_refused(monkeypatch):
         {"name": "read_file"}])
     with pytest.raises(ValueError, match="'read_file' is used twice"):
         build_tools(config)
+
+
+@pytest.mark.parametrize("given, url, port", [
+    ({}, "http://localhost:8000/v3", 8000),
+    ({"ovms_url": "http://localhost:8001/v3"}, "http://localhost:8001/v3", 8001),
+    ({"ovms_port": 8005}, "http://localhost:8005/v3", 8005),
+    # a gateway in front of OVMS: both written, both kept
+    ({"ovms_url": "http://localhost:8000/v1", "ovms_port": 8002},
+     "http://localhost:8000/v1", 8002),
+    # another machine's port says nothing about this one
+    ({"ovms_url": "http://10.0.0.5:9000/v3"}, "http://10.0.0.5:9000/v3", 8000)])
+def test_the_url_and_the_port_serve_binds_agree(given, url, port):
+    """serve started on 8000 whatever ovms_url said, and run then talked to
+    a port with nothing on it."""
+    from ovat.config.workflow import WorkflowConfig
+    model = WorkflowConfig(model={"name": "m", **given}).model
+    assert (model.ovms_url, model.ovms_port) == (url, port)

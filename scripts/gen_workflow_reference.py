@@ -42,7 +42,8 @@ PURPOSE = {
                          "INT4 export; see the README.",
     ("model", "ovms_url"): "OpenAI-compatible endpoint. Ends in `/v3` unless "
                            "a gateway sits in front.",
-    ("model", "ovms_port"): "Port `ovat serve` binds OVMS to.",
+    ("model", "ovms_port"): "Port `ovat serve` binds OVMS to. Unset: the "
+                            "port in a local `ovms_url`.",
     ("model", "tool_parser"): "How OVMS decodes tool calls. `qwen3coder` for "
                               "Qwen3.5, Qwen3.6 and Qwen3-Coder, `hermes3` "
                               "for Qwen3, `phi4` for Phi-4-mini, `gptoss`, "

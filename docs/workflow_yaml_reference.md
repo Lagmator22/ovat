@@ -37,7 +37,7 @@ Which model to run, where, and how to reach it.
 | `provider` | string | `ovms` | - | `ovms` talks to the server and can call tools; `genai` runs in-process and cannot. |
 | `device` | string | `CPU` | - | Where the model runs. `NPU` needs a channel-wise INT4 export; see the README. |
 | `ovms_url` | string | `http://localhost:8000/v3` | - | OpenAI-compatible endpoint. Ends in `/v3` unless a gateway sits in front. |
-| `ovms_port` | integer | `8000` | >= 1, <= 65535 | Port `ovat serve` binds OVMS to. |
+| `ovms_port` | integer | `8000` | >= 1, <= 65535 | Port `ovat serve` binds OVMS to. Unset: the port in a local `ovms_url`. |
 | `tool_parser` | string \| null | `null` | - | How OVMS decodes tool calls. `qwen3coder` for Qwen3.5, Qwen3.6 and Qwen3-Coder, `hermes3` for Qwen3, `phi4` for Phi-4-mini, `gptoss`, `llama3` for Llama-3.2, `devstral`. Derived from `name` when omitted; `hermes3` for a family OVAT does not recognise. |
 | `reasoning_parser` | string \| null | `null` | - | For thinking models that emit a separate reasoning channel. |
 | `enable_thinking` | boolean \| null | `null` | - | Turn a thinking model's reasoning on or off via its chat template. Unset leaves the template's default. |

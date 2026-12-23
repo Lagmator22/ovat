@@ -7,6 +7,7 @@ subagents, and A2A serving options into a typed ``WorkflowConfig`` instance.
 import os
 import re
 from typing import Literal
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import (BaseModel, ConfigDict, Field, field_validator,
@@ -332,6 +333,28 @@ class ModelConfig(StrictModel):
         neither, and would silently mean whatever the server decides."""
         if self.top_k == 0:
             raise ValueError("top_k must be -1 (all tokens) or at least 1")
+        return self
+
+    @model_validator(mode="after")
+    def _url_and_port_agree(self):
+        """One of ovms_url and ovms_port, on this machine, says the other.
+
+        `ovms_url: http://localhost:8001/v3` alone made `ovat serve` start on
+        8000 while every other command talked to 8001. Both written down stay
+        as they are: a gateway in front of OVMS needs them to differ
+        (examples/plano)."""
+        given = self.model_fields_set
+        parts = urlsplit(self.ovms_url)
+        try:
+            port, host = parts.port, (parts.hostname or "").lower()
+        except ValueError:
+            return self             # not a usable port; the URL check says so
+        if host not in ("localhost", "127.0.0.1", "::1"):
+            return self
+        if "ovms_url" in given and "ovms_port" not in given and port:
+            self.ovms_port = port
+        elif "ovms_port" in given and "ovms_url" not in given:
+            self.ovms_url = f"http://localhost:{self.ovms_port}/v3"
         return self
 
     @model_validator(mode="after")
