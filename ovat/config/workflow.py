@@ -425,6 +425,8 @@ class ToolConfig(StrictModel):
     token_env: str | None = None
     timeout: float | None = Field(default=None, gt=0)   # unset: 900 s (a2a) / 30 s (mcp)
     description: str | None = None  # replaces the card's text in the menu
+    # type: mcp_stdio, mcp_http, mcp_sse: how long ONE tool call may take.
+    call_timeout: float | None = Field(default=None, gt=0)   # unset: 120 s
 
     # Whether the tool may run: allow, ask (a person says yes first; with
     # nobody to ask, as in `ovat run`, that means no), or deny. Unset: ask
@@ -453,6 +455,13 @@ class ToolConfig(StrictModel):
                              f"web_search tool")
         if self.api_key_env is not None:
             _check_env_name(self.api_key_env, "api_key_env")
+        return self
+
+    @model_validator(mode="after")
+    def _call_timeout_is_for_mcp(self):
+        if self.call_timeout is not None and not self.type.startswith("mcp_"):
+            raise ValueError("call_timeout only applies to type: mcp_stdio, "
+                             "mcp_http and mcp_sse tools")
         return self
 
     @model_validator(mode="after")

@@ -137,6 +137,8 @@ PURPOSE = {
     ("tools", "token_env"): "NAME of the environment variable holding the "
                             "bearer token for that remote agent or MCP "
                             "server. Never the token itself.",
+    ("tools", "call_timeout"): "Seconds one call of an MCP tool may take "
+                               "before it is given up on (default 120).",
     ("tools", "timeout"): "Seconds to wait for the remote agent or MCP "
                           "server. Unset: 900 for `a2a`, 30 for `mcp_http` "
                           "and `mcp_sse`.",

@@ -77,6 +77,7 @@ One entry per tool. `tools:` is a LIST.
 | `token_env` | string \| null | `null` | - | NAME of the environment variable holding the bearer token for that remote agent or MCP server. Never the token itself. |
 | `timeout` | float \| null | `null` | > 0 | Seconds to wait for the remote agent or MCP server. Unset: 900 for `a2a`, 30 for `mcp_http` and `mcp_sse`. |
 | `description` | string \| null | `null` | - | What the model is told this agent does. Unset: built from the agent's card. |
+| `call_timeout` | float \| null | `null` | > 0 | Seconds one call of an MCP tool may take before it is given up on (default 120). |
 | `permission` | allow \| ask \| deny \| null | `null` | - | `allow`, `ask` (a person says yes first; with nobody to ask, as in `ovat run`, it does not run) or `deny`. Unset: `ask` for an `a2a`, `mcp_http` or `mcp_sse` tool on another machine and for the `write_file`, `edit`, `shell`, `web_fetch` and `web_search` tools, `allow` otherwise. |
 | `provider` | searxng \| tavily \| serper \| brave \| null | `null` | - | Which search service `web_search` uses: `searxng`, `tavily`, `serper` or `brave`. `web_search` only. Unset: the tool tells the person how to set it up. |
 | `base_url` | string \| null | `null` | - | Address of your SearXNG instance, for example `http://localhost:8080`. `web_search` with `provider: searxng` only. |

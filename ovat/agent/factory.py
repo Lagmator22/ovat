@@ -287,14 +287,15 @@ def _make_web_search(tool_cfg=None):
             web_search_tool.web_search_impl(query, _p, _u, _k))
 
 
-def _make_mcp_caller(server, tool_name: str):
+def _make_mcp_caller(server, tool_name: str, call_timeout: float | None = None):
     """Bind one remote MCP tool into a plain callable for the loop.
 
     Default-arg binding on purpose: a lambda closing over loop variables would
     capture the LAST tool of the server, the classic late-binding trap.
     """
+    extra = {"timeout": call_timeout} if call_timeout else {}
     return lambda _server=server, _name=tool_name, **kwargs: (
-        _server.call_tool(_name, kwargs)
+        _server.call_tool(_name, kwargs, **extra)
     )
 
 
@@ -476,7 +477,8 @@ def build_tools(config: WorkflowConfig,
                 schema["function"]["name"] = tool_key
                 tools[tool_key] = {
                     "schema": schema,
-                    "function": _make_mcp_caller(server, remote.name),
+                    "function": _make_mcp_caller(server, remote.name,
+                                                 tool_cfg.call_timeout),
                     "kind": tool_cfg.type,
                     "mcp_source": tool_cfg.name,
                     "mcp_tool_name": remote.name,
