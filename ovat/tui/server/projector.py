@@ -204,13 +204,21 @@ class Projector:
                    patch=operations)
         return True
 
-    def complete_effect(self, entry_id: str, state) -> bool:
-        return self.patch_entry(entry_id, [
+    def complete_effect(self, entry_id: str, state, detail=None) -> bool:
+        operations = [
             JsonPatchOperation(op="replace", path="/state",
                                value=state.model_dump(mode="json",
                                                       by_alias=True)),
             JsonPatchOperation(op="replace", path="/generationStatus",
-                               value="completed")])
+                               value="completed")]
+        if detail is not None:
+            # The call's own wording changed with its outcome (a failed
+            # delegate no longer says "Delegated to"). The client only hears
+            # about an entry as a patch, so the detail has to ride in it.
+            operations.append(JsonPatchOperation(
+                op="replace", path="/detail",
+                value=detail.model_dump(mode="json", by_alias=True)))
+        return self.patch_entry(entry_id, operations)
 
     def add_message(self, entry: PublicMessageEntry) -> None:
         self.add_entry(entry)
@@ -366,7 +374,10 @@ class Projector:
             if update.patch:
                 self.patch_entry(update.entry.id, update.patch)
             else:
-                self.complete_effect(update.entry.id, update.entry.state)
+                changed = update.entry.detail != update.previous.detail
+                self.complete_effect(
+                    update.entry.id, update.entry.state,
+                    update.entry.detail if changed else None)
 
     # ---- approvals -------------------------------------------------------------
 

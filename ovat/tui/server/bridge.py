@@ -233,6 +233,12 @@ def _coding_text(shown: dict) -> str:
     return shown.get("file") or shown.get("file_path") or ""
 
 
+def _one_line(text: str, limit: int = 120) -> str:
+    """The first line of a message, cut to fit a card header."""
+    line = " ".join(str(text).split())
+    return line if len(line) <= limit else line[:limit - 1] + "…"
+
+
 class Bridge:
     def __init__(self, session_id: str = SESSION_ID, first_id: int = 1) -> None:
         self.session_id = session_id
@@ -301,6 +307,7 @@ class Bridge:
         previous = self._entries.pop(d.get("call_id"), None)
         if previous is None:
             return None
+        original = previous
         status = d.get("status", "ok")
         duration_ms = float(d.get("duration_s") or 0) * 1000
         display = previous.detail.display
@@ -331,12 +338,23 @@ class Bridge:
                 display=EffectResultDisplay(success=False, verb="Failed",
                                             message=reason if shown.get(
                                                 "error") else previous.title))
+            # The client builds a failed card's header from the call's own
+            # settled wording whenever it has one ("Delegated to researcher"),
+            # so that wording must say failed too.
+            if display.settled_message is not None:
+                detail = previous.detail.model_copy(update={
+                    "display": display.model_copy(update={
+                        "settled_verb": "Failed",
+                        "settled_message": (_one_line(reason)
+                                            if shown.get("error")
+                                            else display.settled_message)})})
+                previous = previous.model_copy(update={"detail": detail})
         entry = previous.model_copy(update={
             "state": state, "updated_at": _now_ms(),
             "generation_status": PublicEntryGenerationStatus.COMPLETED})
         if self._last_running == entry.id:
             self._last_running = None
-        return HistoryEntryUpdated(previous=previous, entry=entry, patch=[])
+        return HistoryEntryUpdated(previous=original, entry=entry, patch=[])
 
     def progress(self, event: Event) -> HistoryEntryUpdated | None:
         """A subagent's or remote agent's progress line, shown under the

@@ -1,3 +1,4 @@
+# Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -176,6 +177,7 @@ class ToolGroupHeader(ClickWithoutDragMixin, StatusMessage):
         self._categories: list[ToolEffectKind] = []
         self._has_reasoning = False
         self._last_state = IndicatorState.SUCCESS
+        self._failed = 0
         self._is_collapsed = True
         self.add_class("tool-group-header")
 
@@ -201,6 +203,11 @@ class ToolGroupHeader(ClickWithoutDragMixin, StatusMessage):
         # Track the last settled outcome. The group stays spinning in
         # present tense until finalize() / stop_spinning().
         self._last_state = state
+        # OVAT: a collapsed group only showed a red or green triangle, so a
+        # failed delegate read as "Ran subagents". Count failures in the text.
+        if state == IndicatorState.ERROR:
+            self._failed += 1
+            self._update_text()
 
     def stop_spinning(self, success: bool = True) -> None:
         super().settle(self._last_state)
@@ -221,7 +228,10 @@ class ToolGroupHeader(ClickWithoutDragMixin, StatusMessage):
         ]
         if self._has_reasoning:
             labels.append("thinking" if self._is_spinning else "thought")
-        return ", ".join(labels).capitalize()
+        text = ", ".join(labels).capitalize()
+        if self._failed:
+            text += f" ({self._failed} failed)"
+        return text
 
     def _format_text(self, content: str) -> Content:
         return Content(content)
