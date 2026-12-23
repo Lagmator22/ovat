@@ -22,18 +22,14 @@ from ovat.agent.events import (ANSWER_DELTA, CANCELLED_TEXT, REASONING_DELTA,
                                STEER_TAKEN, EventBus)
 from ovat.agent.session import Session
 from ovat.agent.usage import sum_known
-from ovat.text import (THINK_CLOSE, THINK_OPEN, looks_like_undecoded_tool_call,
-                       says_nothing, split_thinking, strip_code_fence)
+from ovat.text import (ANSWER_NOW, THINK_CLOSE, THINK_OPEN,
+                       looks_like_undecoded_tool_call, says_nothing, split_thinking, strip_code_fence)
 from ovat.providers.base import LLMProvider
 
 # A trailing '<', '</', '<th', '</tool_call' etc. at the end of a token chunk
 # may be the start of a <think> or <tool_call> tag split across tokens. Hold it
 # back until the next token completes or disproves the tag.
 _PARTIAL_TAG = re.compile(r"</?[a-zA-Z_]*$")
-
-
-# What a model that went quiet after its tool results is asked, once.
-_ANSWER_NOW = "Use the tool results above and write your answer now."
 
 
 def _untag_thinking(text: str) -> str:
@@ -406,7 +402,7 @@ class AgentLoop:
                     # the same messages give the same silence, so it is asked
                     # once more with one line added. Neither the line nor the
                     # empty reply is kept in the conversation.
-                    nudge = _ANSWER_NOW
+                    nudge = ANSWER_NOW
                     continue
                 self.session.add_assistant(content=reply["content"])
                 # Guidance that arrived while the model was writing its

@@ -153,3 +153,7 @@ def strip_code_fence(text: str) -> str:
 NO_ANSWER = ("Error: the model returned no answer. Its reply contained only "
              "reasoning, or nothing at all. Ask again, or use a larger model "
              "if it keeps happening.")
+
+# What a model that went quiet after its tool results is asked, once, on every
+# engine. The line is not kept in the conversation.
+ANSWER_NOW = "Use the tool results above and write your answer now."

@@ -170,6 +170,22 @@ class LlamaIndexAgent:
                                          content=answer))
 
     async def _arun(self, user_message: str) -> str:
+        text = await self._ask(user_message)
+        if says_nothing(text) and self._tools_ran:
+            # Used its tools, then said nothing: once more, as the native
+            # loop does. This engine does not hand back the tool results, so
+            # the question is asked again with the line added.
+            text = await self._ask(f"{user_message}\n\nUse your tools, then "
+                                   f"write the answer in words.")
+        if says_nothing(text):
+            self.last_failed = True
+            return NO_ANSWER
+        # Recorded only on success: a failed run must not poison the next
+        # question with a half-finished exchange.
+        self._remember(user_message, text)
+        return text
+
+    async def _ask(self, user_message: str) -> str:
         # list() hands the workflow a COPY: it may append to whatever list it
         # is given, and this adapter owns the canonical history.
         #
@@ -210,12 +226,6 @@ class LlamaIndexAgent:
             if text.startswith(role):
                 text = text[len(role):].lstrip()
                 break
-        if says_nothing(text):
-            self.last_failed = True
-            return NO_ANSWER
-        # Recorded only on success: a failed run must not poison the next
-        # question with a half-finished exchange.
-        self._remember(user_message, text)
         return text
 
 

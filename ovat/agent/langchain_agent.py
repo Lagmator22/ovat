@@ -11,7 +11,7 @@ import time
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
 from ovat.providers.backend import LLMBackend, http_timeout
-from ovat.text import NO_ANSWER, says_nothing
+from ovat.text import ANSWER_NOW, NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -91,6 +91,22 @@ class LangChainAgent:
         # cost. Empty until a run has finished.
         self.last_trace: dict = {}
 
+    def _ask_once_more(self, result: dict, new: list) -> tuple[dict, list]:
+        """The model used its tools and then said nothing: ask for the answer
+        once, as the native loop does. Neither the extra line nor the empty
+        reply stays in the messages."""
+        from langgraph.errors import GraphRecursionError
+
+        so_far = result["messages"][:-1]
+        try:
+            again = self._graph.invoke(
+                {"messages": [*so_far, ("user", ANSWER_NOW)]},
+                config={"recursion_limit": self._recursion_limit})
+        except GraphRecursionError:
+            return result, new
+        added = again["messages"][len(so_far) + 1:]
+        return {"messages": [*so_far, *added]}, [*new, *added]
+
     def run(self, user_message: str) -> str:
         """Run the LangChain agent for one message and return the final text."""
         from langgraph.errors import GraphRecursionError
@@ -117,6 +133,9 @@ class LangChainAgent:
         # added: one AIMessage per model call, one ToolMessage per tool that
         # actually ran.
         new = result["messages"][len(self._messages) + 1:]
+        if (_quiet(result["messages"][-1])
+                and any(getattr(m, "type", None) == "tool" for m in new)):
+            result, new = self._ask_once_more(result, new)
         self.last_trace = framework_trace(
             self.engine_name, _usage_per_call(new),
             sum(1 for m in new if getattr(m, "type", None) == "tool"),
@@ -133,6 +152,11 @@ class LangChainAgent:
         # so storing it back is the whole memory update.
         self._messages = result["messages"]
         return answer
+
+
+def _quiet(message) -> bool:
+    content = getattr(message, "content", None)
+    return isinstance(content, str) and says_nothing(content)
 
 
 def build_react_agent(config: WorkflowConfig, tools: dict,
