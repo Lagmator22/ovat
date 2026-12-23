@@ -1327,3 +1327,38 @@ def test_a_missing_subagent_workflow_stops_the_build_with_one_sentence(
     with pytest.raises(ValueError, match=r"subagent 'reader'.*typo\.yml.*"
                                          r"does not exist"):
         build_tools(cfg)
+
+
+def test_stopping_an_api_subagent_ends_its_request_at_once(monkeypatch):
+    """Esc waited for the API's own timeout, up to 300 s, because the loop
+    only looks at the stop flag between model calls."""
+    import threading
+    import time
+
+    from ovat.agent.subagents import CombinedStopEvent, SubagentRunner
+    from ovat.providers import llm_ovms
+
+    class HangingProvider:
+        def __init__(self, **kwargs):
+            self.closed = threading.Event()
+
+        def chat(self, messages, tools=None, on_token=None):
+            # a request in flight: it only ends when the client is closed
+            if not self.closed.wait(30):
+                raise AssertionError("the request was never ended")
+            raise ConnectionError("client closed")
+
+        def close(self):
+            self.closed.set()
+
+    monkeypatch.setattr(llm_ovms, "OVMSLLMProvider", HangingProvider)
+    cfg = _cfg([{"name": "cloud", "description": "d",
+                 "api": {"base_url": "https://api.example.com/v1",
+                         "model": "gpt"}}])
+    runner = SubagentRunner(cfg.subagents, EventBus())
+    stop = CombinedStopEvent()
+    threading.Timer(0.3, stop.set).start()
+    started = time.monotonic()
+    answer, _ = runner._run_api(cfg.subagents[0], "hi", "c1", stop)
+    assert time.monotonic() - started < 5
+    assert answer.startswith("Error: subagent cloud")
