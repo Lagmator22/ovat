@@ -94,15 +94,25 @@ class SubagentRunner:
         if refusal is not None:
             return _failed(refusal)
 
+        model = (cfg.api.model if cfg.api
+                 else (cfg.workflow if cfg.workflow else ""))
+        host = (cfg.api.base_url if cfg.api
+                else (cfg.a2a.url if cfg.a2a else "local"))
+        return self.track(
+            agent, kind, task, model, host,
+            lambda call_id, stop: getattr(self, f"_run_{kind}")(
+                cfg, task, call_id, stop))
+
+    def track(self, agent: str, kind: str, task: str, model: str, host: str,
+              call) -> str:
+        """Run `call(call_id, stop) -> (answer, totals)` as a child run: its
+        own tab, a row in /agents, its own stop flag, and an ending that says
+        failed when it failed. Used by `delegate` and by `type: a2a` tools."""
         call_id = CURRENT_CALL_ID.get("") or uuid.uuid4().hex[:8]
         child_stop = CombinedStopEvent(self._bus.stop)
         with self._lock:
             self._child_stops[call_id] = child_stop
 
-        model = (cfg.api.model if cfg.api
-                 else (cfg.workflow if cfg.workflow else ""))
-        host = (cfg.api.base_url if cfg.api
-                else (cfg.a2a.url if cfg.a2a else "local"))
         self._bus.emit(SUBAGENT_STARTED, call_id=call_id, agent=agent,
                        kind=kind, task=task, model=model, endpoint_host=host)
         self._status(agent, f"started ({kind})", call_id=call_id)
@@ -123,8 +133,7 @@ class SubagentRunner:
         totals = {}
         status = "ok"
         try:
-            answer, totals = getattr(self, f"_run_{kind}")(cfg, task, call_id,
-                                                           child_stop)
+            answer, totals = call(call_id, child_stop)
             if child_stop.is_set():
                 status = "cancelled"
             elif answer.startswith("Error:"):
@@ -348,14 +357,14 @@ def _failed(reason: str, text: str | None = None) -> Shown:
                  {"kind": "subagent", "failed": True, "error": reason})
 
 
-def make_delegate_tool(subagents, bus) -> dict:
+def make_delegate_tool(subagents, bus, runner=None) -> dict:
     """The {schema, function, kind, permission} entry for `delegate`.
 
     Its own permission is allow: each subagent has its own, checked inside
     run(), because one tool covers several destinations.
     """
     from ovat.tools.delegate import schema_for
-    runner = SubagentRunner(subagents, bus)
+    runner = runner or SubagentRunner(subagents, bus)
     return {"schema": schema_for(subagents),
             "function": lambda agent, task, _r=runner: _r.run(agent, task),
             "kind": "subagent", "permission": ALLOW,

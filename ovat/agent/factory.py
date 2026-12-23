@@ -299,7 +299,8 @@ def _make_mcp_caller(server, tool_name: str, call_timeout: float | None = None):
     )
 
 
-def _make_a2a_tool(tool_cfg, servers: list | None, events: EventBus | None):
+def _make_a2a_tool(tool_cfg, servers: list | None, events: EventBus | None,
+                   runner):
     """A remote A2A agent as one {schema, function} tool.
 
     The SDK is imported here and only here on the build path, so a workflow
@@ -334,10 +335,16 @@ def _make_a2a_tool(tool_cfg, servers: list | None, events: EventBus | None):
     missing = bool(tool_cfg.token_env) and not token
     return {
         "schema": schema,
+        # Through the runner, like a subagent: a tab, a row in /agents and a
+        # cancel of its own.
         "function": lambda message, _p=peer, _c=tool_cfg, _m=missing: (
-            a2a_call.a2a_call_impl(message, _p, _c.name, _c.url, events,
-                                   _c.token_env, _m)),
+            runner.track(
+                _c.name, "a2a", message, "", _c.url,
+                lambda _id, stop: a2a_call.a2a_call_impl(
+                    message, _p, _c.name, _c.url, events, _c.token_env, _m,
+                    return_totals=True, stop=stop))),
         "kind": "a2a",
+        "runner": runner,
         "card": card,                  # None when it could not be read yet
     }
 
@@ -422,6 +429,11 @@ def build_tools(config: WorkflowConfig,
     builders.update({name: (lambda cfg, _f=fn: _f)
                      for name, fn in coding.items()})
     tools = {}
+    # One runner for everything handed to another agent, so /agents, the tabs
+    # and cancel see `subagents:` and `type: a2a` tools alike.
+    from ovat.agent.subagents import SubagentRunner
+    runner = SubagentRunner(config.subagents,
+                            events if events is not None else EventBus())
 
     def claim(key: str, entry) -> None:
         """A name is one tool. A second tool with it used to replace the
@@ -486,7 +498,8 @@ def build_tools(config: WorkflowConfig,
                 }
         elif tool_cfg.type == "a2a":
             claim(tool_cfg.name, tool_cfg)
-            tools[tool_cfg.name] = {**_make_a2a_tool(tool_cfg, servers, events),
+            tools[tool_cfg.name] = {**_make_a2a_tool(tool_cfg, servers, events,
+                                                     runner),
                                     "_entry": tool_cfg}
         else:
             raise ValueError(
@@ -515,8 +528,7 @@ def build_tools(config: WorkflowConfig,
                     f"subagent '{sub.name}': its workflow "
                     f"'{sub.workflow}' does not exist (looked in "
                     f"{os.path.abspath(sub.workflow)}).")
-        tools["delegate"] = make_delegate_tool(
-            config.subagents, events if events is not None else EventBus())
+        tools["delegate"] = make_delegate_tool(config.subagents, None, runner)
     return tools
 
 
@@ -604,7 +616,8 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
             tools = select_tools(tools)
         tools = observe_tools(tools, events)
 
-        subagent_runner = tools.get("delegate", {}).get("runner")
+        subagent_runner = next((t["runner"] for t in tools.values()
+                                if t.get("runner") is not None), None)
 
         def _own(agent):
             """Hand the agent its subprocesses, retriever and its event bus."""

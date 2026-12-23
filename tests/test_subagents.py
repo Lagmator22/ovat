@@ -1403,3 +1403,89 @@ def test_an_api_subagents_words_reach_its_tab_as_they_stream(monkeypatch):
     assert "<think>" not in out and "42 it is" in out
     done = next(e for e in seen if e.type == SUBAGENT_DONE)
     assert done.data["reasoning"] == "hmm,"
+
+
+def _a2a_tool(monkeypatch, send):
+    """A built `type: a2a` tool over a stand-in peer, watched like the TUI
+    watches it: (call the tool, the events, the runner)."""
+    pytest.importorskip("a2a")
+    from ovat.a2a.sdk import client
+    from ovat.agent.factory import build_tools, observe_tools
+    from ovat.config.workflow import WorkflowConfig
+
+    class Peer:
+        def __init__(self, url, token=None, timeout=None):
+            pass
+
+        def card(self):
+            from ovat.a2a.protocol import PeerError
+            raise PeerError("unreachable", "not up yet")
+
+        def send(self, message, metadata, on_status, stop=None):
+            return send(message, stop)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(client, "SDKPeer", Peer)
+    bus = EventBus()
+    seen = []
+    bus.subscribe(seen.append)
+    tools = observe_tools(build_tools(WorkflowConfig(
+        model={"name": "m"}, tools=[{"name": "math", "type": "a2a",
+                                     "url": "http://127.0.0.1:1"}]),
+        events=bus), bus)
+    return tools["math"]["function"], seen, tools["math"]["runner"]
+
+
+def _remote(state, text):
+    from ovat.a2a.protocol import RemoteReply
+    return RemoteReply(state=state, text=text, metadata={})
+
+
+def test_a_remote_agent_tool_has_a_tab_and_a_row_like_a_subagent(monkeypatch):
+    """`type: a2a` calls said "Ran subagents" and named a child session that
+    never existed; /agents did not know them."""
+    from ovat.a2a.protocol import TaskState
+    from ovat.agent.events import SUBAGENT_DONE, SUBAGENT_STARTED
+    from ovat.tui.server.projector import Projector
+    from ovat.tui.vibe.app_server.models import (IdleSessionStatus,
+                                                 PublicSession)
+    ask, seen, runner = _a2a_tool(
+        monkeypatch, lambda m, stop: _remote(TaskState.COMPLETED, "it is 42"))
+    out = ask(message="what is 6*7")
+    assert "it is 42" in out
+    assert [e.type for e in seen if e.type in (
+        SUBAGENT_STARTED, SUBAGENT_DONE)] == [SUBAGENT_STARTED, SUBAGENT_DONE]
+    run, = runner.get_runs()
+    assert (run["agent"], run["kind"], run["status"]) == ("math", "a2a", "ok")
+
+    projector = Projector(PublicSession(
+        id="p", status=IdleSessionStatus(), created_at=0, updated_at=0),
+        lambda m, p: None)
+    for event in seen:
+        projector.agent_event(event, {"math": "a2a"})
+    card, = projector.history
+    history = projector.child_histories[card.detail.child_session_id]
+    assert [e.text for e in history] == ["what is 6*7", "it is 42"]
+
+
+def test_a_remote_agent_tool_can_be_cancelled_on_its_own(monkeypatch):
+    import threading
+    from ovat.a2a.protocol import PeerError
+    waiting = threading.Event()
+
+    def send(message, stop):
+        waiting.set()
+        assert stop.wait(10), "nobody stopped it"
+        raise PeerError("cancelled", "")
+
+    ask, seen, runner = _a2a_tool(monkeypatch, send)
+    out = []
+    worker = threading.Thread(target=lambda: out.append(ask(message="long")))
+    worker.start()
+    assert waiting.wait(5)
+    assert runner.cancel_child(runner.get_runs()[0]["call_id"])
+    worker.join(5)
+    assert out[0].display["failed"] is True
+    assert runner.get_runs()[0]["status"] == "cancelled"
