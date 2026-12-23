@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from ovat.agent.events import (ANSWER_DELTA, REASONING_DELTA, STEER_TAKEN,
-                               Event)
+                               SUBAGENT_DONE, Event)
 from ovat.agent.permissions import ApprovalBroker, ApprovalRequest
 from ovat.agent.questions import QuestionBroker, QuestionRequest
 from ovat.agentic import rules
@@ -341,6 +341,8 @@ class AgentSession:
                 agent.events.asker = self.questions
 
             def _on_bus(e: Event) -> None:
+                if e.type == SUBAGENT_DONE:
+                    self._count_child_tokens(e.data.get("totals") or {})
                 if e.type == ANSWER_DELTA:
                     self._emit(AnswerDelta(e.data.get("text") or ""))
                 elif e.type == REASONING_DELTA:
@@ -355,6 +357,15 @@ class AgentSession:
             self.info = describe_agent(config, agent, self.workflow, default_model)
             self.refresh_mcp()
             self._emit(Ready(self.info))
+
+    def _count_child_tokens(self, totals: dict) -> None:
+        """A subagent's tokens belong to the session total: the parent's own
+        trace never includes them, so without this the total fell back to the
+        parent's alone at the end of the turn."""
+        with self._lock:
+            for key in ("prompt_tokens", "completion_tokens"):
+                if totals.get(key) is not None:
+                    self.totals[key] += totals[key]
 
     def refresh_mcp(self) -> None:
         if self.config is not None:

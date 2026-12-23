@@ -130,6 +130,26 @@ def test_a_turn_reports_activity_then_the_answer_and_sources():
     assert not session.busy
 
 
+def test_a_subagents_tokens_stay_in_the_session_total():
+    from ovat.agent.events import SUBAGENT_DONE
+
+    class Delegator(Agent):
+        def run(self, text):
+            self.events.emit(SUBAGENT_DONE, call_id="c", agent="r",
+                             answer="x", status="ok", duration_s=1.0,
+                             totals={"prompt_tokens": 7,
+                                     "completion_tokens": 3})
+            return super().run(text)
+
+    session, sink, _ = _session(Delegator)
+    session.start()
+    sink.wait_for(s.Ready)
+    session.ask("q")
+    sink.wait_for(s.TurnDone)
+    assert session.totals == {"turns": 1, "prompt_tokens": 17,
+                              "completion_tokens": 8}
+
+
 def test_a_second_question_while_busy_is_refused_not_lost():
     session, sink, _ = _session(lambda: Agent(delay=1.0))
     session.start()
