@@ -24,7 +24,7 @@ from ovat.a2a.policy import Admission, Ask
 from ovat.agent.events import TOOL_STARTED, Event, describe
 from ovat.agent.factory import close_agent
 from ovat.config.workflow import A2AServerConfig
-from ovat.text import strip_thinking
+from ovat.text import THINK_CLOSE, THINK_OPEN
 
 log = logging.getLogger(__name__)
 
@@ -34,10 +34,16 @@ def _answer_only(answer: str) -> str:
 
     The agent's own session keeps the raw reply (the CLI and the TUI split it
     for display), so a thinking model's whole monologue went out over the
-    wire, system prompt remarks included."""
+    wire, system prompt remarks included. Stricter than the display helper on
+    purpose: everything up to the LAST closing tag goes, so reasoning that
+    itself mentions the tag cannot leave a piece of it behind."""
     if not answer:
         return answer
-    return strip_thinking(answer) or (
+    answer = THINK_CLOSE.split(answer)[-1]
+    opening = THINK_OPEN.search(answer)
+    if opening:
+        answer = answer[:opening.start()]
+    return answer.strip() or (
         "The model used its whole reply on reasoning and wrote no answer.")
 
 

@@ -327,6 +327,8 @@ def test_an_exception_is_failed_without_its_text():
     ("<think>the system prompt says be brief</think>\n\n4", "4"),
     # Qwen3's template opens the block in the prompt: no opening tag here
     ("the system prompt says be brief\n</think>\n\n4", "4"),
+    ("secret one </think> secret two </think> 4", "4"),
+    ("a <think>quoted</think> secret </think>4", "4"),
     ("<think>cut off while reas",
      "The model used its whole reply on reasoning and wrote no answer.")])
 def test_a_remote_caller_never_gets_the_models_reasoning(raw, sent):
