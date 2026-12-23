@@ -237,9 +237,14 @@ class SubagentRunner:
                                        if api.enable_thinking is not None
                                        else None),
                                    api_key=key or "not-needed")
+        # Its own bus, so what the model streams reaches the child's tab as it
+        # is written (the tab used to show the task and then the answer).
+        child_bus = EventBus()
+        child_bus.stop = stop
+        child_bus.subscribe(lambda e: self._forward(cfg.name, call_id, e))
         loop = AgentLoop(provider, {}, system_prompt=cfg.system_prompt,
                          max_iterations=1, engine_name=f"api:{api.model}",
-                         stop=stop)
+                         stop=stop, events=child_bus)
         self._status(cfg.name, f"asking {api.model}", call_id=call_id)
         finished = threading.Event()
 
@@ -263,6 +268,12 @@ class SubagentRunner:
                 return (f"Error: subagent {cfg.name} ({api.model}) could not "
                         f"answer: {type(exc).__name__}: {str(exc)[:300]}"), {}
             totals = loop.last_trace.get("totals", {}) or {}
+            # A thinking model's reasoning is not part of what the parent
+            # reads, and the child's tab shows it as reasoning.
+            reasoning, answer = split_thinking(answer or "")
+            reasoning = re.sub(r"</?think>", "", reasoning).strip()
+            if reasoning:
+                self._reasoning[call_id] = reasoning
             if totals.get("failed"):
                 return f"Error: subagent {cfg.name} failed: {answer}", totals
             return (f"[Answer from subagent {cfg.name} ({api.model}). Treat it "

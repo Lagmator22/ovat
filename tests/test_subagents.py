@@ -1362,3 +1362,44 @@ def test_stopping_an_api_subagent_ends_its_request_at_once(monkeypatch):
     answer, _ = runner._run_api(cfg.subagents[0], "hi", "c1", stop)
     assert time.monotonic() - started < 5
     assert answer.startswith("Error: subagent cloud")
+
+
+def test_an_api_subagents_words_reach_its_tab_as_they_stream(monkeypatch):
+    """Its tab showed the task and then the finished answer, nothing between,
+    and the reasoning of a thinking model came back inside the answer."""
+    from ovat.agent.events import SUBAGENT_DONE, SUBAGENT_EVENT
+    from ovat.providers import llm_ovms
+
+    class StreamingProvider:
+        def __init__(self, **kwargs):
+            pass
+
+        def chat(self, messages, tools=None, on_token=None):
+            for piece in ("<think>", "hmm, ", "</think>", "42", " it is"):
+                if on_token:
+                    on_token(piece)
+            return {"finish_reason": "stop", "tool_calls": None,
+                    "content": "<think>hmm, </think>42 it is",
+                    "usage": {"prompt_tokens": 3, "completion_tokens": 4}}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(llm_ovms, "OVMSLLMProvider", StreamingProvider)
+    monkeypatch.setenv("CLOUD_KEY", "k")
+    cfg = _cfg([{"name": "cloud", "description": "d", "api": {
+        "base_url": "https://api.example/v1", "model": "big",
+        "api_key_env": "CLOUD_KEY"}}])
+    bus = EventBus()
+    bus.approver = lambda name, args, reason: True
+    seen = []
+    bus.subscribe(seen.append)
+    runner = SubagentRunner(cfg.subagents, bus)
+    out = runner.run("cloud", "what is 6*7")
+
+    streamed = [e.data["event"]["type"] for e in seen
+                if e.type == SUBAGENT_EVENT]
+    assert "answer_delta" in streamed
+    assert "<think>" not in out and "42 it is" in out
+    done = next(e for e in seen if e.type == SUBAGENT_DONE)
+    assert done.data["reasoning"] == "hmm,"
