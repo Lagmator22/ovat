@@ -4680,7 +4680,10 @@ class VibeApp(App):  # noqa: PLR0904
             rewind_app = None
         if rewind_app is not None and rewind_app.go_back():
             return
-        self.action_rewind_prev()
+        # OVAT: Esc leaves, as it does in every other panel (the left arrow
+        # picks an older message). It used to walk back message by message,
+        # and only `q` closed the panel.
+        self.run_worker(self._exit_rewind_mode(), exclusive=False)
 
     async def on_rewind_app_rewind_confirmed(
         self, message: RewindApp.RewindConfirmed

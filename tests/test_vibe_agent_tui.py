@@ -1396,6 +1396,33 @@ def test_esc_esc_rewinds_to_a_message_and_puts_it_back_in_the_prompt(
     run(go())
 
 
+def test_esc_closes_the_rewind_panel_and_the_prompt_works_again(monkeypatch):
+    """Esc walked back to older messages instead, for ever: whoever opened
+    the panel by accident could not get out of it, and what they typed next
+    went into the panel."""
+    from ovat.tui.vibe.cli.textual_ui import app as vibe_app
+    from ovat.tui.vibe.cli.textual_ui.widgets.rewind_app import RewindApp
+    monkeypatch.setattr(vibe_app, "DOUBLE_ESC_DELAY", 30.0)
+
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            for i, text in enumerate(("first", "second")):
+                await say(pilot, text)
+                await until(pilot, lambda: len(app.query(AssistantMessage))
+                            == i + 1 and not app._is_busy())
+            await pilot.press("escape")
+            await pilot.press("escape")
+            await until(pilot, lambda: app.query(RewindApp))
+            await pilot.press("escape")
+            await until(pilot, lambda: not app.query(RewindApp)
+                        and app.query(ChatInputContainer))
+            assert not app._rewind_mode
+            assert len(app.query(UserMessage)) == 2       # nothing was cut
+            await say(pilot, "third")
+            await until(pilot, lambda: fake.asked[-1] == "third")
+    run(go())
+
+
 def test_compact_summarizes_the_memory_and_marks_the_transcript():
     from ovat.tui.vibe.cli.textual_ui.widgets.compact import CompactMessage
 
