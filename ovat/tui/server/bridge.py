@@ -255,6 +255,8 @@ class Bridge:
         # Active turn ID for subsequent history entries (None outside a turn).
         self.turn_id: str | None = None
         self._entries: dict[str, PublicEffectEntry] = {}
+        # The progress lines of each running call, kept for its settled card.
+        self._progress: dict[str, list[str]] = {}
         self._ids = itertools.count(first_id)
         self._last_running: str | None = None
 
@@ -329,11 +331,17 @@ class Bridge:
         has_output = shown and (not shown.get("failed")
                                 or shown.get("kind") == "shell")
         output = _coding_output(shown) if has_output else None
+        # What a delegated call showed while it ran, and a preview of what it
+        # answered, stay on the settled card (unfolded with the card).
+        body = "\n".join(self._progress.pop(previous.id, []))
+        preview = _TERMINAL_CONTROL.sub("", shown.get("preview") or "")
+        if preview:
+            body += ("\n\n" if body else "") + preview
         if status == "ok":
             message = _coding_text(shown) or display.settled_message \
                 or display.message or ""
             state = CompletedEffectState(
-                duration_ms=duration_ms, output=output,
+                duration_ms=duration_ms, output=output, output_text=body,
                 display=EffectResultDisplay(
                     success=True, verb=display.settled_verb, message=message))
         elif status == "denied":
@@ -345,7 +353,7 @@ class Bridge:
             # A coding tool says why in its own sentence ("Error: ...").
             reason = shown.get("error") or f"{previous.title} failed"
             state = FailedEffectState(
-                duration_ms=duration_ms, output=output,
+                duration_ms=duration_ms, output=output, output_text=body,
                 error=PublicError(message=reason),
                 display=EffectResultDisplay(success=False, verb="Failed",
                                             message=reason if shown.get(
@@ -376,11 +384,14 @@ class Bridge:
         previous = self._entries.get(call_id) if call_id else None
         if previous is None:
             return None
-        text = f"{d.get('agent')}: {d.get('text')}"
+        text = _TERMINAL_CONTROL.sub("", f"{d.get('agent')}: {d.get('text')}")
+        lines = self._progress.setdefault(previous.id, [])
+        separator = "\n" if lines else ""
+        lines.append(text)
         return HistoryEntryUpdated(
             previous=previous, entry=previous,
             patch=[JsonPatchOperation(op="append", path="/state/outputText",
-                                      value=text)])
+                                      value=separator + text)])
 
     def convert(self, event: Event, kinds: dict[str, str]):
         """The history event for one agent event, or None."""

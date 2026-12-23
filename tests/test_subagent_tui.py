@@ -80,6 +80,9 @@ class Delegating(AppFake):
         if failed:
             ended["display"] = {"kind": "subagent", "failed": True,
                                 "error": self.child_answer}
+        else:
+            ended["display"] = {"kind": "subagent",
+                                "preview": "The policy is 20 days."}
         self.sink(s.AgentActivity(Event(TOOL_ENDED, ended)))
         self.busy = False
         self.sink(s.TurnDone("done", 1.0, {}, [], False, False))
@@ -300,4 +303,28 @@ def test_an_open_child_tab_shows_the_words_while_the_child_writes_them():
             await until(pilot, lambda: "Twenty days of leave." in screen_text(
                 app), app=app)
             fake.gate.set()
+    run(go())
+
+
+def test_the_settled_delegate_card_unfolds_to_the_childs_answer():
+    async def go():
+        async with running(session_factory=Delegating) as (
+                app, pilot, fake, handle):
+            await say(pilot, "ask the researcher")
+            await until(pilot, lambda: fake.mid_run.is_set(), app=app)
+            fake.gate.set()
+            await until(pilot, lambda: "Ran subagents" in screen_text(app),
+                        app=app)
+            from ovat.tui.vibe.cli.textual_ui.widgets.tools import ToolGroup
+            app.query(ToolGroup).first().set_collapsed(False)
+            await pilot.pause(0.3)
+            # unfold the card itself, as a click on it does
+            from ovat.tui.vibe.cli.textual_ui.widgets.tools import (
+                CollapsibleSection, ToolResultMessage)
+            result = app.query(ToolResultMessage).first()
+            sections = list(result.query(CollapsibleSection))
+            assert sections, "the settled card has nothing to unfold"
+            sections[0].toggle()
+            await until(pilot, lambda: "The policy is 20 days." in
+                        screen_text(app), app=app)
     run(go())

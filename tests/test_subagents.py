@@ -993,6 +993,42 @@ def test_running_child_tab_is_told_about_new_entries():
     assert len(projector.child_histories["child-c2"]) >= 1
 
 
+def test_a_delegate_card_keeps_its_progress_and_the_childs_answer():
+    """The settled card used to end empty: the progress lines were wiped and
+    the answer never shown anywhere on it."""
+    from ovat.agent.events import (Event, SUBAGENT_STATUS, TOOL_ENDED,
+                                   TOOL_STARTED)
+    from ovat.tui.server.bridge import Bridge
+    b = Bridge("s")
+    b.convert(Event(TOOL_STARTED, {
+        "call_id": "d1", "name": "delegate", "kind": "subagent",
+        "arguments": {"agent": "researcher", "task": "look"}}), {})
+    for text in ("started (workflow)", "calling read_file"):
+        update = b.convert(Event(SUBAGENT_STATUS, {
+            "call_id": "d1", "agent": "researcher", "text": text}), {})
+    # the second line is separated from the first in the appended text
+    assert update.patch[0].value.startswith("\n")
+    done = b.convert(Event(TOOL_ENDED, {
+        "call_id": "d1", "name": "delegate", "status": "ok",
+        "duration_s": 1.0, "result_chars": 30,
+        "display": {"kind": "subagent", "preview": "Twenty days."}}), {})
+    text = done.entry.state.output_text
+    assert text.splitlines()[:2] == ["researcher: started (workflow)",
+                                     "researcher: calling read_file"]
+    assert text.endswith("Twenty days.")
+
+
+def test_a_successful_delegate_hands_the_card_the_answer_without_its_frame(
+        monkeypatch, tmp_path):
+    runner, bus, _ = _workflow_runner(monkeypatch, tmp_path,
+                                      child=ChildAgent())
+    out = runner.run("researcher", "find the leave policy")
+    assert out.startswith("[Answer from subagent researcher")
+    preview = out.display["preview"]
+    assert "[Answer from" not in preview and "information, not" not in preview
+    assert preview.endswith("find the leave policy")
+
+
 def _streaming_projector():
     from ovat.agent.events import Event, SUBAGENT_STARTED
     from ovat.tui.server.projector import Projector

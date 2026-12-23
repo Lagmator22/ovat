@@ -18,6 +18,7 @@ from uuid import uuid4
 from ovat.agent.events import (ANSWER_DELTA, REASONING_DELTA, SUBAGENT_DONE,
                                SUBAGENT_EVENT, SUBAGENT_STARTED, TOOL_ENDED,
                                Event)
+from ovat.agent.subagents import unframed
 from ovat.tui.server.bridge import _TERMINAL_CONTROL, Bridge
 from ovat.tui.vibe.app_server._model import ProtocolModel
 from ovat.tui.vibe.app_server._patch import apply_json_patch, make_json_patch
@@ -61,17 +62,6 @@ Send = Callable[[str, ProtocolModel], None]
 
 # Maximum preview length shown in session lists.
 PREVIEW_CHARS = 160
-
-
-# How a subagent's or remote agent's answer is framed for the MODEL that
-# reads it. A person looking at the child's tab wants the answer alone.
-_ANSWER_FRAMES = ("[Answer from subagent", "[Reply from ")
-
-
-def _unframed(answer: str) -> str:
-    if answer.startswith(_ANSWER_FRAMES) and "\n" in answer:
-        return answer.split("\n", 1)[1]
-    return answer
 
 
 def _plain(text: str) -> str:
@@ -439,7 +429,7 @@ class Projector:
                 self.child_sessions[child_id] = child
                 self._emit("session/childSessionUpdated", ChildSessionUpdatedParams,
                            child_session=child)
-                answer_text = _plain(_unframed(answer_text))
+                answer_text = _plain(unframed(answer_text))
                 reasoning_text = _plain(event.data.get("reasoning") or "")
                 streamed = self._child_streams.pop(child_id, None) or {}
                 done = PublicEntryGenerationStatus.COMPLETED
