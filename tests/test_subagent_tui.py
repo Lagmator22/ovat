@@ -41,6 +41,7 @@ class Delegating(AppFake):
 
     child_status = "ok"
     child_answer = "[Answer from subagent researcher]\nThe policy is 20 days."
+    streamed: tuple = ()          # (event type, text) the child writes mid-run
 
     def __init__(self, *args, **kw):
         super().__init__(*args, **kw)
@@ -62,6 +63,10 @@ class Delegating(AppFake):
             "call_id": call, "agent": "researcher",
             "event": {"type": "tool_started", "name": "search_docs",
                       "call_id": "k1", "arguments": {"query": "leave"}}})))
+        for kind, text in self.streamed:
+            self.sink(s.AgentActivity(Event(SUBAGENT_EVENT, {
+                "call_id": call, "agent": "researcher",
+                "event": {"type": kind, "text": text}})))
         self.mid_run.set()
         self.gate.wait(8)
         failed = self.child_status != "ok"
@@ -277,4 +282,22 @@ def test_an_approval_that_timed_out_closes_its_panel_by_itself(monkeypatch):
             # to answer a question the agent has already given up on
             await until(pilot, lambda: not app.query(ApprovalApp),
                         timeout=5, app=app)
+    run(go())
+
+
+def test_an_open_child_tab_shows_the_words_while_the_child_writes_them():
+    async def go():
+        async with running(session_factory=Delegating) as (
+                app, pilot, fake, handle):
+            fake.streamed = (("reasoning_delta", "Checking the handbook. "),
+                             ("answer_delta", "Twenty days "),
+                             ("answer_delta", "of leave."))
+            await say(pilot, "ask the researcher")
+            await until(pilot, lambda: fake.mid_run.is_set(), app=app)
+            await pilot.pause(0.3)
+            await app._show_subagent_chat("child-d1")
+            # the child has not finished (the gate is shut), yet its words show
+            await until(pilot, lambda: "Twenty days of leave." in screen_text(
+                app), app=app)
+            fake.gate.set()
     run(go())

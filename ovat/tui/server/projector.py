@@ -15,8 +15,9 @@ from collections.abc import Callable
 
 from uuid import uuid4
 
-from ovat.agent.events import (SUBAGENT_DONE, SUBAGENT_EVENT,
-                               SUBAGENT_STARTED, TOOL_ENDED, Event)
+from ovat.agent.events import (ANSWER_DELTA, REASONING_DELTA, SUBAGENT_DONE,
+                               SUBAGENT_EVENT, SUBAGENT_STARTED, TOOL_ENDED,
+                               Event)
 from ovat.tui.server.bridge import _TERMINAL_CONTROL, Bridge
 from ovat.tui.vibe.app_server._model import ProtocolModel
 from ovat.tui.vibe.app_server._patch import apply_json_patch, make_json_patch
@@ -100,6 +101,11 @@ class Projector:
         self.child_bridges: dict[str, Bridge] = {}
         # When a running child's tab was last told it changed (monotonic seconds).
         self._child_pushed_at: dict[str, float] = {}
+        # What each running child is streaming right now: {"reasoning": id of
+        # the open entry, "answer": id of this round's answer entry,
+        # "had_reasoning": the round streamed some}. A round ends when the
+        # child starts a tool call.
+        self._child_streams: dict[str, dict] = {}
         self._send = send
 
     # ---- the state a request reads ---------------------------------------------
@@ -272,6 +278,73 @@ class Projector:
         self._emit("session/childSessionUpdated", ChildSessionUpdatedParams,
                    child_session=child)
 
+    def _replace_child_entry(self, child_id: str, entry_id: str, **changes):
+        history = self.child_histories.get(child_id, [])
+        for idx, entry in enumerate(history):
+            if entry.id == entry_id:
+                history[idx] = entry.model_copy(
+                    update={"updated_at": now_ms(), **changes})
+                return history[idx]
+        return None
+
+    def _stream_into_child(self, child_id: str, kind: str, text: str) -> None:
+        """Add a streamed chunk of a running child's reasoning or answer to
+        its tab, so the tab fills in as the model writes."""
+        history = self.child_histories.get(child_id)
+        text = _plain(text)
+        if history is None or not text:
+            return
+        state = self._child_streams.setdefault(child_id, {})
+        turn = self.bridge.turn_id or f"turn-{child_id}"
+        stamp = now_ms()
+        in_progress = PublicEntryGenerationStatus.IN_PROGRESS
+        new_entry = False
+        if kind == REASONING_DELTA:
+            open_id = state.get("reasoning")
+            if open_id is None:
+                entry = PublicReasoningEntry(
+                    id=str(uuid4()), session_id=child_id, turn_id=turn,
+                    created_at=stamp, updated_at=stamp,
+                    generation_status=in_progress, text=text)
+                history.append(entry)
+                state["reasoning"] = entry.id
+                state["had_reasoning"] = True
+                new_entry = True
+            else:
+                current = next(e for e in history if e.id == open_id)
+                self._replace_child_entry(child_id, open_id,
+                                          text=current.text + text)
+        else:
+            if state.get("reasoning") is not None:
+                self._replace_child_entry(
+                    child_id, state.pop("reasoning"),
+                    generation_status=PublicEntryGenerationStatus.COMPLETED)
+            answer_id = state.get("answer")
+            if answer_id is None:
+                entry = PublicMessageEntry(
+                    id=str(uuid4()), session_id=child_id, turn_id=turn,
+                    created_at=stamp, updated_at=stamp,
+                    generation_status=in_progress, role="assistant",
+                    content=[TextContentBlock(text=text)])
+                history.append(entry)
+                state["answer"] = entry.id
+                new_entry = True
+            else:
+                current = next(e for e in history if e.id == answer_id)
+                self._replace_child_entry(
+                    child_id, answer_id,
+                    content=[TextContentBlock(text=current.text + text)])
+        self._push_child_progress(child_id, force=new_entry)
+
+    def _end_child_round(self, child_id: str) -> None:
+        """The child moved on (a tool call): what it streamed so far is final."""
+        state = self._child_streams.pop(child_id, None) or {}
+        done = PublicEntryGenerationStatus.COMPLETED
+        for key in ("reasoning", "answer"):
+            if state.get(key) is not None:
+                self._replace_child_entry(child_id, state[key],
+                                          generation_status=done)
+
     def agent_event(self, event: Event, kinds: dict[str, str]) -> None:
         if event.type == SUBAGENT_STARTED:
             call_id = event.data.get("call_id") or ""
@@ -307,6 +380,12 @@ class Projector:
             call_id = event.data.get("call_id") or ""
             child_id = f"child-{call_id}"
             raw_event = event.data.get("event")
+            if (child_id in self.child_bridges and isinstance(raw_event, dict)
+                    and raw_event.get("type") in (ANSWER_DELTA,
+                                                  REASONING_DELTA)):
+                self._stream_into_child(child_id, raw_event["type"],
+                                        raw_event.get("text") or "")
+                return
             if child_id in self.child_bridges and isinstance(raw_event, dict):
                 child_bridge = self.child_bridges[child_id]
                 child_ev = Event(raw_event.get("type", ""),
@@ -315,6 +394,7 @@ class Projector:
                 child_update = child_bridge.convert(child_ev, kinds)
                 child_history = self.child_histories.get(child_id, [])
                 if isinstance(child_update, HistoryEntryAdded):
+                    self._end_child_round(child_id)
                     child_history.append(child_update.entry)
                     # A new card is rare and the tab may then sit quiet while
                     # the model thinks: always tell the client.
@@ -361,6 +441,26 @@ class Projector:
                            child_session=child)
                 answer_text = _plain(_unframed(answer_text))
                 reasoning_text = _plain(event.data.get("reasoning") or "")
+                streamed = self._child_streams.pop(child_id, None) or {}
+                done = PublicEntryGenerationStatus.COMPLETED
+                if streamed.get("reasoning") is not None:
+                    self._replace_child_entry(child_id, streamed["reasoning"],
+                                              generation_status=done)
+                if streamed.get("had_reasoning"):
+                    reasoning_text = ""   # already in the tab, as it streamed
+                if streamed.get("answer") is not None:
+                    # The finished text (cleaned, without the frame) replaces
+                    # what was streamed; it is not added a second time.
+                    if answer_text:
+                        self._replace_child_entry(
+                            child_id, streamed["answer"],
+                            content=[TextContentBlock(text=answer_text)],
+                            generation_status=done)
+                    else:
+                        self._replace_child_entry(
+                            child_id, streamed["answer"],
+                            generation_status=done)
+                    answer_text = ""
                 if reasoning_text and child_id in self.child_histories:
                     stamp = now_ms()
                     self.child_histories[child_id].append(PublicReasoningEntry(
@@ -506,6 +606,7 @@ class Projector:
         self.child_histories = dict(child_histories or {})
         self.child_bridges = {cid: Bridge(cid) for cid in self.child_sessions}
         self._child_pushed_at = {}
+        self._child_streams = {}
         self.queue = PublicTurnQueue()
         # A new bridge counts from 1 again, and an entry it made would
         # collide with one the kept history already holds ("msg-1"): a
