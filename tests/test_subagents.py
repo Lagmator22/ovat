@@ -962,3 +962,32 @@ def test_run_api_closes_provider_after_answer(monkeypatch):
 
 
 
+
+
+def test_running_child_tab_is_told_about_new_entries():
+    """An open child tab is only refreshed when the client hears
+    session/childSessionUpdated, so a child's new card must be announced
+    while the child is still running, not only when it finishes."""
+    from ovat.agent.events import Event, SUBAGENT_EVENT, SUBAGENT_STARTED
+    from ovat.tui.server.projector import Projector
+    from ovat.tui.vibe.app_server.models import IdleSessionStatus, PublicSession
+
+    emitted = []
+    session = PublicSession(id="parent-s2", status=IdleSessionStatus(),
+                            created_at=0, updated_at=0)
+    projector = Projector(session, lambda m, p: emitted.append((m, p)))
+    projector.agent_event(
+        Event(SUBAGENT_STARTED, {"call_id": "c2", "agent": "researcher"}), {})
+    started = [m for m, _ in emitted if m == "session/childSessionUpdated"]
+    assert len(started) == 1
+
+    projector.agent_event(Event(SUBAGENT_EVENT, {
+        "call_id": "c2", "agent": "researcher",
+        "event": {"type": "tool_started", "name": "search_docs",
+                  "arguments": {"query": "test"}},
+    }), {"search_docs": "builtin"})
+
+    # The child has not finished, yet the client was told about the new card.
+    updates = [m for m, _ in emitted if m == "session/childSessionUpdated"]
+    assert len(updates) == 2
+    assert len(projector.child_histories["child-c2"]) >= 1
