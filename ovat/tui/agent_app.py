@@ -54,6 +54,7 @@ from ovat.tui.vibe.cli.textual_ui.app import (BottomApp, StartupOptions,
                                               _run_app_with_cleanup)
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input import ChatInputContainer
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.completion_popup import CompletionPopup
+from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.text_area import ChatTextArea
 from ovat.tui.vibe.cli.textual_ui.count_format import format_count_markdown
 from ovat.tui.vibe.cli.textual_ui.widgets.messages import (
     ErrorMessage, SlashCommandMessage, UserCommandMessage, WarningMessage)
@@ -155,6 +156,13 @@ class OvatAgentApp(VibeApp):
         # but some terminal apps swallow it over SSH, so the same action also
         # lives on Ctrl+T, a key nothing here uses.
         Binding("ctrl+t", "toggle_tool", "Toggle Tool", show=False),
+        # Paging the conversation from the prompt. Priority, because the
+        # prompt has cursor keys of the same names; check_action hands them
+        # back to every picker, page, search box and open completion list.
+        Binding("pageup", "page_chat(-1)", show=False, priority=True),
+        Binding("pagedown", "page_chat(1)", show=False, priority=True),
+        Binding("ctrl+home", "chat_edge(-1)", show=False, priority=True),
+        Binding("ctrl+end", "chat_edge(1)", show=False, priority=True),
     ]
 
     def __init__(self, session: AppServerSession, handle: OvatServerHandle, *,
@@ -403,7 +411,30 @@ class OvatAgentApp(VibeApp):
         it and leave the page on screen."""
         if action == "interrupt" and len(self.screen_stack) > 1:
             return False
+        if action in ("page_chat", "chat_edge"):
+            return self._prompt_has_the_keys()
         return super().check_action(action, parameters)
+
+    def _prompt_has_the_keys(self) -> bool:
+        return (len(self.screen_stack) == 1
+                and isinstance(self.focused, ChatTextArea)
+                and not any(p.display for p in self.query(CompletionPopup)))
+
+    def action_page_chat(self, direction: int) -> None:
+        chat = self._chat_widget
+        # Two lines of overlap, so the eye finds its place again.
+        step = max(1, chat.scrollable_content_region.height - 2)
+        target = chat.scroll_target_y + direction * step
+        if target >= chat.max_scroll_y:
+            chat.anchor()             # back at the bottom: follow new text
+        else:
+            chat.scroll_to(y=max(0, target), animate=False)
+
+    def action_chat_edge(self, direction: int) -> None:
+        if direction > 0:
+            self._chat_widget.anchor()
+        else:
+            self._chat_widget.scroll_to(y=0, animate=False)
 
     # ---- keys of the copied app whose server side OVAT does not have ---------
     #

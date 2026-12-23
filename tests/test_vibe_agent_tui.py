@@ -33,6 +33,8 @@ from ovat.tui.vibe.cli.textual_ui.widgets.approval_app import \
     ApprovalApp  # noqa: E402
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.container import \
     ChatInputContainer  # noqa: E402
+from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.completion_popup import \
+    CompletionPopup  # noqa: E402
 from ovat.tui.vibe.cli.textual_ui.widgets.messages import (  # noqa: E402
     AssistantMessage, ErrorMessage, InterruptMessage, ReasoningMessage,
     SlashCommandMessage, UserCommandMessage, UserMessage, WarningMessage)
@@ -1498,6 +1500,49 @@ def test_the_prompt_stays_on_screen_at_80x24_even_with_a_long_conversation():
             assert 0 <= area.region.y < 24 and area.region.height >= 1
             assert app.screen.size.height == 24
             assert_no_foreign_brand(app)
+    run(go())
+
+
+def test_page_keys_move_the_conversation_and_the_end_follows_again():
+    """A long conversation could only be read back with the mouse wheel or
+    five lines at a time."""
+    async def go():
+        async with running(size=(80, 24)) as (app, pilot, fake, handle):
+            for i in range(8):
+                await say(pilot, f"question {i}")
+                await until(pilot, lambda: len(app.query(AssistantMessage))
+                            == i + 1)
+            chat = app._chat_widget
+            await until(pilot, lambda: chat.max_scroll_y > 30
+                        and chat.is_at_bottom)
+            await pilot.press("pageup")
+            await pilot.pause(0.2)
+            one_up = chat.scroll_y
+            assert 0 < chat.max_scroll_y - one_up <= 24
+            await pilot.press("pageup")
+            await pilot.pause(0.2)
+            assert chat.scroll_y < one_up
+            await pilot.press("pagedown")
+            await pilot.pause(0.2)
+            assert chat.scroll_y == one_up
+            await pilot.press("ctrl+home")
+            await until(pilot, lambda: chat.scroll_y == 0)
+            await pilot.press("ctrl+end")
+            await until(pilot, lambda: chat.is_at_bottom)
+            # and new text is followed again
+            await say(pilot, "one more")
+            await until(pilot, lambda: len(app.query(AssistantMessage)) == 9)
+            await until(pilot, lambda: chat.scroll_y >= chat.max_scroll_y - 1)
+    run(go())
+
+
+def test_page_keys_stay_with_an_open_command_list():
+    async def go():
+        async with running(size=(80, 24)) as (app, pilot, fake, handle):
+            await type_text(pilot, "/")
+            await until(pilot, lambda: any(
+                p.display for p in app.query(CompletionPopup)))
+            assert app.check_action("page_chat", (-1,)) is False
     run(go())
 
 
