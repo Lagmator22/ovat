@@ -246,6 +246,7 @@ class AgentSession:
         self._build_lock = threading.Lock()
         self._shell: subprocess.Popen | None = None
         self._server: subprocess.Popen | None = None
+        self._listening = False
         self._unsubscribe = None
         # What this session runs instead of what the workflow file says
         # (`model.name`, `model.enable_thinking`). Kept here, not in the
@@ -651,6 +652,12 @@ class AgentSession:
     def serving(self) -> bool:
         return self._server is not None and self._server.poll() is None
 
+    @property
+    def listening(self) -> bool:
+        """The server has bound its port and said so (serving alone is only
+        "the process exists", which includes a start that is still failing)."""
+        return self.serving and self._listening
+
     def start_server(self) -> None:
         """`ovat a2a serve` for this workflow, as its OWN process: it keeps
         its own agent and memory, and survives nothing the TUI does."""
@@ -662,15 +669,26 @@ class AgentSession:
             return
         cmd = [sys.executable, "-m", "ovat.cli.main", "a2a", "serve",
                self.workflow]
-        from ovat.cli.shell import iter_display_lines, spawn, venv_env
+        from ovat.cli.shell import (iter_display_lines, spawn, strip_ansi,
+                                    venv_env)
         line = " ".join(shlex.quote(c) for c in cmd) if os.name != "nt" \
             else subprocess.list2cmdline(cmd)
-        self._server = spawn(line, self.cwd, venv_env(columns=100))
+        # No colour codes (a notice is plain text) and a width that does not
+        # wrap the card URL into a second notice.
+        self._listening = False
+        self._server = spawn(line, self.cwd,
+                             venv_env(columns=240, color=False))
         proc = self._server
 
         def pump():
             for text in iter_display_lines(proc.stdout):
+                text = strip_ansi(text).rstrip()
+                if not text:
+                    continue
+                if "is listening on" in text:
+                    self._listening = True
                 self._emit(Notice("info", f"a2a: {text}"))
+            self._listening = False
             code = proc.wait()
             if getattr(proc, "ovat_stop_requested", False):
                 # Stopped on purpose: terminate() leaves a non-zero code (1 on

@@ -6,17 +6,30 @@ Prepends the active Python environment's ``bin``/``Scripts`` directory to
 and emit ANSI formatting cleanly without requiring Textual in unit tests.
 """
 import os
+import re
 import subprocess
 import sys
 import time
 
 
-def venv_env(columns: int | None = None) -> dict:
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
+
+
+def strip_ansi(text: str) -> str:
+    """Text without colour and cursor codes, for a place that cannot draw them."""
+    return _ANSI.sub("", text)
+
+
+def venv_env(columns: int | None = None, color: bool = True) -> dict:
     """An environment that resolves venv tools and keeps colour on."""
     env = dict(os.environ)
     bin_dir = os.path.dirname(sys.executable)
     env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
-    env.setdefault("FORCE_COLOR", "1")        # ovat/pytest keep their colours
+    if color:
+        env.setdefault("FORCE_COLOR", "1")    # ovat/pytest keep their colours
+    else:
+        env.pop("FORCE_COLOR", None)
+        env["NO_COLOR"] = "1"
     env["PYTHONUNBUFFERED"] = "1"             # stream output line by line
     # Mark every child as "inside the TUI" (like tmux's $TMUX): a bare `ovat`
     # typed in here must NOT open a second TUI in a piped subprocess.

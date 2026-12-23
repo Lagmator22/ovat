@@ -287,7 +287,7 @@ class OvatAgentApp(VibeApp):
         agent = self._agent
         bar.update(agent_text.facts_text(
             agent.info or {}, agent.totals, bool(agent.serving),
-            self._reading))
+            self._reading, listening=bool(agent.listening)))
 
     def _on_agent_report(self, event: object) -> None:
         """A report from the agent session, heard through the server's
@@ -483,11 +483,20 @@ class OvatAgentApp(VibeApp):
         await self._handle_user_message(f"@{name} {task}")
 
     async def _cmd_serve(self, cmd_args: str = "", **kwargs: Any) -> None:
-        if cmd_args.strip() == "stop":
-            self._agent.stop_server()
-            await self._note("Stopping the A2A server.")
-        else:
+        word = cmd_args.strip().lower()
+        if word == "stop":
+            if self._agent.serving:
+                self._agent.stop_server()
+                await self._note("Stopping the A2A server.")
+            else:
+                await self._note("The A2A server is not running.")
+        elif word in ("", "start"):
             self._agent.start_server()
+        else:
+            await self._note(
+                f"`/serve {cmd_args.strip()}` is not a command. Use `/serve` "
+                f"to start the A2A server and `/serve stop` to stop it.",
+                "warn")
         self.set_timer(1.0, self._update_bar)
 
     async def _cmd_engine(self, cmd_args: str = "", **kwargs: Any) -> None:

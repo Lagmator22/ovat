@@ -458,6 +458,39 @@ def _serve_notices(monkeypatch, stop):
             and "stopped" in e.text]
 
 
+def test_the_served_agents_lines_are_plain_and_listening_waits_for_the_port(
+        monkeypatch):
+    """/serve printed raw colour codes, and the bar said "serving" at once."""
+    from ovat.cli import shell
+    real_spawn = shell.spawn
+    seen_env = {}
+
+    def spawn(line, cwd, env=None):
+        seen_env.update(env or {})
+        code = ("import time;"
+                "print('starting', flush=True);"
+                "time.sleep(0.6);"
+                "print(chr(27)+'[1;32mA2A agent x is listening on "
+                "http://127.0.0.1:1'+chr(27)+'[0m', flush=True);"
+                "time.sleep(60)")
+        return real_spawn(py_command(code), cwd, env)
+
+    monkeypatch.setattr(shell, "spawn", spawn)
+    session, sink, _ = _session()
+    session.start_server()
+    sink.wait_for(s.Notice, 1)                 # "starting"
+    assert session.serving and not session.listening
+    sink.wait_for(s.Notice, 2)
+    try:
+        assert session.listening
+        notices = [e.text for e in sink.events if isinstance(e, s.Notice)]
+        assert all("\x1b" not in t for t in notices)
+        assert notices[1].endswith("listening on http://127.0.0.1:1")
+        assert "FORCE_COLOR" not in seen_env and seen_env["NO_COLOR"] == "1"
+    finally:
+        session.stop_server()
+
+
 def test_stopping_the_a2a_server_on_purpose_is_not_reported_as_a_failure(
         monkeypatch):
     """/serve stop printed an orange 'a2a server stopped (exit 1)'."""

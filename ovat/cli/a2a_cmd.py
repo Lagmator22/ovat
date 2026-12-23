@@ -103,25 +103,38 @@ def serve(
 
     where = "this machine only" if s.host in ("127.0.0.1", "localhost",
                                               "::1") else "the network"
-    rprint(f'A2A agent "{esc(prepared.card["name"])}" is listening on '
-           f"{esc(prepared.url)} ({where})")
-    rprint(f"Card:   {esc(prepared.url.rstrip('/'))}"
-           f"/.well-known/agent-card.json")
-    if not s.tokens:
-        rprint("Token:  generated for this project and kept in your own "
-               "folder (callers send it as \"Authorization: Bearer ...\"; "
-               "'ovat a2a token' prints it)")
-    else:
-        rprint(f"Callers: {esc(', '.join(s.tokens))}")
-    rprint(f"Engine: {esc(cfg.agent.type)} | model {esc(cfg.model.name)} "
-           f"on {esc(cfg.model.device)}")
-    _print_exposure(prepared)
-    rprint(f"Audit:  {esc(prepared.audit_path or 'off')}")
-    rprint("[dim]Ctrl-C to stop.[/dim]")
+
+    def announce() -> None:
+        rprint(f'A2A agent "{esc(prepared.card["name"])}" is listening on '
+               f"{esc(prepared.url)} ({where})")
+        rprint(f"Card:   {esc(prepared.url.rstrip('/'))}"
+               f"/.well-known/agent-card.json")
+        if not s.tokens:
+            rprint("Token:  generated for this project and kept in your own "
+                   "folder (callers send it as \"Authorization: Bearer "
+                   "...\"; 'ovat a2a token' prints it)")
+        else:
+            rprint(f"Callers: {esc(', '.join(s.tokens))}")
+        rprint(f"Engine: {esc(cfg.agent.type)} | model {esc(cfg.model.name)} "
+               f"on {esc(cfg.model.device)}")
+        _print_exposure(prepared)
+        rprint(f"Audit:  {esc(prepared.audit_path or 'off')}")
+        rprint("[dim]Ctrl-C to stop.[/dim]")
+
+    class _Announcing(uvicorn.Server):
+        """Says "listening" once the port is really bound, not before: a
+        port that is taken used to be reported as served first."""
+
+        async def startup(self, sockets=None):
+            await super().startup(sockets=sockets)
+            if self.started:
+                announce()
+
     app = build_app(prepared.service, prepared.card, prepared.callers,
                     prepared.allowed_hosts, token_file=prepared.token_file)
-    uvicorn.run(app, host=s.host, port=s.port, log_level="warning",
-                ssl_certfile=tls_cert, ssl_keyfile=tls_key)
+    _Announcing(uvicorn.Config(
+        app, host=s.host, port=s.port, log_level="warning",
+        ssl_certfile=tls_cert, ssl_keyfile=tls_key)).run()
 
 
 @a2a_app.command()

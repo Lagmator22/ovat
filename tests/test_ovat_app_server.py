@@ -157,6 +157,7 @@ class FakeSession:
         self.agent = None
         self.info = {}
         self.serving = False
+        self.listening = False
         self.server_calls = []                  # "start" / "stop" for /serve
         self.last_trace, self.last_answer = {}, ""
         self.totals = {"turns": 0, "prompt_tokens": 0, "completion_tokens": 0}
@@ -417,11 +418,13 @@ class FakeSession:
     def start_server(self):
         self.server_calls.append("start")
         self.serving = True
+        self.listening = True
         self.sink(s.Notice("info", "a2a: serving on 127.0.0.1:9999"))
 
     def stop_server(self):
         self.server_calls.append("stop")
         self.serving = False
+        self.listening = False
 
     def cancel_shell(self):
         if self.shell_busy:

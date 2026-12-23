@@ -728,6 +728,18 @@ def test_serve_starts_and_stops_the_a2a_server_and_its_lines_are_notes():
     run(go())
 
 
+def test_serve_with_something_else_after_it_does_not_start_a_server():
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            await say(pilot, "/serve now")
+            await until(pilot, lambda: "not a command" in screen_text(app))
+            assert fake.server_calls == []
+            await say(pilot, "/serve stop")
+            await until(pilot, lambda: "not running" in screen_text(app))
+            assert fake.server_calls == []
+    run(go())
+
+
 def test_notices_from_the_session_land_in_the_transcript_by_level():
     async def go():
         async with running() as (app, pilot, fake, handle):

@@ -57,7 +57,7 @@ def trace_markdown(trace: dict) -> str:
 # ---- the bottom bar --------------------------------------------------------
 
 def facts_text(info: dict, totals: dict, serving: bool,
-               reading: dict) -> Text:
+               reading: dict, listening: bool = True) -> Text:
     """The agent's facts for the bottom bar: device, model, engine, tokens
     used, whether A2A is serving, and the live hardware reading."""
     facts = Text(no_wrap=True, overflow="ellipsis")
@@ -71,7 +71,8 @@ def facts_text(info: dict, totals: dict, serving: bool,
         facts.append(f" · {used:,} tokens")
     if serving:
         facts.append(" · ")
-        facts.append("a2a serving", style=ui.GREEN)
+        facts.append("a2a serving" if listening else "a2a starting",
+                     style=ui.GREEN if listening else ui.YELLOW)
     if reading:
         from ovat.agentic.hardware import format_reading
         facts.append(" · " + format_reading(reading).replace("  ·  ", " · "))
