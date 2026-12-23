@@ -192,8 +192,9 @@ def observed(name: str, function: Callable, bus: EventBus,
     always has. A tool that may not run returns the sentence saying why,
     which the model reads like any other tool result.
     """
-    from ovat.agent.permissions import ALLOW, ASK, gate, is_loopback
+    from ovat.agent.permissions import ALLOW, ASK, gate
     from ovat.tools.project import is_sensitive_path
+    from ovat.tools.web_fetch import targets_this_machine
 
     @functools.wraps(function)
     def wrapper(*args, **kwargs):
@@ -216,7 +217,7 @@ def observed(name: str, function: Callable, bus: EventBus,
                 if effective_perm == ALLOW:
                     effective_perm = ASK
                 reason = f"reading sensitive file {file_arg}"
-            elif name == "web_fetch" and is_loopback(
+            elif name == "web_fetch" and targets_this_machine(
                     str(kwargs.get("url") or "")):
                 # A page the model read must not be able to send it to a
                 # service on this machine (OVMS, a dev server, an admin page)

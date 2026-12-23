@@ -624,13 +624,19 @@ def test_a_service_on_this_machine_asks_every_time_even_when_web_fetch_is_grante
     assert fetch(url="https://example.com/a") == "got https://example.com/a"
     assert prompts == []                           # the grant covers the web
     for url in ("http://localhost:8000/v3/models", "http://127.0.0.1:9/x",
-                "http://[::1]:5/y"):
+                "http://[::1]:5/y",
+                # the ways the fetch itself still reaches localhost
+                "localhost:8000/v1/config", "//localhost:8000/x",
+                "///localhost/x", "\u00a0http://localhost:8000/",
+                "  http://LOCALHOST:8000/", "http://user@localhost:8/",
+                "http://[::ffff:127.0.0.1]:8/", "http://localhost./x",
+                "http://app.localhost:3000/"):
         assert fetch(url=url) == f"got {url}"
-    assert len(prompts) == 3                       # a SESSION answer kept nothing
+    assert len(prompts) == 12                      # a SESSION answer kept nothing
     assert all(r.startswith("fetching from this machine") for _, r in prompts)
     assert "localhost.example.com" not in "".join(u for u, _ in prompts)
     fetch(url="http://localhost.example.com/")     # not this machine
-    assert len(prompts) == 3
+    assert len(prompts) == 12
 
 
 def test_a_local_fetch_with_nobody_to_ask_is_refused():
