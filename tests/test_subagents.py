@@ -991,3 +991,32 @@ def test_running_child_tab_is_told_about_new_entries():
     updates = [m for m, _ in emitted if m == "session/childSessionUpdated"]
     assert len(updates) == 2
     assert len(projector.child_histories["child-c2"]) >= 1
+
+
+def test_a_failed_subagent_call_ends_as_an_error_not_a_success(monkeypatch,
+                                                               tmp_path):
+    """The delegate card reads the tool's `display`: a failed child must say
+    so there, or the TUI shows "Delegated to ..." over an error."""
+    runner, bus, _ = _workflow_runner(monkeypatch, tmp_path,
+                                      child=ChildAgent(failed=True))
+    out = runner.run("researcher", "find the leave policy")
+    assert out.startswith("Error: subagent researcher failed")
+    assert out.display["failed"] is True
+    assert out.display["error"].startswith("Error: subagent researcher failed")
+
+    # and the unknown-name and empty-task refusals are failures too
+    unknown = runner.run("nobody", "x")
+    assert unknown.display["failed"] is True
+    empty = runner.run("researcher", "   ")
+    assert empty.display["failed"] is True
+
+
+def test_a_stopped_subagent_call_is_not_a_success_either(monkeypatch,
+                                                         tmp_path):
+    runner, bus, _ = _workflow_runner(monkeypatch, tmp_path)
+    stop = threading.Event()
+    stop.set()
+    bus.stop = stop
+    out = runner.run("researcher", "find the leave policy")
+    assert out.display["failed"] is True
+    assert "stopped" in out.display["error"]

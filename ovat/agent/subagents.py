@@ -21,6 +21,7 @@ from ovat.agent.events import (CURRENT_CALL_ID, CURRENT_SUBAGENT,
                                SUBAGENT_EVENT, SUBAGENT_STARTED,
                                SUBAGENT_STATUS, TOOL_STARTED, describe)
 from ovat.agent.permissions import ALLOW, default_permission, gate
+from ovat.tools.project import Shown
 
 _MAX_ANSWER = 16000
 
@@ -73,10 +74,10 @@ class SubagentRunner:
     def run(self, agent: str, task: str) -> str:
         cfg = self._by_name.get(agent)
         if cfg is None:
-            return (f"Error: there is no subagent named {agent!r}. "
-                    f"Subagents: {', '.join(self._by_name) or 'none'}.")
+            return _failed(f"Error: there is no subagent named {agent!r}. "
+                           f"Subagents: {', '.join(self._by_name) or 'none'}.")
         if not task or not task.strip():
-            return f"Error: an empty task was not sent to {agent}."
+            return _failed(f"Error: an empty task was not sent to {agent}.")
         kind = kind_of(cfg)
         where = {"workflow": "runs on this machine",
                  "api": f"sends the task to {cfg.api.base_url if cfg.api else ''}",
@@ -84,7 +85,7 @@ class SubagentRunner:
         refusal = gate(self._bus, f"subagent {agent}", {"task": task},
                        self.permission(cfg), where[kind])
         if refusal is not None:
-            return refusal
+            return _failed(refusal)
 
         call_id = CURRENT_CALL_ID.get("") or uuid.uuid4().hex[:8]
         child_stop = CombinedStopEvent(self._bus.stop)
@@ -147,6 +148,13 @@ class SubagentRunner:
         self._bus.emit(SUBAGENT_DONE, call_id=call_id, agent=agent,
                        answer=answer, status=status, duration_s=duration,
                        totals=totals)
+        if status in ("failed", "cancelled"):
+            # The model reads the same text, but the observed() wrapper sees
+            # `failed` in the display and ends the call as an error, so the
+            # card says it failed instead of "Delegated to ...".
+            reason = (answer if status == "failed"
+                      else f"Error: subagent {agent} was stopped.")
+            return _failed(reason, answer)
         return answer
 
     # ---- the three kinds ---------------------------------------------------
@@ -265,6 +273,13 @@ class SubagentRunner:
         text = describe(event)
         if text:
             self._status(agent, text, call_id=call_id)
+
+
+def _failed(reason: str, text: str | None = None) -> Shown:
+    """A delegate result the model reads as `text` (default: the reason) and
+    the TUI shows as a failed call, not as "Delegated to ..."."""
+    return Shown(text if text is not None else reason,
+                 {"kind": "subagent", "failed": True, "error": reason})
 
 
 def make_delegate_tool(subagents, bus) -> dict:
