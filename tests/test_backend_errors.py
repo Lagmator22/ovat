@@ -28,7 +28,7 @@ def test_a_server_that_is_not_started_names_the_command_that_starts_it():
     url = f"http://localhost:{_free_port()}/v3"
     started = time.monotonic()
     exc = _failure(OVMSLLMProvider(url, "m", timeout=1200.0))
-    assert time.monotonic() - started < backend.CONNECT_TIMEOUT + 5
+    assert time.monotonic() - started < backend.LOCAL_CONNECT_TIMEOUT + 5
     text = backend.explain_error(exc, url, "m", 1200.0, "agent.yml")
     assert url in text and "ovat serve agent.yml" in text
     # another machine cannot be started from here
@@ -85,3 +85,10 @@ def test_a_timeout_with_no_cause_is_settled_by_asking_the_port(server):
     nobody = f"http://127.0.0.1:{_free_port()}/v3"
     assert "not answering" in backend.explain_error(bare, nobody, "m", 600.0)
     assert "request_timeout" in backend.explain_error(bare, server, "m", 600.0)
+
+
+def test_only_a_local_server_is_asked_once():
+    here = OVMSLLMProvider("http://127.0.0.1:1/v3", "m").client
+    cloud = OVMSLLMProvider("https://api.example/v1", "m").client
+    assert (here.max_retries, cloud.max_retries) == (0, 2)
+    assert here.timeout.connect < cloud.timeout.connect

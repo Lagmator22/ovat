@@ -98,14 +98,26 @@ class LLMBackend:
 #: is not running does not deserve the same patience, and where a closed port
 #: is not refused (WSL2, a firewall) the wait was over two minutes.
 CONNECT_TIMEOUT = 10.0
+LOCAL_CONNECT_TIMEOUT = 5.0
 
 
-def http_timeout(seconds: float):
-    """The timeout every OpenAI-shaped client is built with. The class comes
-    from the SDK itself: which HTTP library is under it depends on its
-    version, and the SDK refuses the other one's."""
+def is_local(url: str) -> bool:
+    return (urlsplit(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+
+
+def client_options(url: str, seconds: float) -> dict:
+    """`timeout` and `max_retries` for every OpenAI-shaped client.
+
+    The SDK tries three times. Against a cloud API that rides out a busy
+    moment; against OVMS on this machine it only meant half a minute before
+    someone heard that they had not started it."""
+    # The class comes from the SDK itself: which HTTP library is under it
+    # depends on its version, and the SDK refuses the other one's.
     from openai import Timeout
-    return Timeout(seconds, connect=min(seconds, CONNECT_TIMEOUT))
+    local = is_local(url)
+    connect = LOCAL_CONNECT_TIMEOUT if local else CONNECT_TIMEOUT
+    return {"timeout": Timeout(seconds, connect=min(seconds, connect)),
+            "max_retries": 0 if local else 2}
 
 
 def _chain(exc: BaseException | None):
@@ -146,7 +158,7 @@ def explain_error(exc: BaseException, url: str, model: str,
     """What a failed model call means and what to do, in a sentence or two.
     None when it is not the model server's failure."""
     names = {type(e).__name__ for e in _chain(exc)}
-    local = (urlsplit(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+    local = is_local(url)
     if is_unreachable(exc, url):
         start = (f" Start it with `ovat serve {workflow or 'workflow.yml'}`, "
                  f"then ask again." if local

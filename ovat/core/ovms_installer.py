@@ -208,6 +208,27 @@ def binary_version(binary: str, timeout: float = 15.0) -> str | None:
     return match.group(1) if match else None
 
 
+def cannot_start(binary: str, timeout: float = 15.0) -> str | None:
+    """Why this ovms cannot run on this machine, or None when it can.
+
+    Linux only, where the answer is the loader's own line, "error while
+    loading shared libraries: libpython3.12.so.1.0": OVMS is built for one
+    Ubuntu release and needs that release's libraries."""
+    import subprocess
+
+    from ovat.core.model_server import ovms_env
+    if sys.platform != "linux":
+        return None
+    try:
+        done = subprocess.run([binary, "--version"], capture_output=True,
+                              text=True, timeout=timeout,
+                              env=ovms_env(binary))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None                   # not the loader's doing: nothing claimed
+    match = re.search(r"loading shared libraries: ([^:\n]+)", done.stderr)
+    return f"it needs {match.group(1)}, which is not here" if match else None
+
+
 #: SHA-256 of every archive of OVMS_VERSION. A hash served next to the archive
 #: only catches a corrupt download: whoever can replace the archive can
 #: replace that file too. These are compared against the code instead. Each

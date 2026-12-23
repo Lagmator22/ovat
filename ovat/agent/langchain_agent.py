@@ -10,7 +10,7 @@ import time
 
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
-from ovat.providers.backend import LLMBackend, http_timeout
+from ovat.providers.backend import LLMBackend, client_options
 from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
@@ -61,7 +61,7 @@ def _build_chat_model(config: WorkflowConfig):
     b = LLMBackend.from_config(config)
     return ChatOpenAI(base_url=b.url, api_key=b.api_key, model=b.model,
                       temperature=b.temperature,
-                      timeout=http_timeout(b.timeout),
+                      **client_options(b.url, b.timeout),
                       max_tokens=b.max_tokens, **b.openai_kwargs(),
                       extra_body=b.extra_body() or None)
 

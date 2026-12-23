@@ -329,6 +329,17 @@ class ModelServer:
                  if item.get("id")]
         return ", ".join(names) if names else "an unidentified server"
 
+    def last_log_line(self) -> str:
+        """The last line OVMS wrote, "" when there is none: why it ended is
+        nearly always there, and people were sent to look for it."""
+        try:
+            with open(self.log_path, encoding="utf-8",
+                      errors="replace") as handle:
+                lines = [x.strip() for x in handle.readlines()[-50:]]
+        except (OSError, AttributeError):
+            return ""
+        return next((x for x in reversed(lines) if x), "")[:400]
+
     def start(self, log_path: str = "ovms.log",
               pid_path: str = DEFAULT_PID_PATH) -> None:
         """Launch OVMS in the background with configured serving flags."""

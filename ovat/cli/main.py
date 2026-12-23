@@ -1549,6 +1549,9 @@ def serve(
     else:
         rprint("[red]OVMS exited without becoming ready.[/red] "
                f"See {esc(server.log_path)} for the reason.")
+        last = server.last_log_line()
+        if last:
+            rprint(f"[dim]Its last line:[/dim] {esc(last)}")
         raise typer.Exit(code=1)
 
 

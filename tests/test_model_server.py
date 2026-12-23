@@ -891,3 +891,11 @@ def test_the_server_is_probed_where_it_listens(bind, host):
     assert server.health_url == f"http://{host}:8000/v2/health/ready"
     assert server.models_url == f"http://{host}:8000/v3/models"
     assert server.base_url == f"http://{host}:8000/v3"
+
+
+def test_why_ovms_ended_is_read_from_the_end_of_its_log(tmp_path):
+    server = model_server.ModelServer("m")
+    assert server.last_log_line() == ""               # never started
+    server.log_path = str(tmp_path / "ovms.log")
+    (tmp_path / "ovms.log").write_text("one\nlibx.so: not found\n\n")
+    assert server.last_log_line() == "libx.so: not found"
