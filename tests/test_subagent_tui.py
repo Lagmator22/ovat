@@ -353,3 +353,39 @@ def test_a_tool_group_ended_while_it_is_being_mounted_is_still_used():
         group = await handler._ensure_tool_group()
         assert group is not None
     run(go())
+
+
+def test_many_finished_children_stay_out_of_the_way_and_newest_is_on_top():
+    async def go():
+        class Many(Delegating):
+            def _turn(self, text):
+                self.stop.clear()
+                self.sink(s.TurnStarted(text))
+                for n in range(20):
+                    self.sink(s.AgentActivity(Event(SUBAGENT_STARTED, {
+                        "call_id": f"c{n}", "agent": f"helper{n}",
+                        "kind": "workflow", "task": "t", "model": "m",
+                        "endpoint_host": "local"})))
+                    self.sink(s.AgentActivity(Event(SUBAGENT_DONE, {
+                        "call_id": f"c{n}", "agent": f"helper{n}",
+                        "answer": "ok", "status": "ok", "duration_s": 1.0,
+                        "totals": {}})))
+                    time.sleep(0.005)          # each its own start time
+                self.busy = False
+                self.sink(s.TurnDone("done", 1.0, {}, [], False, False))
+
+        async with running(session_factory=Many, size=(80, 24)) as (
+                app, pilot, fake, handle):
+            await say(pilot, "go")
+            await until(pilot, lambda: len(app.app_server.child_sessions)
+                        == 20 and not app._is_busy(), app=app)
+            await until(pilot, lambda: _list_text(app)[0].option_count == 21,
+                        app=app)
+            lst, text = _list_text(app)
+            assert lst.option_count == 21          # all of them can be opened
+            assert "Helper19" in text.splitlines()[1]
+            assert lst.region.height <= 4
+            await pilot.press("down")              # from the empty prompt
+            await until(pilot, lambda: lst.has_focus
+                        and 4 < lst.region.height <= 12, app=app)
+    run(go())

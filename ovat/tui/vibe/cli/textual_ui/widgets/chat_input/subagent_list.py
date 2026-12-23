@@ -270,10 +270,12 @@ class SubagentList(NavigableOptionList):
             self._batch_session_ids.clear()
 
         # OVAT edit: a failed or stopped child stays in the list (it used to
-        # vanish the moment it ended), and running ones are listed first.
+        # vanish the moment it ended). Running ones come first, then the
+        # newest: after a few delegations the one that just answered was
+        # below the fold.
         kept = [
             session
-            for session in sessions
+            for session in reversed(sessions)
             if session.id in self._batch_session_ids
             or isinstance(
                 session.status,
