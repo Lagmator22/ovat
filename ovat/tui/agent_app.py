@@ -220,6 +220,33 @@ class OvatAgentApp(VibeApp):
         agent_completion.offer_subagents(
             self.query_one(ChatInputContainer), self._subagent_names)
 
+    # ---- stopping a subagent ---------------------------------------------------
+    # The copied client could not stop one: Ctrl+C in a subagent's view showed a
+    # read-only notice, and a second press quit the whole TUI. A delegated child
+    # runs under the parent's call, so it is stopped through the session.
+
+    def _stop_child(self, session_id: str) -> bool:
+        stopper = getattr(self._agent, "cancel_subagent", None)
+        call_id = session_id.removeprefix("child-")
+        if callable(stopper) and stopper(call_id):
+            self.notify("Stopping the subagent.", severity="information")
+            return True
+        return False
+
+    def on_subagent_list_stop_requested(self, event: Message) -> None:
+        event.stop()
+        if not self._stop_child(event.session_id):
+            self.notify("That subagent is not running.", severity="warning")
+
+    def action_interrupt_or_quit(self) -> None:
+        viewed = self._viewed_subagent_id
+        if viewed is not None:
+            # Stop the child being viewed, or, when it has ended, go back.
+            if not self._stop_child(viewed):
+                self._show_main_chat()
+            return
+        super().action_interrupt_or_quit()
+
     def _subagent_names(self) -> list[tuple[str, str]]:
         return [(x["name"], x.get("description") or "subagent")
                 for x in (self._agent.info or {}).get("subagents", [])]

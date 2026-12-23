@@ -12,6 +12,7 @@ and progress events (``subagent_status``). Failures return readable ``Error: ...
 strings rather than raising exceptions.
 """
 import os
+import re
 import threading
 import time
 import uuid
@@ -21,6 +22,7 @@ from ovat.agent.events import (CURRENT_CALL_ID, CURRENT_SUBAGENT,
                                SUBAGENT_EVENT, SUBAGENT_STARTED,
                                SUBAGENT_STATUS, TOOL_STARTED, describe)
 from ovat.agent.permissions import ALLOW, default_permission, gate
+from ovat.text import split_thinking
 from ovat.tools.project import Shown
 
 _MAX_ANSWER = 16000
@@ -46,6 +48,8 @@ class SubagentRunner:
         self._by_name = {s.name: s for s in subagents}
         self._bus = bus
         self._child_stops: dict[str, threading.Event] = {}
+        # A workflow child's reasoning, kept apart from its answer (call_id).
+        self._reasoning: dict[str, str] = {}
         self._runs: dict[str, dict] = {}
         self._lock = threading.Lock()
 
@@ -147,7 +151,8 @@ class SubagentRunner:
         self._status(agent, f"finished in {duration:.1f} s", call_id=call_id)
         self._bus.emit(SUBAGENT_DONE, call_id=call_id, agent=agent,
                        answer=answer, status=status, duration_s=duration,
-                       totals=totals)
+                       totals=totals,
+                       reasoning=self._reasoning.pop(call_id, ""))
         if status in ("failed", "cancelled"):
             # The model reads the same text, but the observed() wrapper sees
             # `failed` in the display and ends the call as an error, so the
@@ -191,6 +196,13 @@ class SubagentRunner:
             answer = child.run(task)
         finally:
             close_agent(child)
+        # A thinking model's answer starts with its reasoning. The parent model
+        # must read only the answer (it used to read the raw <think> block),
+        # and the child's own tab shows the reasoning as reasoning.
+        reasoning, answer = split_thinking(answer or "")
+        reasoning = re.sub(r"</?think>", "", reasoning).strip()
+        if reasoning:
+            self._reasoning[call_id] = reasoning
         totals = (getattr(child, "last_trace", None) or {}).get(
             "totals", {}) or {}
         failed = totals.get("failed") or getattr(child, "last_failed", False)

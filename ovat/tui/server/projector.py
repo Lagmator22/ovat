@@ -37,6 +37,7 @@ from ovat.tui.vibe.app_server.models import (AgentStatsSnapshot,
                                              PublicEntryGenerationStatus,
                                              PublicError, PublicHistoryEntry,
                                              PublicMessageEntry,
+                                             PublicReasoningEntry,
                                              PublicSession,
                                              PublicSessionState, PublicTurn,
                                              PublicTurnQueue,
@@ -59,6 +60,17 @@ Send = Callable[[str, ProtocolModel], None]
 
 # Maximum preview length shown in session lists.
 PREVIEW_CHARS = 160
+
+
+# How a subagent's or remote agent's answer is framed for the MODEL that
+# reads it. A person looking at the child's tab wants the answer alone.
+_ANSWER_FRAMES = ("[Answer from subagent", "[Reply from ")
+
+
+def _unframed(answer: str) -> str:
+    if answer.startswith(_ANSWER_FRAMES) and "\n" in answer:
+        return answer.split("\n", 1)[1]
+    return answer
 
 
 def now_ms() -> int:
@@ -340,6 +352,16 @@ class Projector:
                 self.child_sessions[child_id] = child
                 self._emit("session/childSessionUpdated", ChildSessionUpdatedParams,
                            child_session=child)
+                answer_text = _unframed(answer_text)
+                reasoning_text = event.data.get("reasoning") or ""
+                if reasoning_text and child_id in self.child_histories:
+                    stamp = now_ms()
+                    self.child_histories[child_id].append(PublicReasoningEntry(
+                        id=str(uuid4()), session_id=child_id,
+                        turn_id=self.bridge.turn_id or f"turn-{call_id}",
+                        created_at=stamp, updated_at=stamp,
+                        generation_status=PublicEntryGenerationStatus.COMPLETED,
+                        text=reasoning_text))
                 if answer_text and child_id in self.child_histories:
                     stamp = now_ms()
                     active_turn = self.bridge.turn_id or f"turn-{call_id}"

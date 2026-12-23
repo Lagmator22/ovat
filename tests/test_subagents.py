@@ -1020,3 +1020,41 @@ def test_a_stopped_subagent_call_is_not_a_success_either(monkeypatch,
     out = runner.run("researcher", "find the leave policy")
     assert out.display["failed"] is True
     assert "stopped" in out.display["error"]
+
+
+def test_a_thinking_childs_reasoning_never_reaches_the_parent_model(
+        monkeypatch, tmp_path):
+    from ovat.agent.events import SUBAGENT_DONE
+    child = ChildAgent(answer="<think>plan: look it up</think>20 days.")
+    runner, bus, _ = _workflow_runner(monkeypatch, tmp_path, child=child)
+    seen = []
+    bus.subscribe(seen.append)
+    out = runner.run("researcher", "how many days?")
+    assert "<think>" not in out and "plan: look it up" not in out
+    assert "20 days." in out, repr(out)
+    done = next(e for e in seen if e.type == SUBAGENT_DONE)
+    assert done.data["reasoning"] == "plan: look it up"
+
+
+def test_the_child_tab_shows_the_answer_without_the_model_facing_frame():
+    from ovat.agent.events import Event, SUBAGENT_DONE, SUBAGENT_STARTED
+    from ovat.tui.server.projector import Projector
+    from ovat.tui.vibe.app_server.models import (IdleSessionStatus,
+                                                 PublicReasoningEntry,
+                                                 PublicSession)
+    session = PublicSession(id="p", status=IdleSessionStatus(),
+                            created_at=0, updated_at=0)
+    projector = Projector(session, lambda m, p: None)
+    projector.agent_event(Event(SUBAGENT_STARTED, {
+        "call_id": "c9", "agent": "researcher", "kind": "workflow"}), {})
+    projector.agent_event(Event(SUBAGENT_DONE, {
+        "call_id": "c9", "status": "ok", "totals": {},
+        "answer": "[Answer from subagent researcher]\n20 days.",
+        "reasoning": "plan: look it up"}), {})
+    entries = projector.child_histories["child-c9"]
+    texts = [getattr(e, "text", None) or "".join(
+        b.text for b in getattr(e, "content", []) if hasattr(b, "text"))
+        for e in entries]
+    assert "20 days." in texts
+    assert not any("[Answer from subagent" in t for t in texts)
+    assert any(isinstance(e, PublicReasoningEntry) for e in entries)

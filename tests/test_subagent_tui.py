@@ -135,3 +135,97 @@ def test_a_failed_calls_reason_cannot_smuggle_terminal_escapes_into_the_header()
     assert "\x1b" not in shown and "\x07" not in shown
     assert not any(0x80 <= ord(c) <= 0x9f for c in shown)
     assert "bad red" in shown and "title" in shown
+
+
+def _list_text(app):
+    from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.subagent_list import (
+        SubagentList)
+    lst = app.query_one(SubagentList)
+    return lst, "\n".join(
+        str(lst.get_option_at_index(i).prompt) for i in range(lst.option_count))
+
+
+def test_a_failed_child_stays_in_the_list_and_finished_ones_say_done():
+    async def go():
+        async with running(session_factory=Delegating) as (
+                app, pilot, fake, handle):
+            fake.child_status = "failed"
+            fake.child_answer = "Error: subagent researcher failed: no model"
+            await say(pilot, "ask the researcher")
+            await until(pilot, lambda: fake.mid_run.is_set(), app=app)
+            lst, rows = _list_text(app)
+            assert "[running]" in rows, rows
+            fake.gate.set()
+            await until(pilot, lambda: "failed)" in screen_text(app), app=app)
+            await pilot.pause(0.3)
+            lst, rows = _list_text(app)
+            assert "[failed]" in rows, rows
+            assert "[ready]" not in rows
+    run(go())
+
+
+def test_a_finished_child_says_done_and_does_not_promise_a_new_task():
+    async def go():
+        async with running(session_factory=Delegating) as (
+                app, pilot, fake, handle):
+            await say(pilot, "ask the researcher")
+            await until(pilot, lambda: fake.mid_run.is_set(), app=app)
+            fake.gate.set()
+            await until(pilot, lambda: "done" in screen_text(app), app=app)
+            await pilot.pause(0.3)
+            lst, rows = _list_text(app)
+            assert "[done]" in rows and "[ready]" not in rows, rows
+    run(go())
+
+
+def test_ctrl_c_in_a_running_childs_view_stops_it_and_does_not_quit():
+    async def go():
+        stopped = []
+        async with running(session_factory=Delegating) as (
+                app, pilot, fake, handle):
+            fake.cancel_subagent = lambda call_id: stopped.append(call_id) or True
+            await say(pilot, "ask the researcher")
+            await until(pilot, lambda: fake.mid_run.is_set(), app=app)
+            await pilot.pause(0.3)
+            app._viewed_subagent_id = "child-d1"
+            await pilot.press("ctrl+c")
+            await pilot.pause(0.2)
+            assert stopped == ["d1"]
+            assert app.is_running
+            fake.gate.set()
+    run(go())
+
+
+def test_ctrl_c_in_a_finished_childs_view_goes_back_to_main_not_quit():
+    async def go():
+        async with running(session_factory=Delegating) as (
+                app, pilot, fake, handle):
+            fake.cancel_subagent = lambda call_id: False   # nothing running
+            await say(pilot, "ask the researcher")
+            await until(pilot, lambda: fake.mid_run.is_set(), app=app)
+            fake.gate.set()
+            await until(pilot, lambda: "done" in screen_text(app), app=app)
+            app._viewed_subagent_id = "child-d1"
+            await pilot.press("ctrl+c")
+            await pilot.pause(0.3)
+            assert app._viewed_subagent_id is None
+            assert app.is_running
+    run(go())
+
+
+def test_escapes_in_a_calls_arguments_never_reach_the_card_text():
+    """The agent name and task of a delegate call come from the model."""
+    from ovat.agent.events import Event, TOOL_STARTED
+    from ovat.tui.server.bridge import Bridge
+    b = Bridge("s")
+    added = b.convert(Event(TOOL_STARTED, {
+        "call_id": "d1", "name": "delegate", "kind": "subagent",
+        "arguments": {"agent": "res\x1b[31mearcher", "task": "look\x1b]0;x\x07 now"}}), {})
+    display = added.entry.detail.display
+    for text in (display.summary, display.message, display.settled_message,
+                 display.status_text):
+        assert "\x1b" not in text and "\x07" not in text
+    other = b.convert(Event(TOOL_STARTED, {
+        "call_id": "s1", "name": "search_docs",
+        "arguments": {"query": "q\x1b[2Jz"}}), {})
+    assert "\x1b" not in other.entry.detail.display.summary

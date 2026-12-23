@@ -560,13 +560,15 @@ def _indicator_safety(
 
 _REJECT_HINT_BUSY = "wait for the current job to finish."
 _REJECT_HINT_PAUSED = "clear the queue first or remove this input."
+# OVAT edit: both texts used to promise things OVAT subagents do not do. A
+# delegated task runs once and ends, and it can be stopped from here.
 _SUBAGENT_READ_ONLY_MESSAGE = (
-    "You can't interact with a subagent directly. Return to Main conversation and "
-    "ask the main agent to stop it."
+    "You can't type to a subagent. Press Ctrl+C to stop it while it runs, or "
+    "Esc to return to the Main conversation."
 )
 _SUBAGENT_READY_MESSAGE = (
-    "This subagent is ready for a new instruction. Return to Main conversation "
-    "and ask the main agent to give it a new goal or stop it."
+    "This subagent has finished and its answer went back to the main agent. "
+    "Each task starts a fresh subagent: send another with @name or /ask."
 )
 
 # Greeting interval in seconds (default: 24 hours)

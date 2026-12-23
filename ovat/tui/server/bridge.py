@@ -91,7 +91,7 @@ def _first_arg(arguments: dict) -> str:
     if not arguments:
         return ""
     value = next(iter(arguments.values()))
-    text = " ".join(str(value).split())
+    text = " ".join(_TERMINAL_CONTROL.sub("", str(value)).split())
     return text if len(text) <= 80 else text[:79] + "…"
 
 
@@ -269,8 +269,10 @@ class Bridge:
 
     def _detail(self, name: str, kind: str, arguments: dict):
         if kind in ("subagent", "a2a"):
-            agent = arguments.get("agent") or name
-            task = arguments.get("task") or arguments.get("message") or ""
+            agent = _TERMINAL_CONTROL.sub(
+                "", str(arguments.get("agent") or name))
+            task = _TERMINAL_CONTROL.sub("", str(
+                arguments.get("task") or arguments.get("message") or ""))
             display = EffectCallDisplay(
                 summary=f"{agent}: {task}", verb="Delegating to",
                 message=agent, settled_verb="Delegated to",

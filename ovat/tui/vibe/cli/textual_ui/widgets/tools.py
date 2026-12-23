@@ -147,6 +147,12 @@ def _result_is_collapsible(entry: PublicEffectEntry) -> bool:
     return effect_result_is_collapsible(entry.detail)
 
 
+def _plain_line(text: str) -> str:
+    """Header text as one line without escape or control bytes (Textual
+    writes ESC to the terminal as it is)."""
+    return " ".join(clean_output(text or "").split())
+
+
 def _failed_header_display(
     entry: PublicEffectEntry, state: FailedEffectState
 ) -> EffectResultDisplay:
@@ -411,11 +417,15 @@ class ToolCallMessage(StatusMessage):
         return self._header_parts()[2]
 
     def _header_parts(self) -> tuple[str, str, str]:
+        # OVAT: both render paths (get_content and _set_text) take their text
+        # from here or from set_result_text, and header text can come from a
+        # remote agent or a model's arguments, so it is made plain here.
         if display := self._settled_display():
-            return display.verb, display.message, display.suffix
+            return (display.verb, _plain_line(display.message),
+                    _plain_line(display.suffix))
         display = self._call_display()
         message = display.message if display.message is not None else display.summary
-        return display.verb, message, display.suffix
+        return display.verb, _plain_line(message), _plain_line(display.suffix)
 
     def _settled_display(self) -> EffectResultDisplay | None:
         state = self._entry.state
@@ -463,7 +473,7 @@ class ToolCallMessage(StatusMessage):
         if self._text_widget:
             # OVAT: a header can carry text from a remote agent's error, and
             # Textual writes escape bytes to the terminal as they are.
-            text = " ".join(clean_output(text).split())
+            text = _plain_line(text)
             content = linkify_urls_in_text(text) if linkify else text
             self._text_widget.update(content)
         self._update_suffix(suffix)
