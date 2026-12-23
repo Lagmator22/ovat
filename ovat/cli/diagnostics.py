@@ -120,6 +120,17 @@ def check_device_routing(config=None) -> Check:
         if config.rag is not None:
             configured += f" emb→{config.rag.embeddings.device}"
         detail += f"  ·  {configured}"
+        from ovat.providers.backend import is_local
+        wanted = config.model.device.split(".")[0].upper()
+        if (wanted in ("GPU", "NPU") and is_local(config.model.ovms_url)
+                and not any(d.split(".")[0] == wanted
+                            for d in summary["available"])):
+            # Green here, and then `ovat serve` ended with "device not
+            # registered": on Linux the driver is a separate install.
+            return Check("Device routing", WARN,
+                         f"the workflow asks for {wanted}, and OpenVINO does "
+                         f"not see one. Install its driver (links in the "
+                         f"README), or set model.device: CPU  ·  {detail}")
     return Check("Device routing", OK, detail)
 
 

@@ -646,12 +646,18 @@ idle because the model runs on the GPU:
 | `init` `doctor` `index` `telemetry` | ✅ | ✅ | ✅ |
 | `chat` (local model, no server) and the TUI | ✅ | ✅ | ✅ |
 | `setup` `serve` `models` `run` `bench` | ❌ no OVMS for macOS | ✅ | ✅ |
-| GPU / NPU | ❌ CPU only | ✅ verified | ⚠️ not verified |
+| GPU | ❌ CPU only | ✅ verified | ✅ verified in WSL2 |
+| NPU | ❌ | ✅ verified | ⚠️ not verified |
 
-✅ means it was run on that platform. Linux GPU and NPU are **not verified**:
-the Linux testing was done in WSL2, which has no access to the GPU or NPU
-(no `/dev/dri`). The CPU path is proven there; the accelerators are not. They
-are expected to work with current drivers, but nobody has shown it yet.
+✅ means it was run on that platform. On Linux the GPU was run in Ubuntu 24.04
+under WSL2 (a Core Ultra 7 258V, December 2026): a question with a tool call
+took 6 seconds, against 24 on its CPU. It needs Intel's current
+[compute runtime](https://github.com/intel/compute-runtime/releases); the one
+Ubuntu 24.04 ships is older than that GPU. A plain Linux install was not
+tried. The Linux NPU is **not verified**: WSL2 does not offer it.
+
+OVMS has builds for Ubuntu 22.04, 24.04 and RHEL. On a newer Ubuntu it does
+not start, and `ovat doctor` says so.
 
 OVMS also has no build for Apple Silicon. Its x86 Docker image runs under
 Rosetta, which is fine for small test models and slow for real ones.

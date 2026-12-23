@@ -1208,8 +1208,8 @@ installs and runs.
 
 **Planned or open:**
 
-- OVMS 2026.4.1 measured on Linux, and GPU/NPU verification on Linux, which
-  WSL2 cannot give (no `/dev/dri`).
+- The NPU on Linux, which WSL2 does not offer. The GPU was run there on
+  2026-12-24 (Ubuntu 24.04, OVMS 2026.4.1, Intel's own compute runtime).
 - GPU utilisation without Intel UT.
 - Stress tests and an API reference.
 - One question is left open on purpose: whether a full **static** KV cache

@@ -687,9 +687,11 @@ Tests: `OVAT_TEST_MODELS_DIR` / `OVAT_TEST_IMAGE` (integration) ·
   models under `C:\Users\devcloud\models\OpenVINO\`, reached over SSH from
   the Mac. Windows 11, Core Ultra (LunarLake), Arc 140V GPU + NPU.
 - Verified for 1.0.0: Ubuntu 22.04.5 / SQLite 3.37.2 as uid 1000, Windows
-  11 GPU + NPU, macOS as dev only. GPU/NPU on LINUX is untested
-  (hardware-blocked: WSL2 has no /dev/dri, CI runners have no Arc or NPU)
-  and stays marked untested in the README.
+  11 GPU + NPU, macOS as dev only. GPU on Linux: run
+  on 2026-12-24 in WSL2, Ubuntu 24.04. WSL2 has no /dev/dri but does have
+  /dev/dxg, and Intel's compute-runtime release (not Ubuntu 24.04's old
+  package) drives it. NPU on Linux stays untested. Ubuntu 26.04 has no OVMS
+  build: it ends in the loader (libpython3.12).
 
 ## Test suite conventions
 
@@ -758,7 +760,7 @@ Code and docs:
 - GPU utilisation without Intel UT (Ravi's ask, 2026-08-21); the NPU
   counter is the sibling to build it on.
 - A docs / codebase-navigation site and an API reference.
-- Stress tests. GPU/NPU on Linux (hardware-blocked, above).
+- Stress tests. The NPU on Linux.
 
 Back IN scope (owner, 2026-10-10): A2A (Layer 6), on the `feat/a2a`
 branch. The layering rule for it is in the A2A section of the map above:
@@ -771,7 +773,7 @@ LICENSE.
 After the `wip/phase3` branch:
 - The AI PC A-to-Z test (`~/claude-projects/ovat/test_guide/`).
 - A docs site refresh after merge, and a PyPI release.
-- GPU utilisation without Intel UT on real hardware; GPU/NPU on Linux.
+- GPU utilisation without Intel UT on real hardware.
 
 Scoped OUT by the owner, so do not re-propose: OVMS Docker integration
 tests. "Use every Textual widget" is not a goal:

@@ -112,3 +112,14 @@ def test_an_error_from_ovms_keeps_its_status(bridge):
     with pytest.raises(urllib.error.HTTPError) as err:
         _post(bridge, model="other")
     assert err.value.code == 404 and b"no such model" in err.value.read()
+
+
+def test_a_get_with_a_body_does_not_leave_it_for_the_next_request(bridge):
+    import http.client
+    conn = http.client.HTTPConnection(bridge.split("/")[2], timeout=5)
+    for _ in range(2):                      # the same connection
+        conn.request("GET", "/v3/models", body=b"POST /evil HTTP/1.1\r\n\r\n")
+        reply = conn.getresponse()
+        assert reply.status == 200
+        assert json.load(reply)["data"] == [{"id": "m"}]
+    conn.close()

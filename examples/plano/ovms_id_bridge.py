@@ -52,6 +52,16 @@ class OVMSBridgeHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_POST(self):
+        self._forward(self._body())
+
+    def do_GET(self):
+        # The model list: the check in the README, and what plano may ask. A
+        # body on a GET is odd but legal, and one left unread on a kept
+        # connection would be taken for the next request.
+        self._body()
+        self._forward(None)
+
+    def _body(self):
         # Handle both Content-Length and Transfer-Encoding: chunked from Plano
         transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
         if "chunked" in transfer_encoding:
@@ -69,16 +79,8 @@ class OVMSBridgeHandler(BaseHTTPRequestHandler):
                     break
                 chunks.append(self.rfile.read(chunk_len))
                 self.rfile.readline()
-            body = b"".join(chunks)
-        else:
-            content_len = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(content_len)
-        
-        self._forward(body)
-
-    def do_GET(self):
-        # The model list: the check in the README, and what plano may ask.
-        self._forward(None)
+            return b"".join(chunks)
+        return self.rfile.read(int(self.headers.get("Content-Length", 0)))
 
     def _forward(self, body):
         """Send the request on to OVMS and its reply back, with an "id"."""
