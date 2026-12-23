@@ -241,8 +241,9 @@ These are already converted to OpenVINO format. Nothing else to do.
 | Model | Download | RAM | Use it when |
 | --- | --- | --- | --- |
 | [`Qwen3.5-4B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-4B-int4-ov) | **3.5 GB** | 4.3 GB steady, **6.5 GB peak** | **Default.** Text, vision and tools in one model |
-| [`Qwen3.5-0.8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-0.8B-int4-ov) | **0.9 GB** | about 2 GB | an 8 GB machine, or a fast first try |
-| [`Qwen3-8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3-8B-int4-ov) | 4.9 GB | about 6 to 7 GB | the strongest text answers; no vision |
+| [`gemma-4-E4B-it-int4-ov`](https://huggingface.co/OpenVINO/gemma-4-E4B-it-int4-ov) | 7.1 GB | about 7 GB | the quickest answers with tools in our runs |
+| [`Qwen3-8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3-8B-int4-ov) | 4.9 GB | about 6 to 7 GB | longer reasoning, slower; no vision |
+| [`Qwen3.5-0.8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-0.8B-int4-ov) | **0.9 GB** | about 2 GB | chat on an 8 GB machine. **It does not call tools reliably** |
 | [`whisper-base-int8-ov`](https://huggingface.co/OpenVINO/whisper-base-int8-ov) | 0.08 GB | small | the `transcribe` tool |
 
 Only the Qwen3.5-4B row is **measured**, on an Intel AI PC, read from the OVMS
@@ -250,7 +251,21 @@ process (the model's memory lives there, not in OVAT). Rows that say "about"
 are estimates from the model's size. Measure your own with
 `ovat run --telemetry`. Loading needs 2.2 GB more than running does, and that
 peak decides whether a model fits, so 8 GB machines should start with the 0.8B
-model. [Where the memory actually goes](docs/ARCHITECTURE.md#telemetry).
+model, for chat. [Where the memory actually goes](docs/ARCHITECTURE.md#telemetry).
+
+How they did in the agent TUI on a 32 GB Core Ultra AI PC (Arc 140V, OVMS
+2026.4.1, December 2026), 46 checks each over chat, tools, approvals,
+subagents, A2A, saved conversations and all four engines:
+
+| Model | Checks | A question that searches your files |
+| --- | --- | --- |
+| Gemma 4 E4B | 43, and all of them after fixes made since | about 7 s |
+| Qwen3.5-4B | 45 (the miss was a wrong check) | about 10 s |
+| Qwen3-8B | 46 | about 17 s |
+| Qwen3.5-0.8B | chat and commands, not tools | |
+
+Bigger is not better on this machine. Qwen3.6-35B-A3B loads but leaves under
+3 GB of memory free, and a one word answer took about a minute.
 
 RAG (answering from your own documents) also needs an **embedder**, a small
 model that turns text into numbers. It is the one model you convert yourself:

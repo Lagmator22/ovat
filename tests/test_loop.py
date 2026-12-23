@@ -778,3 +778,53 @@ def test_a_model_that_goes_quiet_after_a_tool_is_asked_once_more():
     loop = AgentLoop(Quiet(call, reply("stop", content=""),
                            reply("stop", content="")), tools)
     assert loop.run("again").startswith("Error: the model returned no answer")
+
+
+def _calls_loop(replies, ran, fails=False):
+    class Model:
+        def __init__(self):
+            self.replies = list(replies)
+
+        def chat(self, messages, tools=None):
+            return self.replies.pop(0)
+
+    def read(path):
+        ran.append(path)
+        return f"Error: no {path}" if fails else f"text of {path}"
+
+    return AgentLoop(Model(), {"read": {
+        "schema": {"type": "function", "function": {"name": "read"}},
+        "function": read}})
+
+
+def _reads(*paths):
+    return reply("tool_calls", tool_calls=[
+        make_tool_call(str(i), "read", {"path": p})
+        for i, p in enumerate(paths)])
+
+
+def test_a_burst_of_blind_calls_is_cut_and_duplicates_run_once():
+    """112 calls in one reply, most of them the same failing read: the turn
+    never came back (Qwen3.5-4B on a coding task, live)."""
+    from ovat.agent.loop import MAX_CALLS_PER_REPLY
+    ran = []
+    paths = ["a", "a", "a"] + [f"f{i}" for i in range(20)]
+    loop = _calls_loop([_reads(*paths), reply("stop", content="done")], ran)
+    assert loop.run("go") == "done"
+    assert ran == ["a"] + [f"f{i}" for i in range(MAX_CALLS_PER_REPLY - 3)]
+    results = [m for m in loop.session.messages if m["role"] == "tool"]
+    # every call still has its answer: the API refuses a history without one
+    assert len(results) == len(paths)
+    assert "same call as one above" in results[1]["content"]
+    assert "Read the results above" in results[-1]["content"]
+
+
+def test_the_same_failure_three_times_tells_the_model_to_change_course():
+    ran = []
+    loop = _calls_loop([_reads("x"), _reads("x"), _reads("x"),
+                        reply("stop", content="gave up")], ran, fails=True)
+    assert loop.run("go") == "gave up"
+    results = [m["content"] for m in loop.session.messages
+               if m["role"] == "tool"]
+    assert "Do something different" not in results[1]
+    assert "3 times" in results[2] and "Do something different" in results[2]

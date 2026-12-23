@@ -32,6 +32,10 @@ from ovat.providers.base import LLMProvider
 _PARTIAL_TAG = re.compile(r"</?[a-zA-Z_]*$")
 
 
+#: Calls run from ONE reply of the model; the rest are told to wait.
+MAX_CALLS_PER_REPLY = 8
+
+
 def _untag_thinking(text: str) -> str:
     return THINK_CLOSE.sub("", THINK_OPEN.sub("", text or "")).strip()
 
@@ -342,6 +346,8 @@ class AgentLoop:
             return answer
 
         nudge: str | None = None
+        # How often the same call has failed the same way in this run.
+        failures: dict[tuple, int] = {}
         for _ in range(self.max_iterations):
             if self.stop is not None and self.stop.is_set():
                 # Recorded as the assistant's turn so the history still
@@ -516,9 +522,30 @@ class AgentLoop:
 
             # ACT and REPORT: execute each requested tool and append its output
             # before starting the next model turn.
-            for call in tool_calls:
+            in_this_reply: set[tuple[str, str]] = set()
+            for position, call in enumerate(tool_calls):
                 name = call.function.name
                 args = _parse_args(call.function.arguments)
+                same = (name, json.dumps(args, sort_keys=True, default=str))
+                # Several calls in one reply are made blind: the model has
+                # seen none of their results yet. A 4B model working on code
+                # sent 112 in one go, most of them the same failing read
+                # (seen live), and the turn never came back.
+                held = None
+                if args is not None and same in in_this_reply:
+                    held = ("Error: not run again: this is the same call as "
+                            "one above in this reply. Use that result.")
+                elif position >= MAX_CALLS_PER_REPLY:
+                    held = (f"Error: not run: more than {MAX_CALLS_PER_REPLY} "
+                            f"calls in one reply. Read the results above, "
+                            f"then decide on the next step.")
+                if held is not None:
+                    turn["tool_calls"].append({
+                        "name": name, "arguments": args, "duration_s": 0.0,
+                        "result_chars": len(held), "sources": []})
+                    self.session.add_tool_result(call.id, held)
+                    continue
+                in_this_reply.add(same)
                 tool_started = time.monotonic()
                 # Cleared per CALL. _execute only sets it on paths where a
                 # tool actually ran, so a call that never did -- broken JSON,
@@ -533,6 +560,14 @@ class AgentLoop:
                               f"valid JSON: {call.function.arguments!r}")
                 else:
                     result = self._execute(name, args)
+                    if result.startswith("Error:"):
+                        failures[same, result] = failures.get(
+                            (same, result), 0) + 1
+                        if failures[same, result] >= 3:
+                            result += (" You have now made this exact call "
+                                       f"{failures[same, result]} times with "
+                                       "this result. Do something different, "
+                                       "or tell the user what is in the way.")
                 entry = {
                     "name": name,
                     "arguments": args,
