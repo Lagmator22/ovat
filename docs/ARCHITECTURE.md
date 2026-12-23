@@ -604,8 +604,10 @@ export PYTHONPATH=${PWD}/ovms/lib/python
 ```
 
 **Where the locator looks**, in order: the config's `ovms_binary`, then
-`OVAT_OVMS`, then `PATH`, then `./ovms`, `~/.ovat/ovms`, `~/ovms_windows`,
-`~/ovms`, `C:\ovms`. Windows installs are never on `PATH`, which is why
+`OVAT_OVMS`, then `PATH`, then `~/.ovat/ovms`, `~/ovms_windows`,
+`~/ovms`, `C:\ovms`, and last `./ovms`, which counts only in a folder you
+have trusted (`ovat agent --trust`): `ovat doctor` and `ovat serve` run the
+binary they find, and a cloned repo must not get to run its own. Windows installs are never on `PATH`, which is why
 `serve` works anyway, and why nothing in OVAT ever edits it. If yours lives
 somewhere else:
 
