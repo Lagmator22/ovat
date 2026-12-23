@@ -24,16 +24,12 @@ from ovat.agent.session import Session
 from ovat.agent.usage import sum_known
 from ovat.text import (ANSWER_NOW, THINK_CLOSE, THINK_OPEN,
                        looks_like_undecoded_tool_call, says_nothing, split_thinking, strip_code_fence)
-from ovat.providers.base import LLMProvider
+from ovat.providers.base import MAX_CALLS_PER_REPLY, LLMProvider
 
 # A trailing '<', '</', '<th', '</tool_call' etc. at the end of a token chunk
 # may be the start of a <think> or <tool_call> tag split across tokens. Hold it
 # back until the next token completes or disproves the tag.
 _PARTIAL_TAG = re.compile(r"</?[a-zA-Z_]*$")
-
-
-#: Calls run from ONE reply of the model; the rest are told to wait.
-MAX_CALLS_PER_REPLY = 8
 
 
 def _untag_thinking(text: str) -> str:

@@ -9,6 +9,12 @@ name without changing agent or CLI code.
 from abc import ABC, abstractmethod
 
 
+#: Tool calls taken from ONE reply of the model. It writes them all before it
+#: has seen a single result, so a long list is guesswork: the loop runs this
+#: many, and a streaming provider stops listening when one more begins.
+MAX_CALLS_PER_REPLY = 8
+
+
 class LLMProvider(ABC):
     """Interface for text/tool-calling LLM chat completion backends."""
 

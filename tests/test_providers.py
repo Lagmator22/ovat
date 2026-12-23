@@ -722,3 +722,31 @@ def test_ovms_providers_and_close_agent_close_http_clients():
     agent.llm.client.close = lambda: agent_closed.append("agent_llm")
     close_agent(agent)
     assert agent_closed == ["agent_llm"]
+
+
+def test_a_runaway_list_of_tool_calls_is_cut_off_while_it_streams():
+    """68 calls took a 4B model two minutes to write, and none past the
+    eighth would run. Hanging up ends the generation on the server."""
+    from types import SimpleNamespace
+
+    from ovat.providers.base import MAX_CALLS_PER_REPLY
+    provider = OVMSLLMProvider(base_url="http://localhost:8000/v3", model="m")
+    sent, closed = [], []
+
+    class Stream:
+        def __iter__(self):
+            for i in range(68):
+                sent.append(i)
+                yield _chunk(tool_calls=[SimpleNamespace(
+                    index=i, id=f"c{i}", function=SimpleNamespace(
+                        name="read_file", arguments="{}"))])
+
+        def close(self):
+            closed.append(True)
+
+    provider.client.chat.completions.create = lambda **kw: Stream()
+    out = provider.chat([{"role": "user", "content": "hi"}],
+                        on_token=lambda piece: None)
+    assert len(out["tool_calls"]) == MAX_CALLS_PER_REPLY
+    assert out["finish_reason"] == "tool_calls"
+    assert len(sent) == MAX_CALLS_PER_REPLY + 1 and closed == [True]
