@@ -626,6 +626,65 @@ def test_child_approval_marks_blocked_and_unblocks():
     assert isinstance(projector.child_sessions["child-c1"].status, RunningSessionStatus)
 
 
+def test_child_question_marks_blocked_and_unblocks():
+    from ovat.agent.events import Event, SUBAGENT_STARTED
+    from ovat.agent.questions import QuestionBroker, QuestionRequest
+    from ovat.tui.server.projector import Projector
+    from ovat.tui.server.questions import Questions
+    from ovat.tui.vibe.app_server.models import (
+        BlockedSessionStatus, IdleSessionStatus, PublicSession,
+        RunningSessionStatus)
+    from ovat.tui.vibe.app_server.protocol import CallbackResultParams
+
+    session = PublicSession(id="parent-s4", status=IdleSessionStatus(),
+                            created_at=0, updated_at=0)
+    projector = Projector(session, lambda m, p: None)
+    projector.agent_event(Event(SUBAGENT_STARTED, {
+        "call_id": "c1", "agent": "researcher"}), {})
+    broker = QuestionBroker()
+
+    class FakeCtx:
+        class agent:
+            questions = broker
+
+        class turns:
+            active_id = "turn-1"
+
+        class capabilities:
+            callback_kinds = ["user_input"]
+
+        class rpc:
+            requests = []
+
+            @classmethod
+            def request(cls, method, params, callback):
+                cls.requests.append(params)
+
+        loop = None
+
+    FakeCtx.projector = projector
+    questions = Questions(FakeCtx)
+    req = QuestionRequest(id=1, question="Which year?", choices=[],
+                          agent="researcher", agent_call="c1")
+    broker._open[1] = req
+    questions.request(req)
+
+    assert isinstance(projector.child_sessions["child-c1"].status,
+                      BlockedSessionStatus)
+    assert "Subagent researcher has a question" in \
+        FakeCtx.rpc.requests[0].callback.title
+
+    questions.answer(CallbackResultParams.model_validate({
+        "sessionId": "parent-s4",
+        "result": {"callbackId": "question-1", "output": {
+            "type": "user_input",
+            "result": {"answers": [{"question": "Which year?",
+                                    "answer": "2026"}],
+                       "cancelled": False}}}}))
+    assert isinstance(projector.child_sessions["child-c1"].status,
+                      RunningSessionStatus)
+
+
 def test_child_sessions_save_restore_and_rewind():
     import asyncio
     from ovat.agent.events import Event, SUBAGENT_STARTED

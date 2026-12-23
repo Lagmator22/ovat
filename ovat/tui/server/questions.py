@@ -12,10 +12,12 @@ from dataclasses import dataclass
 from pydantic import TypeAdapter
 
 from ovat.agent.questions import QuestionRequest
+from ovat.tui.server.approvals import _child_status, _unblock
 from ovat.tui.server.bridge import question_request
 from ovat.tui.server.projector import now_ms
 from ovat.tui.server.rpc import RpcError
-from ovat.tui.vibe.app_server.models import (CallbackOutput,
+from ovat.tui.vibe.app_server.models import (BlockedSessionStatus,
+                                             CallbackOutput,
                                              OpenCallbackState,
                                              PublicCallbackEntry,
                                              PublicEntryGenerationStatus,
@@ -35,6 +37,7 @@ class _Open:
     request: QuestionRequest
     callback_id: str
     answer: dict | None = None
+    child_id: str | None = None
 
 
 class Questions:
@@ -78,17 +81,25 @@ class Questions:
         running = projector.bridge.running("ask_user")
         asked = question_request(request.question, request.choices)
         stamp = now_ms()
+        child_id = f"child-{request.agent_call}" if request.agent_call else None
+        if child_id not in projector.child_sessions:
+            child_id = None
+        _child_status(projector, child_id, BlockedSessionStatus(
+            active_turn_id=ctx.turns.active_id or "",
+            callback_id=callback_id, reason="user_input"))
         entry = PublicCallbackEntry(
             id=f"callback:{callback_id}", session_id=projector.session.id,
             turn_id=ctx.turns.active_id, created_at=stamp, updated_at=stamp,
             generation_status=PublicEntryGenerationStatus.IN_PROGRESS,
             related_entry_id=running.id if running else None,
-            callback_id=callback_id, title="The agent has a question",
+            callback_id=callback_id,
+            title=(f"Subagent {request.agent} has a question"
+                   if request.agent else "The agent has a question"),
             detail=UserInputCallbackDetail(
                 request=asked,
                 related_entry_id=running.id if running else None),
             state=OpenCallbackState())
-        self._open[callback_id] = _Open(request, callback_id)
+        self._open[callback_id] = _Open(request, callback_id, child_id=child_id)
         projector.open_callback(entry)
         projector.set_status({
             "type": "blocked", "activeTurnId": ctx.turns.active_id or "",
@@ -155,6 +166,7 @@ class Questions:
         projector.close_callback(callback_id, {"status": "answered",
                                                "output": dumped})
         self._open.pop(callback_id, None)
+        _unblock(projector, record.child_id, ctx.turns.active_id)
         projector.set_status({"type": "running",
                               "activeTurnId": ctx.turns.active_id or ""})
 
@@ -167,6 +179,8 @@ class Questions:
             return
         self._closed.add(callback_id)
         self._ctx.agent.questions.resolve(record.request.id, None)
+        _unblock(self._ctx.projector, record.child_id,
+                 self._ctx.turns.active_id)
         self._ctx.projector.close_callback(callback_id, {
             "status": "cancelled", "reason": reason})
         if resume and self._ctx.turns.active_id and not self._open:
