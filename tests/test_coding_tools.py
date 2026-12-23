@@ -761,3 +761,33 @@ def test_windows_trailing_dots_and_spaces_do_not_hide_a_secret_file():
     for p in (".env ", ".env.", ".git./config", ".ovat /x.json", "workflow.yml.",
               ".env::$DATA", "sub/.env:stream"):
         assert is_sensitive_path(p) is True, p
+
+
+def test_output_cut_inside_a_character_keeps_the_rest_readable(monkeypatch):
+    """The cap can fall inside a character. The whole text was then read as
+    the console's code page, which on Windows made every accent noise."""
+    from ovat.tools import shell
+    monkeypatch.setattr(shell.locale, "getpreferredencoding",
+                        lambda *a: "cp1252")
+    data = "déjà vu, café".encode()
+    assert shell._decode(data[:-1]) == "déjà vu, caf"
+    assert shell._decode(b"caf\xe9 ok") == "café ok"      # really cp1252
+
+
+def test_live_output_does_not_split_a_character_between_two_reads():
+    import os
+    import threading
+
+    from ovat.cli.shell import iter_display_lines
+    read, write = os.pipe()
+
+    def feed():
+        data = "prix: 5 €\n".encode()
+        for byte in data:                  # one byte per read, the worst case
+            os.write(write, bytes([byte]))
+            time.sleep(0.005)
+        os.close(write)
+
+    threading.Thread(target=feed, daemon=True).start()
+    with os.fdopen(read, "rb", buffering=0) as stream:
+        assert list(iter_display_lines(stream)) == ["prix: 5 €"]
