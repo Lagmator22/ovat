@@ -719,6 +719,45 @@ def test_subagents_are_not_offered_to_remote_callers_by_default():
     assert exp.exposed == ["search_docs"] and "delegate" in exp.hidden
 
 
+def _subagent_workflow(tmp_path, tool_names, name="child.yml"):
+    lines = ["model:", "  name: m", "tools:"]
+    lines += [f"  - name: {n}" for n in tool_names]
+    path = tmp_path / name
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def _subagents(path, name="reader"):
+    from ovat.config.workflow import SubagentConfig
+    return [SubagentConfig(name=name, description="reads", workflow=path)]
+
+
+def test_offering_delegate_cannot_hand_over_a_subagents_coding_tools(tmp_path):
+    """Listing read_file is refused, but delegate led to a child that has it:
+    a caller read a file through it, on the AI PC."""
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    path = _subagent_workflow(tmp_path, ["read_file", "grep"])
+    with pytest.raises(ValueError, match=r"reader \(read_file, grep\)"):
+        exposure.decide(tools, ["delegate"], _subagents(path))
+
+
+def test_delegate_may_be_offered_when_the_subagent_has_nothing_local(tmp_path):
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    path = _subagent_workflow(tmp_path, ["search_docs"])
+    exp = exposure.decide(tools, ["delegate"], _subagents(path))
+    assert exp.exposed == ["delegate"] and not exp.warnings
+
+
+def test_a_subagent_workflow_that_cannot_be_read_is_said_not_assumed_safe(
+        tmp_path):
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    exp = exposure.decide(tools, ["delegate"],
+                          _subagents(str(tmp_path / "missing.yml")))
+    assert exp.exposed == ["delegate"]
+    assert any("could not be read" in w and "reader" in w
+               for w in exp.warnings)
+
+
 def test_a2a_call_returns_the_remote_totals_checked():
     """Another OVAT's totals arrive under metadata.ovat.totals (the client
     flattens metadata.ovat), as floats, from a machine this one does not

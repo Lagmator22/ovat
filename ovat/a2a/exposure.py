@@ -19,7 +19,9 @@ Default exposure rules (restrictive by default):
 - Safe local tools (such as ``search_docs``) are exposed unless restricted.
 
 Setting ``expose_tools`` explicitly overrides the default deny rules (except
-for permanently blocked local/interactive tools).
+for permanently blocked local/interactive tools). Offering ``delegate`` is
+refused when a workflow subagent itself holds one of those blocked tools: the
+caller would reach it through the subagent.
 """
 from dataclasses import dataclass, field
 
@@ -49,8 +51,34 @@ class Exposure:
         return {n: spec for n, spec in tools.items() if n in self.exposed}
 
 
-def decide(tools: dict, expose_tools: list[str] | None) -> Exposure:
-    """Split built `tools` ({name: {schema, function, kind}}) in two."""
+def _reach_of_subagents(subagents) -> tuple[list[str], list[str]]:
+    """What a caller could do through `delegate`: the subagents whose own
+    workflow holds a tool that is never offered remotely, and the ones whose
+    workflow could not be read to check."""
+    from ovat.config.workflow import load_workflow
+    reaching, unreadable = [], []
+    for sub in subagents or ():
+        if not sub.workflow:
+            continue
+        try:
+            child = load_workflow(sub.workflow)
+        except Exception:
+            unreadable.append(sub.name)
+            continue
+        names = [t.name for t in child.tools
+                 if t.type == "builtin" and t.name in NEVER_REMOTE]
+        if names:
+            reaching.append(f"{sub.name} ({', '.join(names)})")
+    return reaching, unreadable
+
+
+def decide(tools: dict, expose_tools: list[str] | None,
+           subagents=None) -> Exposure:
+    """Split built `tools` ({name: {schema, function, kind}}) in two.
+
+    `subagents` (the workflow's SubagentConfig list) is what `delegate` hands
+    work to: offering it must not open the back door that listing read_file
+    directly is refused for."""
     result = Exposure()
     if expose_tools is not None:
         coding = [n for n in expose_tools if n in tools
@@ -62,6 +90,20 @@ def decide(tools: dict, expose_tools: list[str] | None) -> Exposure:
                 f"act on this machine (files, commands, web requests or its "
                 f"user). They are never offered to a remote caller; remove "
                 f"them from the list.")
+        if "delegate" in expose_tools and "delegate" in tools:
+            reaching, unreadable = _reach_of_subagents(subagents)
+            if reaching:
+                raise ValueError(
+                    f"a2a.server.expose_tools offers delegate, and these "
+                    f"subagents have tools that are never offered to a "
+                    f"remote caller: {'; '.join(reaching)}. A caller could "
+                    f"use them through delegate. Take delegate out of the "
+                    f"list, or the tools out of that subagent's workflow.")
+            if unreadable:
+                result.warnings.append(
+                    f"delegate is exposed, and the workflow of "
+                    f"{', '.join(unreadable)} could not be read to check "
+                    f"what tools it has.")
         unknown = [n for n in expose_tools if n not in tools]
         if unknown:
             raise ValueError(

@@ -91,7 +91,7 @@ def prepare(config: WorkflowConfig, settings: A2AServerConfig,
     def select(tools: dict) -> dict:
         if "exposure" not in decided:
             decided["exposure"] = exposure_mod.decide(
-                tools, settings.expose_tools)
+                tools, settings.expose_tools, config.subagents)
             decided["tools"] = tools
         return decided["exposure"].select(tools)
 
