@@ -118,6 +118,9 @@ class SubagentRunner:
         self._status(agent, f"started ({kind})", call_id=call_id)
 
         token_agent = CURRENT_SUBAGENT.set((agent, call_id))
+        # `/ask` comes here without a tool call around it: a remote agent's
+        # events still have to find this child's tab.
+        token_call = CURRENT_CALL_ID.set(call_id)
         started = time.monotonic()
         with self._lock:
             self._runs[call_id] = {
@@ -144,6 +147,7 @@ class SubagentRunner:
             status = "failed"
         finally:
             CURRENT_SUBAGENT.reset(token_agent)
+            CURRENT_CALL_ID.reset(token_call)
             with self._lock:
                 self._child_stops.pop(call_id, None)
 

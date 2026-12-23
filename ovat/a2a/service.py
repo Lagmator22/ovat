@@ -77,13 +77,18 @@ class Task:
     approval_capable: bool = False
 
 
+# What a remote caller may know of an event. A list of what goes, not of what
+# stays: `display` was added for the TUI later and went out with the rest,
+# file contents, paths and command output included.
+_PUBLIC_FIELDS = ("type", "call_id", "name", "status", "duration_s",
+                  "result_chars", "agent")
+
+
 def public_event(event: Event) -> dict:
-    """The event as sent to a remote caller. Tool ARGUMENTS stay here:
-    they can hold the local user's paths and data."""
-    out = event.to_dict()
-    out.pop("arguments", None)
-    out.pop("t", None)
-    return out
+    """The event as sent to a remote caller. Tool ARGUMENTS and results stay
+    here: they can hold the local user's paths and data."""
+    data = event.to_dict()
+    return {k: data[k] for k in _PUBLIC_FIELDS if data.get(k) is not None}
 
 
 def shape_sources(paths: list[str], mode: str) -> list[str]:

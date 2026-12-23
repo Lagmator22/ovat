@@ -1077,3 +1077,39 @@ def test_audit_log_caps_oversized_rejected_question_and_tails_from_end(
     last_two = audit.tail(2)
     assert [r["caller"] for r in last_two] == ["c23", "c24"]
 
+
+
+def test_a_tools_result_never_goes_out_with_its_event():
+    """`arguments` was taken out and `display`, which came later, was not: a
+    remote caller got the files read and the commands' output with it."""
+    from ovat.a2a.service import public_event
+    from ovat.agent.events import TOOL_ENDED, TOOL_STARTED, Event
+    sent = public_event(Event(TOOL_ENDED, {
+        "call_id": "c", "name": "read_file", "status": "ok",
+        "duration_s": 0.1, "result_chars": 9, "added_later": "secret",
+        "display": {"file_path": "/home/me/pay.csv", "content": "secret"}}))
+    assert sent == {"type": TOOL_ENDED, "call_id": "c", "name": "read_file",
+                    "status": "ok", "duration_s": 0.1, "result_chars": 9}
+    assert "arguments" not in public_event(Event(TOOL_STARTED, {
+        "call_id": "c", "name": "x", "arguments": {"q": "secret"}}))
+
+
+@pytest.mark.parametrize("sent", [
+    None, "x", {}, {"ovat": "x"}, {"ovat": {"type": "subagent_done"}},
+    {"ovat": {"type": "tool_started", "name": "x"}},
+    {"ovat": {"type": "tool_started", "name": "x", "call_id": "c" * 999}},
+    {"ovat": {"type": "tool_started", "name": "\x1b]0;x\x07", "call_id": "c"}},
+    {"ovat": {"type": "tool_started", "name": ["x"], "call_id": "c"}}])
+def test_an_odd_event_from_a_remote_agent_makes_no_card(sent):
+    from ovat.tools.a2a_call import remote_tool_event
+    assert remote_tool_event(sent) is None
+
+
+def test_only_the_checked_fields_of_a_remote_event_are_used():
+    from ovat.tools.a2a_call import remote_tool_event
+    event = remote_tool_event({"ovat": {
+        "type": "tool_ended", "name": "search_docs", "call_id": "c",
+        "status": "great", "duration_s": float("nan"),
+        "display": {"kind": "shell", "stdout": "\x1b[2J"}}})
+    assert event == {"type": "tool_ended", "name": "search_docs",
+                     "call_id": "c", "status": "error", "duration_s": 0.0}
