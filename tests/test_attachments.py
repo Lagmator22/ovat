@@ -476,3 +476,27 @@ def test_nothing_about_an_attachment_ends_the_app(tmp_path, monkeypatch):
             await until(pilot, lambda: fake.asked == ["look at this"])
     run(go())
     assert host.MAX_PICTURES == 20
+
+
+def test_a_file_that_only_says_it_is_a_picture_is_never_opened(
+        tmp_path, monkeypatch):
+    """An EPS called cat.png would reach Ghostscript through Pillow."""
+    from ovat.agent.pictures import FORMATS, _shrunk, is_picture
+    fake = tmp_path / "cat.png"
+    fake.write_bytes(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 9 9\n" * 9000)
+    pictures = Pictures(tmp_path, {fake.resolve()})
+    assert pictures.shown([_user("[Attached image: cat.png]")]) is None
+    for head, real in ((b"\x89PNG\r\n\x1a\n....", True), (b"GIF89a", True),
+                       (b"\xff\xd8\xff\xe0", True), (b"RIFF....WEBP", True),
+                       (b"RIFF....WAVE", False), (b"", False), (b"%!PS", False)):
+        assert is_picture(head) is real, head
+    image = pytest.importorskip("PIL.Image")
+    asked, really = [], image.open
+
+    def opened(file, formats=None):
+        asked.append(formats)
+        return really(file, formats=formats)
+    monkeypatch.setattr(image, "open", opened)
+    assert _shrunk(fake.read_bytes(), "image/png") == (fake.read_bytes(),
+                                                       "image/png")
+    assert asked == [FORMATS]

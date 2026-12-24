@@ -31,6 +31,18 @@ UNSEEN = ("\n(You cannot see this image: the model has no vision. Say so; do "
           "not guess what it shows.)")
 
 
+# Pillow reads dozens of formats, and hands an EPS to Ghostscript. A name that
+# ends in .png does not make a file one, so the content decides.
+FORMATS = ("PNG", "JPEG", "GIF", "WEBP")
+
+
+def is_picture(head: bytes) -> bool:
+    """Whether a file that starts with `head` (12 bytes) is one of FORMATS."""
+    return (head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a",
+                             b"GIF89a"))
+            or (head[:4] == b"RIFF" and head[8:12] == b"WEBP"))
+
+
 def _shrunk(data: bytes, mime: str) -> tuple[bytes, str]:
     """A big photo made small. As it is without Pillow, or when Pillow cannot
     read it: then the model server decides."""
@@ -38,7 +50,7 @@ def _shrunk(data: bytes, mime: str) -> tuple[bytes, str]:
         return data, mime
     try:
         from PIL import Image, ImageOps
-        with Image.open(io.BytesIO(data)) as picture:
+        with Image.open(io.BytesIO(data), formats=FORMATS) as picture:
             picture.draft("RGB", (LONG_SIDE, LONG_SIDE))
             small = ImageOps.exif_transpose(picture).convert("RGB")
         small.thumbnail((LONG_SIDE, LONG_SIDE))
@@ -72,7 +84,10 @@ class Pictures:
             if stamp not in self._urls:
                 if len(self._urls) >= 2 * MAX_PICTURES:
                     self._urls.clear()
-                data, mime = _shrunk(path.read_bytes(), mime)
+                data = path.read_bytes()
+                if not is_picture(data[:12]):
+                    return None
+                data, mime = _shrunk(data, mime)
                 self._urls[stamp] = (
                     f"data:{mime};base64,{base64.b64encode(data).decode()}")
             return self._urls[stamp]

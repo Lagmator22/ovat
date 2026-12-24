@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from ovat import pdf
-from ovat.agent.pictures import MAX_BYTES, MAX_PICTURES
+from ovat.agent.pictures import MAX_BYTES, MAX_PICTURES, is_picture
 from ovat.agentic import trust
 from ovat.tools import project
 from ovat.tui import dropped
@@ -252,6 +252,12 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
         suffix = path.suffix.lower()
         try:
             if suffix in _IMAGE_MIMES:
+                with open(path, "rb") as file:
+                    real = is_picture(file.read(12))
+                if not real:
+                    notes.append(f"{path.name} was not read: it is not really a "
+                                 f"picture, whatever its name says.")
+                    continue
                 if path.stat().st_size > MAX_BYTES:
                     notes.append(_why_not(path))
                     continue
