@@ -185,8 +185,11 @@ def opened(paths: list[Path]) -> list[Path]:
     for path in paths:
         inside: list[Path] = []
         if path.is_dir() and not path.resolve().is_relative_to(Path.cwd()):
+            # A link in the folder could name any file: the person saw a folder
+            # of pictures, not what the links in it lead to.
             inside = sorted(p for p in path.iterdir()
-                            if p.is_file() and not p.name.startswith(".")
+                            if not p.is_symlink() and p.is_file()
+                            and not p.name.startswith(".")
                             and limit(p.suffix))[:MAX_FROM_FOLDER]
         out += inside or [path]
     return out

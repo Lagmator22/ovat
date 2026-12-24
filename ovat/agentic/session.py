@@ -224,6 +224,21 @@ def _chat_message(m) -> bool:
     return isinstance(m.get("tool_calls", []), list)
 
 
+def _replayable(message: dict) -> dict:
+    """A copy whose tool calls the server will take: a conversation saved with
+    a broken one works again."""
+    from ovat.agent.loop import replayable_arguments
+    message = dict(message)
+    calls = message.get("tool_calls")
+    if calls:
+        message["tool_calls"] = [
+            {**c, "function": {**c["function"], "arguments": replayable_arguments(
+                c["function"].get("arguments"))}}
+            for c in calls
+            if isinstance(c, dict) and isinstance(c.get("function"), dict)]
+    return message
+
+
 class AgentSession:
     def __init__(self, workflow: str | None, sink: Sink, *,
                  load=None, build=None, close=None,
@@ -472,7 +487,8 @@ class AgentSession:
         from ovat.agent.session import Session
         prompt = compose_system_prompt(self.config, Path(self.cwd)) if self.config else None
         fresh = Session(system_prompt=prompt)
-        fresh.messages.extend(dict(m) for m in messages if _chat_message(m))
+        fresh.messages.extend(_replayable(m) for m in messages
+                              if _chat_message(m))
         self.agent.session = fresh
         self._estimate_context()
         return True

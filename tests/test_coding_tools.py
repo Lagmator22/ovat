@@ -833,3 +833,21 @@ def test_ordinary_code_is_not_taken_for_a_stand_in(tmp_path, line):
     assert "Created" in str(write_file_impl("a.py", line + "\n", tmp_path)), line
     assert "Created" in str(write_file_impl(
         "a.md", "// ... rest of the file\n", tmp_path))
+
+
+def test_an_edit_shows_the_model_what_the_place_reads_now(tmp_path):
+    from ovat.tools.edit import edit_impl
+    cart = tmp_path / "cart.py"
+    cart.write_text("class Cart:\n    def __init__(self, items=[]):\n"
+                    "        self.items = items\n\n    def add(self):\n"
+                    + "        pass\n" * 200)
+    said = str(edit_impl(
+        "cart.py", "    def __init__(self, items=[]):\n",
+        "    def __init__(self, items=None):\n        self.items = items or []\n",
+        tmp_path))
+    assert "3→        self.items = items or []" in said
+    assert "4→        self.items = items\n" in said     # the line left behind
+    assert len(said.splitlines()) < 15
+    said = str(edit_impl("cart.py", "        pass\n" * 200,
+                         "        return 1\n" * 300, tmp_path))
+    assert len(said.splitlines()) < 65 and "       ..." in said

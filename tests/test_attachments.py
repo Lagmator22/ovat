@@ -549,6 +549,8 @@ def test_a_dropped_folder_gives_the_files_in_it(tmp_path, monkeypatch):
     for name in ("b.png", "a.png", ".hidden.png", "deeper/c.png"):
         make_png(far / name)
     (far / "program.exe").write_bytes(b"MZ")
+    if os.name != "nt":                 # a link may lead anywhere
+        (far / "link.png").symlink_to(far / "deeper" / "c.png")
     assert opened([far, project / "src"]) == [
         far / "a.png", far / "b.png", project / "src"]
     assert opened([far / "deeper" / "c.png"]) == [far / "deeper" / "c.png"]

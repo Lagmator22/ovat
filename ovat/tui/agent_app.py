@@ -898,15 +898,30 @@ def _trusted_workflow(cwd: str) -> str | None:
     return None
 
 
+def _default_workflow(cwd: str) -> str | None:
+    """The person's own workflow: `cd` to any project and type `ovat`."""
+    from ovat.agentic import trust
+    kept = userdata.default_workflow()
+    if not kept.is_file():
+        return None
+    why = (None if trust.status(cwd) == "trusted"
+           else trust.needs_trust_anywhere(str(kept)))
+    if why is None:
+        return str(kept)
+    print(f"Your default workflow is not loaded in this folder, because {why}. "
+          f"Use /trust inside OVAT or `ovat agent --trust` when you know the "
+          f"folder.", file=sys.stderr)
+    return None
+
+
 def run(workflow: str | None = None, *,
         continue_session: bool = False,
         resume_session_id: str | None = None) -> None:
     """Entry point for `ovat agent`."""
     if workflow is None:
         workflow = _trusted_workflow(os.getcwd())
-        if workflow is None and userdata.default_workflow().is_file():
-            # The person's own file: `cd` to any project and type `ovat`.
-            workflow = str(userdata.default_workflow())
+        if workflow is None:
+            workflow = _default_workflow(os.getcwd())
     asyncio.run(run_agent(workflow,
                           continue_session=continue_session,
                           resume_session_id=resume_session_id))

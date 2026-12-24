@@ -121,6 +121,26 @@ def details(cwd: str | os.PathLike) -> dict:
     }
 
 
+def needs_trust_anywhere(path: str) -> str | None:
+    """Why the workflow at `path` may not be used in a folder nobody trusts,
+    or None. For the person's default workflow, which opens in any folder:
+    a relative subagent file, or a server started there, takes its code from
+    that folder, and a cloned repository could have put it there."""
+    from ovat.config.workflow import load_workflow
+    try:
+        config = load_workflow(path)
+    except Exception:
+        return None                 # building it says what is wrong with it
+    for tool in config.tools:
+        if tool.type == "mcp_stdio":
+            return f"it starts a program (the mcp_stdio tool {tool.name})"
+    for agent in config.subagents:
+        if agent.workflow and not Path(agent.workflow).expanduser().is_absolute():
+            return (f"its subagent {agent.name} is a file with a relative path "
+                    f"({agent.workflow})")
+    return None
+
+
 def not_loaded_reason(workflow: str) -> str:
     """Why `workflow` was not loaded on its own; callers add what to do."""
     return (f"{os.path.basename(workflow)} in this folder was not loaded: the "

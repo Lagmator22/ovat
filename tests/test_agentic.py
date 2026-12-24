@@ -312,6 +312,32 @@ def test_ovat_in_any_folder_uses_the_persons_default_workflow(
     assert invoke(app, ["agent", "--default"]).exit_code == 1
 
 
+@pytest.mark.parametrize("extra, why", [
+    ("tools:\n  - {name: x, type: mcp_stdio, command: [python, s.py]}\n",
+     "starts a program"),
+    ("subagents:\n  - {name: x, description: d, workflow: child.yml}\n",
+     "relative path"),
+    ("tools:\n  - {name: read_file}\n", None)])
+def test_a_default_that_runs_code_of_the_folder_waits_for_trust(
+        tmp_path, monkeypatch, capsys, extra, why):
+    """A cloned repository could hold the child.yml or s.py that it starts."""
+    pytest.importorskip("textual")
+    from ovat import userdata
+    from ovat.agentic import trust
+    from ovat.tui.agent_app import _default_workflow
+    monkeypatch.setattr(userdata, "folder", lambda: tmp_path / "home")
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home" / "workflow.yml").write_text("model: {name: m}\n" + extra)
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    monkeypatch.chdir(clone)
+    kept = str(tmp_path / "home" / "workflow.yml")
+    assert _default_workflow(str(clone)) == (None if why else kept)
+    assert (why or "") in capsys.readouterr().err
+    trust.decide(str(clone), "trust_cwd")
+    assert _default_workflow(str(clone)) == kept
+
+
 def test_find_workflow_only_finds_the_conventional_names(tmp_path):
     assert s.find_workflow(str(tmp_path)) is None
     (tmp_path / "workflow.yml").write_text("model: {name: m}\n")

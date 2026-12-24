@@ -64,6 +64,25 @@ def _parse_args(arguments: str) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def replayable_arguments(arguments) -> str:
+    """Tool arguments that every later request can carry.
+
+    A chat template reads the arguments of old calls as JSON, and OVMS refuses
+    the whole request when one of them is not ("tool_calls[].function.arguments
+    must be a JSON object"). One broken call in the memory made every question
+    after it fail. The model still sees what it sent, inside valid JSON."""
+    parsed = _parse_args(arguments)
+    if parsed is None:
+        return json.dumps({"not_valid_json": str(arguments)[:2000]},
+                          ensure_ascii=False)
+    try:
+        if isinstance(json.loads(arguments), dict):
+            return arguments                # as it came: the prompt cache fits
+    except (TypeError, ValueError):
+        pass                                # empty, or in a code fence
+    return json.dumps(parsed, ensure_ascii=False)
+
+
 def _serialize_tool_calls(tool_calls) -> list[dict]:
     """Serialize OpenAI SDK ``tool_call`` objects into plain JSON-safe dicts for history replay."""
     serialized = []
@@ -73,7 +92,7 @@ def _serialize_tool_calls(tool_calls) -> list[dict]:
             "type": "function",
             "function": {
                 "name": call.function.name,
-                "arguments": call.function.arguments,
+                "arguments": replayable_arguments(call.function.arguments),
             },
         })
     return serialized
