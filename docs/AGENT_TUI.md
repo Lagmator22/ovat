@@ -16,7 +16,8 @@ ovat agent workflow.yml          # the agent TUI
 
 The banner says which model runs on which device, how many tools and
 subagents the workflow has, and which engine drives it. The bar at the bottom
-shows live CPU, GPU, NPU and RAM, the tokens used, and `a2a serving` when this
+shows live CPU, GPU, NPU and RAM, how big the conversation is in tokens (`~`
+means an estimate, after `/compact` or `/resume`), and `a2a serving` when this
 agent is offered to others. Type `/` to open the command menu.
 
 <div align="center">
@@ -149,7 +150,7 @@ red); press it again to go back.
 
 ## See what happened
 
-`/tools` lists the tools and their permission, `/status` the token totals, and
+`/tools` lists the tools and their permission, `/status` all tokens used since the start, and
 `/trace` the turns of the last answer: how long each took, how many tokens went
 in and out, and which tool ran. In this run the model searched the notes twice
 and then handed the question to a subagent, which took 53 of the 82 seconds.

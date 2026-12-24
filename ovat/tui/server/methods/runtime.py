@@ -36,7 +36,7 @@ async def runtime_read(ctx, params: RuntimeReadParams):
 async def stats_read(ctx, params: StatsReadParams):
     ctx.require_session(params.session_id)
     return StatsReadResponse(
-        stats=ctx.stats.snapshot(),
+        stats=ctx.stats_snapshot(),
         context_window=int(ctx.info.get("context_window") or 0))
 
 

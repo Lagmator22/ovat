@@ -21,7 +21,7 @@ import time
 from ovat.agent.events import (ANSWER_DELTA, CANCELLED_TEXT, REASONING_DELTA,
                                STEER_TAKEN, EventBus)
 from ovat.agent.session import Session
-from ovat.agent.usage import sum_known
+from ovat.agent.usage import context_after, sum_known
 from ovat.text import (ANSWER_NOW, THINK_CLOSE, THINK_OPEN,
                        looks_like_undecoded_tool_call, says_nothing, split_thinking, strip_code_fence)
 from ovat.providers.base import MAX_CALLS_PER_REPLY, LLMProvider
@@ -315,6 +315,8 @@ class AgentLoop:
             with self._steering_lock:
                 self._steering_open = False
                 self._steering.clear()
+            self.last_trace["context_tokens"] = context_after(
+                (t["prompt_tokens"], t["completion_tokens"]) for t in turns)
             self.last_trace["totals"] = {
                 "turns": len(turns),
                 "latency_s": round(time.monotonic() - run_started, 3),

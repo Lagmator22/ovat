@@ -5,6 +5,7 @@ Runs blocking agent builds, model turns, and ``!`` shell commands on worker
 threads and emits immutable event dataclasses to a caller-supplied ``sink``
 callback so any front end or test harness can observe state transitions safely.
 """
+import json
 import os
 import shlex
 import subprocess
@@ -125,6 +126,16 @@ def _brief(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {first}"[:400] if first else type(exc).__name__
 
 
+def estimate_tokens(messages: list[dict], menu: list | None = None) -> int:
+    """About how many tokens a conversation is, before a model has counted it:
+    four characters each, the tool list included. 0 when nobody has said
+    anything yet."""
+    if not any(m.get("role") != "system" for m in messages):
+        return 0
+    return len(json.dumps([messages, menu or []], ensure_ascii=False,
+                          default=str)) // 4
+
+
 def _context_window(config) -> int:
     from ovat.core.model_scout import read_context_window
     m = config.model
@@ -242,6 +253,9 @@ class AgentSession:
         self.last_answer = ""
         self.last_trace: dict = {}
         self.totals = {"turns": 0, "prompt_tokens": 0, "completion_tokens": 0}
+        # The size of the conversation in tokens, and whether the model
+        # counted it (True) or it is an estimate (False).
+        self.context: tuple[int, bool] = (0, True)
         self._lock = threading.Lock()
         self._build_lock = threading.Lock()
         self._shell: subprocess.Popen | None = None
@@ -340,6 +354,7 @@ class AgentSession:
                 self._overrides = overrides
                 agent.events.approver = self.broker
                 agent.events.asker = self.questions
+            self._estimate_context()
 
             def _on_bus(e: Event) -> None:
                 if e.type == SUBAGENT_DONE:
@@ -372,6 +387,14 @@ class AgentSession:
                 return text
         return _brief(exc)
 
+    def _estimate_context(self) -> None:
+        """The memory was replaced, so the last count is wrong: estimate until
+        the model counts again. 0 on a framework engine, whose memory OVAT
+        cannot see."""
+        menu = getattr(self.agent, "_menu", None)
+        self.context = (estimate_tokens(self.memory() or [],
+                                        menu() if menu else None), False)
+
     def _count_child_tokens(self, totals: dict) -> None:
         """A subagent's tokens belong to the session total: the parent's own
         trace never includes them, so without this the total fell back to the
@@ -402,6 +425,7 @@ class AgentSession:
         if isinstance(self.agent, AgentLoop):
             self.agent.session = Session(
                 system_prompt=compose_system_prompt(self.config, Path(self.cwd)))
+            self._estimate_context()
             self._emit(Notice("info", "New conversation."))
             return None
         engine = self.config.agent.type if self.config else None
@@ -441,6 +465,7 @@ class AgentSession:
         fresh = Session(system_prompt=prompt)
         fresh.messages.extend(dict(m) for m in messages if _chat_message(m))
         self.agent.session = fresh
+        self._estimate_context()
         return True
 
     def truncate_memory(self, length: int) -> bool:
@@ -450,6 +475,7 @@ class AgentSession:
         if session is None:
             return False
         session.truncate(length)
+        self._estimate_context()
         return True
 
     def compact(self, instructions: str = "") -> str:
@@ -488,6 +514,8 @@ class AgentSession:
                 raise CompactionFailed(
                     f"The model could not write the summary, so nothing was "
                     f"compacted: {_brief(exc)}") from exc
+            # Spent, whatever becomes of the summary.
+            self._count_child_tokens(reply.get("usage") or {})
             if stop is not None and stop.is_set():
                 raise CompactionFailed(
                     "Compaction interrupted, so nothing was compacted.")
@@ -618,6 +646,8 @@ class AgentSession:
                       or (answer or "").startswith("Error: "))
         if not run:
             self.last_trace = trace
+            if trace.get("context_tokens"):
+                self.context = (trace["context_tokens"], True)
             self.totals["turns"] += 1
             for key in ("prompt_tokens", "completion_tokens"):
                 if totals.get(key) is not None:

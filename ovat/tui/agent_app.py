@@ -328,8 +328,12 @@ class OvatAgentApp(WaitingInputs, VibeApp):
             return
         agent = self._agent
         bar.update(agent_text.facts_text(
-            agent.info or {}, agent.totals, bool(agent.serving),
+            agent.info or {}, agent.context, bool(agent.serving),
             self._reading, listening=bool(agent.listening)))
+
+    def _refresh_context_progress(self) -> None:
+        super()._refresh_context_progress()      # after /compact, /resume ...
+        self._update_bar()
 
     def _on_agent_report(self, event: object) -> None:
         """A report from the agent session, heard through the server's
@@ -679,13 +683,16 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         if info.get("model"):
             lines.append(f"- **Model**: {info['model']} on "
                          f"{info.get('device')}, {info.get('engine')} engine")
+        size, counted = self._agent.context
         lines += [
+            "- **Context (this conversation)**: "
+            f"{'' if counted else 'about '}{format_count_markdown(size)}",
             f"- **Turns**: {format_count_markdown(stats.steps)}",
-            "- **Session Prompt Tokens**: "
+            "- **Prompt Tokens Used** (since OVAT started): "
             f"{format_count_markdown(stats.session_prompt_tokens)}",
-            "- **Session Completion Tokens**: "
+            "- **Completion Tokens Used**: "
             f"{format_count_markdown(stats.session_completion_tokens)}",
-            "- **Session Total Tokens**: "
+            "- **Total Tokens Used**: "
             f"{format_count_markdown(stats.session_total_llm_tokens)}",
             "- **Last Turn Tokens**: "
             f"{format_count_markdown(stats.last_turn_total_tokens)}"]

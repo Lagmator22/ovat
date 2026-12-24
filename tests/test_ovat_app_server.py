@@ -165,6 +165,7 @@ class FakeSession:
         self.server_calls = []                  # "start" / "stop" for /serve
         self.last_trace, self.last_answer = {}, ""
         self.totals = {"turns": 0, "prompt_tokens": 0, "completion_tokens": 0}
+        self.context = (0, True)
         self.asked, self.subagent_calls = [], []
         self.steered = []
         self.engines = []
@@ -309,6 +310,7 @@ class FakeSession:
         self.remembered = Session(system_prompt="be brief")
         self.remembered.messages.extend(
             m for m in messages if m.get("role") != "system")
+        self.context = (s.estimate_tokens(self.remembered.messages), False)
         if getattr(self.agent, "session", None) is not None:
             self.agent.session = self.remembered
         return True
@@ -420,6 +422,8 @@ class FakeSession:
             # a subagent turn (`/ask`) leaves the main model's memory alone
             self.remembered.add_assistant(self.answer)
         self.totals["turns"] += 1
+        self.context = (sum(self.totals_per_turn.get(k) or 0 for k in (
+            "prompt_tokens", "completion_tokens")), True)
         self.totals["prompt_tokens"] += self.totals_per_turn.get(
             "prompt_tokens") or 0
         self.totals["completion_tokens"] += self.totals_per_turn.get(
@@ -955,7 +959,7 @@ def test_stats_follow_the_turns():
             assert stats.steps == 2
             assert stats.session_prompt_tokens == 200
             assert stats.session_completion_tokens == 40
-            assert stats.context_tokens == 100         # the last prompt
+            assert stats.context_tokens == 120    # the last call, in and out
             assert stats.tool_calls_succeeded == 2
             assert stats.last_turn_duration == 0.5
     run(go())
@@ -2442,7 +2446,7 @@ def test_context_window_is_published_in_runtime_and_stats_updates():
             seen = await events_until(session, is_completed)
             stats_ev = next(e for e in seen if isinstance(e, StatsUpdated))
             assert stats_ev.params.context_window == 32768
-            assert stats_ev.params.stats.context_tokens == 100
+            assert stats_ev.params.stats.context_tokens == 120
             stats = await session._connection.current.request(
                 "stats/read", {"sessionId": session.session_id})
             assert stats["contextWindow"] == 32768

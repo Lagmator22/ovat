@@ -309,8 +309,8 @@ def test_a_question_streams_a_tool_group_then_the_answer():
                 AssistantMessage).get_content()
             await until(pilot, lambda: not app.query("LoadingWidget"))
             assert fake.asked == ["How many leave days?"]
-            # the bar counts what the turn used: 100 + 20 tokens
-            await until(pilot, lambda: "120 tokens" in facts(app))
+            # the size of the conversation: 100 tokens read, 20 written
+            await until(pilot, lambda: "context 120 tokens" in facts(app))
             assert_no_foreign_brand(app)
     run(go())
 
@@ -897,6 +897,29 @@ def test_copy_copies_the_last_answer(copied):
     run(go())
 
 
+def test_the_bar_shows_the_size_of_the_conversation_and_not_all_it_cost():
+    """It added up every turn since the start, so /compact changed nothing
+    and /resume kept the number of the conversation before."""
+    async def go():
+        async with running(totals={"prompt_tokens": 9000,
+                                   "completion_tokens": 100}) as (
+                app, pilot, fake, handle):
+            for n, word in enumerate(("one", "two"), 1):
+                await say(pilot, word)
+                await until(pilot, lambda: len(app.query(AssistantMessage))
+                            == n and not app._is_busy())
+            assert fake.totals["prompt_tokens"] == 18_000
+            await until(pilot, lambda: "context 9,100 tokens" in facts(app))
+            await say(pilot, "/compact")
+            await until(pilot, lambda: "context ~" in facts(app))
+            size, counted = fake.context
+            assert 0 < size < 1000 and not counted
+            assert f"context ~{size:,} tokens" in facts(app)
+            await say(pilot, "three")               # counted by the model again
+            await until(pilot, lambda: "context 9,100 tokens" in facts(app))
+    run(go())
+
+
 def test_status_shows_the_agents_own_numbers():
     async def go():
         async with running() as (app, pilot, fake, handle):
@@ -906,7 +929,8 @@ def test_status_shows_the_agents_own_numbers():
             await until(pilot, lambda: "Agent Statistics" in screen_text(app))
             text = screen_text(app)
             assert "Qwen3.5-4B-int4-ov on GPU, native engine" in text
-            assert "Session Prompt Tokens" in text and "100" in text
+            assert "Prompt Tokens Used (since OVAT started): 100" in text
+            assert "Context (this conversation): 120" in text
             assert "$" not in text                # a local model has no bill
             assert_no_foreign_brand(app)
     run(go())
@@ -2025,7 +2049,8 @@ class _Engine:
 
     def run(self, text):
         self._tool(query=text)
-        self.last_trace = {"engine": "native", "turns": [], "totals": {
+        self.last_trace = {"engine": "native", "turns": [],
+                           "context_tokens": 15, "totals": {
             "prompt_tokens": 10, "completion_tokens": 5, "tool_calls": 1}}
         return "Twenty days."
 
@@ -2052,7 +2077,7 @@ def test_the_app_runs_on_the_real_agent_session_too():
             assert app.query(ToolGroup)
             assert "Twenty days." in app.query_one(
                 AssistantMessage).get_content()
-            await until(pilot, lambda: "15 tokens" in facts(app))
+            await until(pilot, lambda: "context 15 tokens" in facts(app))
             await say(pilot, "/tools")
             await until(pilot, lambda: "search_docs" in screen_text(app))
             await say(pilot, "/engine react")
@@ -2119,7 +2144,8 @@ def test_context_window_shows_percentage_in_the_bottom_bar():
     async def go():
         async with running(context_window=1000) as (app, pilot, fake, handle):
             await say(pilot, "How many days?")
-            await until(pilot, lambda: "10%" in screen_text(app))
+            # 120 of 1000: what the last call read and wrote
+            await until(pilot, lambda: "12%" in screen_text(app))
     run(go())
 
 

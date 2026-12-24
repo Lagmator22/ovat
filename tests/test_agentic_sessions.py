@@ -338,6 +338,41 @@ def test_a_second_compaction_does_not_nest_the_first_envelope(tmp_path):
     assert "second" in envelope
 
 
+def test_the_context_is_the_last_call_and_shrinks_with_the_memory(tmp_path):
+    """A turn of several model calls reads the conversation once per call.
+    Adding them up made a turn with tools look several times its size."""
+    from ovat.agent.events import EventBus
+    from ovat.agent.usage import context_after
+    from tests.conftest import reply
+    assert context_after([(100, 10), (150, 20)]) == 170
+    assert context_after([(100, 10), (None, None)]) == 110
+    assert context_after([]) is None and context_after([(5, None)]) == 5
+
+    def spent(prompt, completion, *args):
+        return {**reply(*args), "usage": {"prompt_tokens": prompt,
+                                          "completion_tokens": completion}}
+    agent_session = native_session(tmp_path)
+    agent_session.agent.events = EventBus()
+    agent_session.agent.stop = agent_session.agent.events.stop
+
+    class Streaming(FakeLLMProvider):
+        def chat(self, messages, tools=None, on_token=None):
+            return super().chat(messages, tools)
+    agent_session.agent.llm = Streaming([
+        spent(9000, 50, "stop", "long answer " * 400),
+        spent(9100, 30, "stop", "<summary>short</summary>")])
+    agent_session._turn("q " * 2000)
+    assert agent_session.context == (9050, True)
+    agent_session.compact()
+    size, counted = agent_session.context
+    assert 0 < size < 2500 and not counted
+    # what the summary cost is counted
+    assert agent_session.totals["prompt_tokens"] == 18_100
+    assert agent_session.totals["completion_tokens"] == 80
+    agent_session.new_conversation()
+    assert agent_session.context[0] == 0
+
+
 def test_compacting_keeps_the_last_question_and_its_answer():
     """With only the summary, a model that had answered "Say mango" was told
     it "has been instructed to respond with mango", and said so again when
