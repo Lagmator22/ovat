@@ -844,6 +844,9 @@ def chat(
                                    system_prompt=cfg.agent.system_prompt)
     finally:
         retriever.close()
+    # As in run(): the reasoning is not the answer. All of it is shown when
+    # there is nothing else (a --max-tokens cap that cut the model off).
+    answer = ui.strip_thinking(answer) or answer
     rprint(esc(answer.strip()), highlight=False)   # see run(): printed as written
     if sources:
         rprint("\n[dim]sources:[/dim] " + ", ".join(esc(s) for s in sources))

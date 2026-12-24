@@ -2059,6 +2059,36 @@ def test_the_thinking_switch_reaches_the_local_chat_model(monkeypatch, tmp_path)
     assert seen == [False], seen
 
 
+@pytest.mark.parametrize("said, shown, hidden", [
+    ("The user asks.\n</think>\n\nUnder 8 GB.", "Under 8 GB.", "The user asks"),
+    ("<think>hm</think>Under 8 GB.", "Under 8 GB.", "hm"),
+    ("<think>cut off here", "cut off here", None),     # never an empty answer
+])
+def test_chat_shows_the_answer_and_not_the_reasoning(monkeypatch, tmp_path,
+                                                     said, shown, hidden):
+    """`ovat run` hides it; `ovat chat` printed it with a stray </think>."""
+    from ovat.agent import factory, rag_chat as rag_chat_mod
+    from ovat.cli import main as cli_main
+    from ovat.providers import llm_genai
+
+    class FakeRetriever:
+        def close(self):
+            pass
+
+    monkeypatch.setattr(cli_main, "resolve_chat_model", lambda p, roots=None: "m")
+    monkeypatch.setattr(factory, "build_rag", lambda cfg: FakeRetriever())
+    monkeypatch.setattr(rag_chat_mod, "rag_chat", lambda *a, **k: (said, []))
+    monkeypatch.setattr(llm_genai, "GenAILLMProvider", lambda path, **kw: None)
+    config = tmp_path / "w.yml"
+    config.write_text("model:\n  name: m\n"
+                      "rag:\n  retriever:\n    db_path: ':memory:'\n",
+                      encoding="utf-8")
+    result = runner.invoke(app, ["chat", str(config), "-i", "hi"])
+    assert result.exit_code == 0 and shown in result.output, result.output
+    if hidden:
+        assert hidden not in result.output and "think>" not in result.output
+
+
 def test_serve_passes_tool_guided_generation_from_the_config(monkeypatch,
                                                              tmp_path):
     result, kwargs, _ = _serve(
