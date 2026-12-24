@@ -338,6 +338,33 @@ def test_a_default_that_runs_code_of_the_folder_waits_for_trust(
     assert _default_workflow(str(clone)) == kept
 
 
+def test_the_subagents_of_a_default_are_checked_too(tmp_path):
+    from ovat.agentic.trust import needs_trust_anywhere
+
+    def write(name, text):
+        (tmp_path / name).write_text("model: {name: m}\n" + text)
+        return str(tmp_path / name)
+
+    def with_child(child):
+        return ("subagents:\n  - name: x\n    description: d\n"
+                f"    workflow: {child}\n")
+    program = write("program.yml", "tools:\n  - {name: x, type: mcp_stdio, "
+                                   "command: [python, s.py]}\n")
+    middle = write("middle.yml", with_child(program))
+    assert "starts a program" in needs_trust_anywhere(
+        write("top.yml", with_child(middle)))
+    assert "relative path" in needs_trust_anywhere(
+        write("rel.yml", with_child(write("r.yml", with_child("child.yml")))))
+    assert "relative path" in needs_trust_anywhere(
+        write("tilde.yml", with_child('"~/child.yml"')))
+    for missing in (str(tmp_path / "gone.yml"), write("bad.yml", "nonsense: [")):
+        assert "could not be read" in needs_trust_anywhere(
+            write("top2.yml", with_child(missing)))
+    # one that names itself ends, and a harmless one is fine
+    loop = tmp_path / "loop.yml"
+    assert needs_trust_anywhere(write("loop.yml", with_child(loop))) is None
+
+
 def test_find_workflow_only_finds_the_conventional_names(tmp_path):
     assert s.find_workflow(str(tmp_path)) is None
     (tmp_path / "workflow.yml").write_text("model: {name: m}\n")

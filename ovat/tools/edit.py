@@ -8,7 +8,8 @@ TUI diff view can render inline changes cleanly.
 import os
 from pathlib import Path
 
-from ovat.tools.project import (STAND_IN_ANSWER, Shown, fail,
+from ovat.tools.project import (STAND_IN_ANSWER, Shown,
+                                _names_sensitive, fail, is_sensitive_path,
                                 resolve_inside, save_text, shown_path,
                                 stand_in)
 
@@ -128,8 +129,13 @@ def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
     done = count if replace_all else 1
     return Shown(
         f"Edited {shown}: replaced {done} occurrence"
-        f"{'' if done == 1 else 's'}. It reads now:\n"
-        + _now_reads(modified, contexts[0][0] if contexts else 1, new_string),
+        f"{'' if done == 1 else 's'}."
+        # Reading .env and the like asks first; an edit must not be a way
+        # around that, so the lines next to it are not shown.
+        + ("" if _names_sensitive(file_path, True) or is_sensitive_path(
+            shown, for_read=True) or _names_sensitive(shown, True) else
+           " It reads now:\n" + _now_reads(
+               modified, contexts[0][0] if contexts else 1, new_string)),
         {"kind": "edit", "file": shown, "old_string": old_string,
          "new_string": new_string,
          "occurrences": [

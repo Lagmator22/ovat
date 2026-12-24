@@ -851,3 +851,15 @@ def test_an_edit_shows_the_model_what_the_place_reads_now(tmp_path):
     said = str(edit_impl("cart.py", "        pass\n" * 200,
                          "        return 1\n" * 300, tmp_path))
     assert len(said.splitlines()) < 65 and "       ..." in said
+
+
+def test_editing_a_secret_file_does_not_show_the_lines_next_to_it(tmp_path):
+    """Reading .env asks the person first; an approved edit is not a read."""
+    from ovat.tools.edit import edit_impl
+    (tmp_path / ".env").write_text("KEY=very-secret\nDEBUG=0\nTOKEN=hidden\n")
+    said = str(edit_impl(".env", "DEBUG=0", "DEBUG=1", tmp_path))
+    assert said == "Edited .env: replaced 1 occurrence."
+    if os.name != "nt":                         # nor under another name
+        (tmp_path / "notes.txt").symlink_to(tmp_path / ".env")
+        said = str(edit_impl("notes.txt", "DEBUG=1", "DEBUG=2", tmp_path))
+        assert "secret" not in said and "hidden" not in said
