@@ -95,6 +95,18 @@ def take(path: Path) -> Path:
         return path
 
 
+def named_in(message: str) -> list[str]:
+    """The dropped files whose whole path is somewhere in `message`."""
+    where = folder()
+    if str(where) not in message:
+        return []
+    try:
+        paths = sorted((str(p) for p in where.iterdir()), key=len, reverse=True)
+    except OSError:
+        return []
+    return [p for p in paths if p in message]
+
+
 def not_here(pasted: str, over_ssh: bool) -> str | None:
     """What to say when a dropped path is not on this machine."""
     text = pasted.strip().strip("'\"").replace("\\ ", " ")

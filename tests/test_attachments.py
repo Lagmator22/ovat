@@ -304,6 +304,12 @@ def test_attached_files_reach_the_prompt(tmp_path, monkeypatch):
             assert sent and len(fake.attached) == 4
             assert all(p.is_relative_to(project.resolve())
                        for p in fake.attached)
+            # without the quotes, or without the @, it is still that file
+            spaced = make_png(taken / "my logo.png")
+            for typed in (f"@{spaced}", f"{spaced} which company?",
+                          f"@'{spaced}'"):
+                assert len((await prepare(typed)).images) == 1, typed
+            assert not (await prepare("my logo.png")).images
             nothing = await of(tmp_path / "outside.pdf")
             assert "never read" not in nothing.prompt_text
             assert not nothing.images

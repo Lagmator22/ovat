@@ -189,9 +189,13 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
     images: list[ImageAttachment] = []
     seen: set[Path] = set()
 
-    for match in _MENTION_RE.finditer(params.message):
-        quoted = match.group(1) is not None or match.group(2) is not None
-        raw = match.group(1) or match.group(2) or match.group(3)
+    named = [(m.group(1) is not None or m.group(2) is not None,
+              m.group(1) or m.group(2) or m.group(3))
+             for m in _MENTION_RE.finditer(params.message)]
+    # A dropped file whose quotes or @ got lost on the way: "my logo.png" ends
+    # at the space then, and the model said that it cannot open files.
+    named += [(True, path) for path in dropped.named_in(params.message)]
+    for quoted, raw in named:
         if not raw or (not quoted and raw in subagents):
             continue
 
