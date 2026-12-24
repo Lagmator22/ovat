@@ -107,7 +107,7 @@ on, and `r` refreshes.
 - `/voice`, then `Ctrl+R`, dictates with a local Whisper. It uses the microphone
   of the machine OVAT runs on, so over SSH there is none. Run OVAT on your own
   computer and let it use the AI PC's model server instead:
-  `ssh -L 8000:localhost:8000 <your AI PC>`.
+  `ssh -L 8000:127.0.0.1:8000 <your AI PC>`.
 
 ## Agent2Agent (A2A)
 
