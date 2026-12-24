@@ -130,16 +130,18 @@ def needs_trust_anywhere(path: str, _seen: set | None = None) -> str | None:
     read is not waved through."""
     from ovat.config.workflow import load_workflow
     seen = set() if _seen is None else _seen
-    real = os.path.realpath(path)
-    if real in seen:
+    # By the path the app will use, links and all: a relative subagent is read
+    # next to THAT, so the file a link leads to can name other ones.
+    where = os.path.abspath(path)
+    if where in seen:
         return None
-    seen.add(real)
+    seen.add(where)
     try:
-        config = load_workflow(real)
+        config = load_workflow(path)
     except Exception as exc:
-        return (f"{os.path.basename(real)} could not be read "
+        return (f"{os.path.basename(where)} could not be read "
                 f"({type(exc).__name__}: {str(exc).splitlines()[0][:120]})"
-                if str(exc) else f"{os.path.basename(real)} could not be read")
+                if str(exc) else f"{os.path.basename(where)} could not be read")
     for tool in config.tools:
         if tool.type == "mcp_stdio":
             return f"it starts a program (the mcp_stdio tool {tool.name})"

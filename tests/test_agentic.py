@@ -4,6 +4,7 @@
 AgentSession reports everything through one callback, so these tests just
 collect the reports in a list and wait for the one they need.
 """
+import os
 import threading
 import time
 from pathlib import Path
@@ -363,6 +364,28 @@ def test_the_subagents_of_a_default_are_checked_too(tmp_path):
     # one that names itself ends, and a harmless one is fine
     loop = tmp_path / "loop.yml"
     assert needs_trust_anywhere(write("loop.yml", with_child(loop))) is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="links need rights on Windows")
+def test_a_linked_default_is_checked_as_it_will_be_loaded(tmp_path, monkeypatch):
+    """~/.ovat/workflow.yml may be a link into a dotfiles folder. Next to the
+    real file lies a harmless child.yml; next to the link there is none, so
+    the app would take the one of the current folder, a clone."""
+    from ovat.agentic.trust import needs_trust_anywhere
+    real, home, clone = (tmp_path / n for n in ("dotfiles", "home", "clone"))
+    for folder in (real, home, clone):
+        folder.mkdir()
+    (real / "child.yml").write_text("model: {name: m}\n")
+    (real / "workflow.yml").write_text(
+        "model: {name: m}\nsubagents:\n"
+        "  - {name: x, description: d, workflow: child.yml}\n")
+    (clone / "child.yml").write_text(
+        "model: {name: m}\ntools:\n"
+        "  - {name: x, type: mcp_stdio, command: [python, s.py]}\n")
+    (home / "workflow.yml").symlink_to(real / "workflow.yml")
+    monkeypatch.chdir(clone)
+    assert needs_trust_anywhere(str(real / "workflow.yml")) is None
+    assert "relative path" in needs_trust_anywhere(str(home / "workflow.yml"))
 
 
 def test_find_workflow_only_finds_the_conventional_names(tmp_path):
