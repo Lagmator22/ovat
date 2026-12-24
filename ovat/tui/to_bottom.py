@@ -9,7 +9,7 @@ its own made the view shorter each time it came and moved the text under it.
 from textual.css.query import NoMatches
 from textual.widgets import Static
 
-TEXT = "↓ Jump to bottom  (Ctrl+End)"
+TEXT = "Jump to bottom (click or Ctrl+End) ↓"
 CHECK_EVERY_S = 0.15
 # A line or two is not "scrolled up": the view is about to follow by itself.
 FAR = 3

@@ -155,9 +155,9 @@ class OvatAgentApp(WaitingInputs, VibeApp):
     #waiting-line { height: 1; padding: 0 1; color: $text-muted; }
     #to-bottom {
         overlay: screen; width: auto; height: 1; padding: 0 1;
-        background: $primary; color: $background; text-style: bold;
+        background: $surface-lighten-2; color: $foreground;
     }
-    #to-bottom:hover { background: $primary 70%; }
+    #to-bottom:hover { background: $primary; color: $background; }
     """
 
     # Shift+Up/Down scroll the transcript, but not as priority bindings
