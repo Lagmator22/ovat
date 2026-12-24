@@ -12,6 +12,18 @@ ovat serve workflow.yml          # the model server, in its own terminal
 ovat agent workflow.yml          # the agent TUI
 ```
 
+## Use it in any project
+
+Keep one workflow as your own default, once:
+
+```bash
+ovat agent path/to/workflow.yml --default
+```
+
+Then `cd` to any project and type `ovat`. The agent works on the files of that
+folder. A `workflow.yml` in the project itself comes first, when you trust the
+folder. `examples/coding/workflow.yml` is a good default for code.
+
 ## Start
 
 The banner says which model runs on which device, how many tools and
@@ -82,7 +94,8 @@ on, and `r` refreshes.
 - `Esc` stops the answer at once. The prompts still waiting are held until you
   press `Enter`.
 - `PageUp` and `PageDown` page the conversation; `Ctrl+Home` and `Ctrl+End` go
-  to its top and bottom.
+  to its top and bottom. When you have scrolled up, a line over the prompt
+  leads back down: click it or press `Ctrl+End`.
 - `/btw <question>` asks something on the side, even while the agent works. It
   knows the conversation, the agent never sees it, and it is not saved. `/btw`
   alone opens the panel again.
@@ -90,6 +103,27 @@ on, and `r` refreshes.
   longer on screen. The arrows pick a match and `Enter` jumps to it.
 - `Esc Esc` on an empty prompt opens rewind. The left arrow picks an older
   message, `Esc` closes it.
+
+## Pictures, PDFs and voice
+
+- Drag files or a folder onto the prompt, or type `@` and a name. Pictures,
+  PDFs, Jupyter notebooks and text files work, from any folder. OVAT says which
+  files it could not read.
+- A model with vision (Gemma 4, Qwen3.5) gets the picture itself, on the native
+  engine. One without vision is told that it cannot see it, so it does not make
+  something up.
+- The model looks at the newest 20 pictures. Big photos are made smaller first.
+- The text of PDFs and text files goes into the question page by page. There is
+  one room for all of them, about 80 000 characters. When they need more, each
+  gives its first page, then the pages that share the most words with your
+  question, and OVAT says so. The first four pages of a scan go as pictures. To
+  search everything, put the files in a folder and run `ovat index`.
+- Over SSH a dragged file is on your own computer, not where OVAT runs. OVAT
+  says so; copy it over first.
+- `/voice`, then `Ctrl+R`, dictates with a local Whisper. It uses the microphone
+  of the machine OVAT runs on, so over SSH there is none. Run OVAT on your own
+  computer and let it use the AI PC's model server instead:
+  `ssh -L 8000:127.0.0.1:8000 <your AI PC>`.
 
 ## Agent2Agent (A2A)
 

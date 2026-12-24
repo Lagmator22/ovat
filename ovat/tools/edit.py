@@ -8,7 +8,13 @@ TUI diff view can render inline changes cleanly.
 import os
 from pathlib import Path
 
-from ovat.tools.project import Shown, fail, resolve_inside, save_text, shown_path
+from ovat.tools.project import (STAND_IN_ANSWER, Shown,
+                                _names_sensitive, fail, is_sensitive_path,
+                                resolve_inside, save_text, shown_path,
+                                stand_in)
+
+
+_AROUND, _MOST = 4, 60              # lines shown to the model after an edit
 
 
 def line_contexts(content: str, snippet: str) -> list[tuple[int, str, str]]:
@@ -46,6 +52,20 @@ def newline_style(text: str) -> str:
 
 def to_lf(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _now_reads(modified: str, start_line: int, new: str) -> str:
+    """The changed place as it is now, with a few lines around it. A small
+    model that only heard "Edited" left an old line under its fix, and ran the
+    failing tests again and again without seeing it."""
+    lines = modified.split("\n")
+    first = max(1, start_line - _AROUND)
+    last = min(len(lines), start_line + new.count("\n") + _AROUND)
+    shown = [f"{n:>6}→{lines[n - 1]}" for n in range(first, last + 1)]
+    if len(shown) > _MOST:
+        half = _MOST // 2
+        shown = shown[:half] + ["       ..."] + shown[-half:]
+    return "\n".join(shown)
 
 
 def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
@@ -90,6 +110,12 @@ def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
                             f"replace, but replace_all is false. Set "
                             f"replace_all to true to change all of them, or "
                             f"add more surrounding text to pick one.")
+    line = stand_in(path, new_string, original)
+    if line:
+        return fail("edit", STAND_IN_ANSWER.format(line=line[:80])
+                    + "Make a smaller edit: put only the lines that change in "
+                      "old_string and new_string, complete. Use one edit for "
+                      "each place.")
     contexts = line_contexts(original, old_string)
     if not replace_all:
         contexts = contexts[:1]
@@ -103,7 +129,13 @@ def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
     done = count if replace_all else 1
     return Shown(
         f"Edited {shown}: replaced {done} occurrence"
-        f"{'' if done == 1 else 's'}.",
+        f"{'' if done == 1 else 's'}."
+        # Reading .env and the like asks first; an edit must not be a way
+        # around that, so the lines next to it are not shown.
+        + ("" if _names_sensitive(file_path, True) or is_sensitive_path(
+            shown, for_read=True) or _names_sensitive(shown, True) else
+           " It reads now:\n" + _now_reads(
+               modified, contexts[0][0] if contexts else 1, new_string)),
         {"kind": "edit", "file": shown, "old_string": old_string,
          "new_string": new_string,
          "occurrences": [

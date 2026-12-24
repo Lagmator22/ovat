@@ -121,6 +121,43 @@ def details(cwd: str | os.PathLike) -> dict:
     }
 
 
+def needs_trust_anywhere(path: str, _seen: set | None = None) -> str | None:
+    """Why the workflow at `path` may not be used in a folder nobody trusts,
+    or None. For the person's default workflow, which opens in any folder:
+    a relative subagent file, or a server started there, takes its code from
+    that folder, and a cloned repository could have put it there. Its
+    subagents are workflows too, so each is read as well; one that cannot be
+    read is not waved through."""
+    from ovat.config.workflow import load_workflow
+    seen = set() if _seen is None else _seen
+    # By the path the app will use, links and all: a relative subagent is read
+    # next to THAT, so the file a link leads to can name other ones.
+    where = os.path.abspath(path)
+    if where in seen:
+        return None
+    seen.add(where)
+    try:
+        config = load_workflow(path)
+    except Exception as exc:
+        return (f"{os.path.basename(where)} could not be read "
+                f"({type(exc).__name__}: {str(exc).splitlines()[0][:120]})"
+                if str(exc) else f"{os.path.basename(where)} could not be read")
+    for tool in config.tools:
+        if tool.type == "mcp_stdio":
+            return f"it starts a program (the mcp_stdio tool {tool.name})"
+    for agent in config.subagents:
+        if not agent.workflow:
+            continue
+        # As the loader sees it: "~/x.yml" is a folder called ~ to it.
+        if not os.path.isabs(agent.workflow):
+            return (f"its subagent {agent.name} is a file with a relative path "
+                    f"({agent.workflow})")
+        why = needs_trust_anywhere(agent.workflow, seen)
+        if why:
+            return f"of its subagent {agent.name}: {why}"
+    return None
+
+
 def not_loaded_reason(workflow: str) -> str:
     """Why `workflow` was not loaded on its own; callers add what to do."""
     return (f"{os.path.basename(workflow)} in this folder was not loaded: the "

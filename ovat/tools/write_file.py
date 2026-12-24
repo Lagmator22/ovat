@@ -8,7 +8,9 @@ existing file.
 """
 from pathlib import Path
 
-from ovat.tools.project import Shown, fail, resolve_inside, save_text, shown_path
+from ovat.tools.project import (STAND_IN_ANSWER, Shown, fail,
+                                resolve_inside, save_text, shown_path,
+                                stand_in)
 
 MAX_WRITE_BYTES = 64_000
 
@@ -32,6 +34,11 @@ def write_file_impl(file_path: str, content: str, root: Path) -> str:
                 previous = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 previous = None           # binary or unreadable: no diff
+        line = stand_in(path, content, previous or "")
+        if line:
+            return fail("write_file", STAND_IN_ANSWER.format(line=line[:80])
+                        + "To change part of a file use edit; to write all of "
+                          "it, send all of it.")
         path.parent.mkdir(parents=True, exist_ok=True)
         # newline="" keeps the text byte for byte: no CRLF surprise on Windows.
         save_text(path, content)

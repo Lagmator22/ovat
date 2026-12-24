@@ -15,16 +15,17 @@ import base64
 import binascii
 import os
 import re
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+from ovat.agent.pictures import MAX_BYTES
 from ovat.agentic import session as s
 from ovat.text import THINK_CLOSE, THINK_OPEN
 from ovat.tools import project
+from ovat.tui import dropped
 from ovat.tui.server import saved
 from ovat.tui.server.projector import now_ms
 from ovat.tui.server.rpc import Reply, RpcError
@@ -58,7 +59,6 @@ from ovat.tui.vibe.app_server.protocol import (ProtocolErrorCode,
 QUEUE_MAX = 32
 STREAM_FLUSH_SECONDS = 0.05
 MIN_LOOP_SECONDS = 5
-_MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _MIME_TO_EXT = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -169,6 +169,7 @@ class TurnManager:
         # refused as a duplicate and leave the turn half started.
         if not entry_id or projector.entry(entry_id) is not None:
             entry_id = str(uuid4())
+        ctx.note_pictures(blocks)
         turn = PublicTurn(
             id=str(uuid4()), session_id=projector.session.id,
             status=PublicTurnStatus.IN_PROGRESS, input_entry_id=entry_id,
@@ -513,6 +514,7 @@ class TurnManager:
                            "Turn input is empty")
         if not entry_id or projector.entry(entry_id) is not None:
             entry_id = str(uuid4())
+        ctx.note_pictures(blocks)
         # Registered before the agent hears it: its report of taking the
         # message is handled after this method, and looks the entry up.
         active.steers.append(entry_id)
@@ -762,7 +764,7 @@ def _materialize_image(
 ) -> tuple[str, ImageAttachment]:
     root = Path(cwd or os.getcwd()).resolve()
     paste_dir = root / ".ovat" / "pasted_images"
-    temp_paste_dir = (Path(tempfile.gettempdir()) / "ovat-pasted-images").resolve()
+    temp_paste_dir = dropped.folder().resolve()
     source = attachment.source
 
     if isinstance(source, InlineImageSource):
@@ -779,10 +781,10 @@ def _materialize_image(
                 ProtocolErrorCode.INVALID_PARAMS,
                 f"Invalid image data: {exc}",
             ) from exc
-        if not raw or len(raw) > _MAX_IMAGE_BYTES:
+        if not raw or len(raw) > MAX_BYTES:
             raise RpcError(
                 ProtocolErrorCode.INVALID_PARAMS,
-                "Inline image is empty or exceeds 10 MB limit",
+                "Inline image is empty or exceeds the 25 MB limit",
             )
         paste_dir.mkdir(parents=True, exist_ok=True)
         filename = f"image-{uuid4().hex[:10]}{ext}"
@@ -815,11 +817,27 @@ def _materialize_image(
             ProtocolErrorCode.INVALID_PARAMS,
             f"Unsupported image file extension: {ext or '(none)'}",
         )
-    if stat.st_size <= 0 or stat.st_size > _MAX_IMAGE_BYTES:
+    if stat.st_size <= 0 or stat.st_size > MAX_BYTES:
         raise RpcError(
             ProtocolErrorCode.INVALID_PARAMS,
-            "Image file is empty or exceeds 10 MB limit",
+            "Image file is empty or exceeds the 25 MB limit",
         )
+
+    # First: from the home folder this one, in ~/.ovat, is inside the project
+    # too, where everything in .ovat is refused.
+    if src.is_relative_to(temp_paste_dir):
+        paste_dir.mkdir(parents=True, exist_ok=True)
+        # Its own name stays in it: that is how people and models refer to it.
+        filename = f"{uuid4().hex[:6]}-{src.name}"
+        target = paste_dir / filename
+        target.write_bytes(src.read_bytes())
+        rel = f".ovat/pasted_images/{filename}"
+        saved_att = ImageAttachment(
+            source=FileImageSource(path=str(target)),
+            alias=attachment.alias or filename,
+            mime_type=attachment.mime_type,
+        )
+        return f"[Attached image: {rel}]", saved_att
 
     if src.is_relative_to(root):
         rel = src.relative_to(root).as_posix()
@@ -835,19 +853,6 @@ def _materialize_image(
         saved_att = ImageAttachment(
             source=FileImageSource(path=str(src)),
             alias=attachment.alias or src.name,
-            mime_type=attachment.mime_type,
-        )
-        return f"[Attached image: {rel}]", saved_att
-
-    if src.is_relative_to(temp_paste_dir):
-        paste_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"pasted-{uuid4().hex[:10]}{ext}"
-        target = paste_dir / filename
-        target.write_bytes(src.read_bytes())
-        rel = f".ovat/pasted_images/{filename}"
-        saved_att = ImageAttachment(
-            source=FileImageSource(path=str(target)),
-            alias=attachment.alias or filename,
             mime_type=attachment.mime_type,
         )
         return f"[Attached image: {rel}]", saved_att

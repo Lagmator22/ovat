@@ -1,11 +1,13 @@
 # ovat/tools/read_file.py
-"""The read_file tool: numbered lines of a text file inside the project.
+"""The read_file tool: numbered lines of a text file or a PDF in the project.
 
 Reads files strictly within the project sandbox using 1-indexed line offsets,
 a line limit, a byte cap, and numbered output lines.
 """
+import io
 from pathlib import Path
 
+from ovat import pdf
 from ovat.tools.project import Shown, fail, resolve_inside, shown_path
 
 DEFAULT_LINE_LIMIT = 2000
@@ -21,10 +23,21 @@ def read_file_impl(file_path: str, root: Path, offset: int | None = None,
         return fail("read_file", f"file not found: {file_path}")
     if path.is_dir():
         return fail("read_file", f"{file_path} is a folder, not a file.")
+    if path.suffix.lower() == pdf.SUFFIX:
+        try:
+            as_text = pdf.text(path)
+        except (pdf.PDFError, OSError) as exc:
+            return fail("read_file", str(exc))
+        if not as_text:
+            return fail("read_file", f"{file_path} has no text in it, only "
+                                     f"pictures of pages (a scan).")
+        source = io.BytesIO(as_text.encode("utf-8"))
+    else:
+        source = None
     start = max(1, offset or 1)
     limit = limit if limit and limit > 0 else DEFAULT_LINE_LIMIT
     try:
-        with open(path, "rb") as f:
+        with source or open(path, "rb") as f:
             # A NUL byte early on is the usual tell for "not text".
             if b"\0" in f.read(8192):
                 return fail("read_file", f"{file_path} looks like a binary "
@@ -73,7 +86,7 @@ SCHEMA = {
     "type": "function",
     "function": {
         "name": "read_file",
-        "description": "Read a text file in the user's project and return its "
+        "description": "Read a text file or a PDF in the project and return its "
                        "lines with line numbers. Use it before editing a file. "
                        "For a big file, pass offset and limit to read it in "
                        "parts.",

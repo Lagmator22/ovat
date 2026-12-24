@@ -221,7 +221,14 @@ as always `"stop"`.
 - `ovat/tui/`: the agent TUI. `agent_app.py` starts it, `agent_commands.py`
   is the slash-command table, `agents_screen.py` is /agents, `find_screen.py`
   is Ctrl+F, `btw_screen.py` is /btw, `waiting.py` holds the commands typed
-  while the agent works (plain prompts wait in the server's queue instead).
+  while the agent works (plain prompts wait in the server's queue instead),
+  `to_bottom.py` is the line that leads back down, `dropped.py` takes files
+  dragged onto the terminal.
+- `ovat/agent/pictures.py`: joins an "[Attached image: ...]" line with the
+  picture when a request goes out; only the agent TUI turns it on.
+- `ovat/tui/server/attachments.py`: which pages of the attached documents the
+  model reads when they do not all fit.
+- `ovat/pdf.py`: PDF text and pages as pictures (pypdfium2, extra `pdf`).
   `vibe/` is the COPIED terminal client (Apache-2.0, see `NOTICE` and
   `vibe/LICENSE`); it talks JSON-RPC to OVAT's own app server in `server/`
   (`projector`, `bridge`, `turns`, `approvals`, `questions`, `settings`,

@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 
 _READ_TIMEOUT_S = 5.0
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-_MAX_SAME_SECOND_COLLISIONS = 1000
 
 
 def is_clipboard_image_paste_supported() -> bool:
@@ -171,19 +170,11 @@ async def handle_clipboard_image_paste(
 
 
 def write_clipboard_image(data: bytes) -> Path:
-    target_dir = Path(tempfile.gettempdir()) / "ovat-pasted-images"
-    target_dir.mkdir(parents=True, exist_ok=True)
+    # OVAT: a private folder in ~/.ovat instead of the shared temporary one.
+    from ovat.tui import dropped
+
     timestamp = datetime.now().strftime("%Y%m%dT%H%M%S")
-    path = target_dir / f"clipboard-{timestamp}.png"
-    # Same-second collision: append a short numeric suffix until free.
-    if path.exists():
-        for n in range(1, _MAX_SAME_SECOND_COLLISIONS):
-            candidate = target_dir / f"clipboard-{timestamp}-{n}.png"
-            if not candidate.exists():
-                path = candidate
-                break
-    path.write_bytes(data)
-    return path
+    return dropped.store(f"clipboard-{timestamp}.png", data)
 
 
 def insert_image_token_at_cursor(app: VibeApp, path: Path) -> bool:

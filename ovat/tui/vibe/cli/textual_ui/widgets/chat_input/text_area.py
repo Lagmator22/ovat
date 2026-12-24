@@ -398,6 +398,12 @@ class ChatTextArea(TextArea):
         # second time and double-insert). TextArea._on_paste in the same
         # MRO still runs inside this dispatch cycle and performs the
         # single insertion using the mutated text.
+        # OVAT: over SSH a dropped path belongs to the person's own computer.
+        from ovat.tui.dropped import not_here
+        from ovat.tui.vibe.cli.clipboard import _is_ssh_session
+
+        if missing := not_here(event.text, _is_ssh_session()):
+            self.notify(missing, severity="warning", timeout=15, markup=False)
         event.text = maybe_prepend_at_for_path(event.text)
         # Empty paste = either truly empty clipboard, or clipboard holds
         # image bytes the terminal cannot deliver as text. The app handler

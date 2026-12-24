@@ -64,6 +64,25 @@ def _parse_args(arguments: str) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def replayable_arguments(arguments) -> str:
+    """Tool arguments that every later request can carry.
+
+    A chat template reads the arguments of old calls as JSON, and OVMS refuses
+    the whole request when one of them is not ("tool_calls[].function.arguments
+    must be a JSON object"). One broken call in the memory made every question
+    after it fail. The model still sees what it sent, inside valid JSON."""
+    parsed = _parse_args(arguments)
+    if parsed is None:
+        return json.dumps({"not_valid_json": str(arguments)[:2000]},
+                          ensure_ascii=False)
+    try:
+        if isinstance(json.loads(arguments), dict):
+            return arguments                # as it came: the prompt cache fits
+    except (TypeError, ValueError):
+        pass                                # empty, or in a code fence
+    return json.dumps(parsed, ensure_ascii=False)
+
+
 def _serialize_tool_calls(tool_calls) -> list[dict]:
     """Serialize OpenAI SDK ``tool_call`` objects into plain JSON-safe dicts for history replay."""
     serialized = []
@@ -73,7 +92,7 @@ def _serialize_tool_calls(tool_calls) -> list[dict]:
             "type": "function",
             "function": {
                 "name": call.function.name,
-                "arguments": call.function.arguments,
+                "arguments": replayable_arguments(call.function.arguments),
             },
         })
     return serialized
@@ -94,6 +113,9 @@ class AgentLoop:
         self.engine_name = engine_name
         self.events = events
         self._left_behind: threading.Thread | None = None
+        # The agent TUI sets this (ovat/agent/pictures.py). A remote caller's
+        # text must not make this machine open files, so nobody else does.
+        self.pictures = None
         # Set from another thread to cancel the run in progress (the TUI's
         # Esc, an A2A CancelTask). Checked before every model call; the
         # request already in flight still finishes, because a cancelled OVMS
@@ -208,7 +230,11 @@ class AgentLoop:
         messages = list(self.session.messages)
         if nudge:
             messages.append({"role": "user", "content": nudge})
-        return self.call_model(messages, self._menu(), on_token)
+        if self.pictures is None:
+            return self.call_model(messages, self._menu(), on_token)
+        return self.pictures.ask(
+            lambda asked: self.call_model(asked, self._menu(), on_token),
+            messages)
 
     def call_model(self, messages: list[dict], tools, on_token) -> dict:
         """`_chat` for any messages: /compact asks for its summary here."""

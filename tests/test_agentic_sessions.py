@@ -547,3 +547,38 @@ def test_context_window_prefers_active_model_over_source_model(tmp_path):
         }
     })
     assert s._context_window(fallback_cfg) == 4096
+
+
+def test_a_broken_tool_call_does_not_end_the_conversation(tmp_path):
+    """OVMS refuses a request when the arguments of any old call are not a
+    JSON object: after one bad call every question failed (Gemma 4 E4B)."""
+    import json
+
+    from ovat.agent.loop import replayable_arguments
+    from tests.conftest import make_tool_call, reply
+    bad = make_tool_call("c1", "edit", {})
+    bad.function.arguments = '{"file_path": "a.py", "new_string": "x'
+
+    class Strict(FakeLLMProvider):
+        def chat(self, messages, tools=None):
+            for message in messages:
+                for call in message.get("tool_calls") or []:
+                    assert isinstance(json.loads(
+                        call["function"]["arguments"]), dict)
+            return super().chat(messages, tools)
+    agent_session = native_session(tmp_path)
+    agent_session.agent.llm = Strict([
+        reply("tool_calls", None, [bad]), reply("stop", "sorry"),
+        reply("stop", "still here")])
+    assert agent_session.agent.run("fix it") == "sorry"
+    assert agent_session.agent.run("and now?") == "still here"
+    assert "a.py" in str(agent_session.memory())        # it sees what it sent
+    # one saved before this fix opens again
+    saved = agent_session.memory()
+    saved[2]["tool_calls"][0]["function"]["arguments"] = bad.function.arguments
+    agent_session.restore_memory(saved)
+    json.loads(agent_session.memory()[2]["tool_calls"][0]["function"]["arguments"])
+    assert replayable_arguments('{"a": 1}') == '{"a": 1}'
+    assert replayable_arguments("") == replayable_arguments(None) == "{}"
+    assert json.loads(replayable_arguments('```json\n{"a": 1}\n```')) == {"a": 1}
+    assert "not_valid_json" in replayable_arguments("[1, 2]")

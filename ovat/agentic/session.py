@@ -224,6 +224,21 @@ def _chat_message(m) -> bool:
     return isinstance(m.get("tool_calls", []), list)
 
 
+def _replayable(message: dict) -> dict:
+    """A copy whose tool calls the server will take: a conversation saved with
+    a broken one works again."""
+    from ovat.agent.loop import replayable_arguments
+    message = dict(message)
+    calls = message.get("tool_calls")
+    if calls:
+        message["tool_calls"] = [
+            {**c, "function": {**c["function"], "arguments": replayable_arguments(
+                c["function"].get("arguments"))}}
+            for c in calls
+            if isinstance(c, dict) and isinstance(c.get("function"), dict)]
+    return message
+
+
 class AgentSession:
     def __init__(self, workflow: str | None, sink: Sink, *,
                  load=None, build=None, close=None,
@@ -256,6 +271,9 @@ class AgentSession:
         # The size of the conversation in tokens, and whether the model
         # counted it (True) or it is an estimate (False).
         self.context: tuple[int, bool] = (0, True)
+        # The pictures the person attached (resolved paths): only these are
+        # ever sent to the model (ovat/agent/pictures.py).
+        self.attached: set[Path] = set()
         self._lock = threading.Lock()
         self._build_lock = threading.Lock()
         self._shell: subprocess.Popen | None = None
@@ -329,7 +347,8 @@ class AgentSession:
                 self._emit(BuildFailed(
                     "No workflow here. Run `/workflow path/to/workflow.yml`, or "
                     "start with `ovat agent path/to/workflow.yml`. `ovat init` "
-                    "writes a starter one."))
+                    "writes a starter one. `ovat agent FILE --default` keeps one "
+                    "for every folder that has none."))
                 return
             try:
                 config = self._load(self.workflow)
@@ -354,6 +373,11 @@ class AgentSession:
                 self._overrides = overrides
                 agent.events.approver = self.broker
                 agent.events.asker = self.questions
+                from ovat.agent.loop import AgentLoop
+                if (isinstance(agent, AgentLoop)
+                        and config.model.provider == "ovms"):
+                    from ovat.agent.pictures import Pictures
+                    agent.pictures = Pictures(self.cwd, self.attached)
             self._estimate_context()
 
             def _on_bus(e: Event) -> None:
@@ -463,7 +487,8 @@ class AgentSession:
         from ovat.agent.session import Session
         prompt = compose_system_prompt(self.config, Path(self.cwd)) if self.config else None
         fresh = Session(system_prompt=prompt)
-        fresh.messages.extend(dict(m) for m in messages if _chat_message(m))
+        fresh.messages.extend(_replayable(m) for m in messages
+                              if _chat_message(m))
         self.agent.session = fresh
         self._estimate_context()
         return True

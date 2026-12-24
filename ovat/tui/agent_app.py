@@ -38,6 +38,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 from textual.widgets.markdown import MarkdownBlock
 
+from ovat import userdata
 from ovat.agentic import session as s
 from ovat.cli.theme import OVAT_THEME
 from ovat.tui import agent_completion, agent_text
@@ -153,6 +154,11 @@ class OvatAgentApp(WaitingInputs, VibeApp):
     }
     #messages .found { background: $primary 30%; }
     #waiting-line { height: 1; padding: 0 1; color: $text-muted; }
+    #to-bottom {
+        overlay: screen; width: auto; height: 1; padding: 0 1;
+        background: $surface-lighten-2; color: $foreground;
+    }
+    #to-bottom:hover { background: $primary; color: $background; }
     """
 
     # Shift+Up/Down scroll the transcript, but not as priority bindings
@@ -273,6 +279,17 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         if typed is not None and not typed.value and self._drop_last_waiting():
             return
         super().action_interrupt_or_quit()
+
+    async def _prepare_prompt_or_abort(self, message: str):
+        """Whatever is wrong with an attached file, the app stays open and
+        what was typed goes back into the prompt."""
+        try:
+            return await super()._prepare_prompt_or_abort(message)
+        except Exception as exc:
+            await self._remove_loading_widget()
+            await self._note(f"This could not be sent: {type(exc).__name__}: "
+                             f"{str(exc)[:300]}", "error")
+            return None
 
     def _compacting(self) -> bool:
         return (self.event_handler is not None
@@ -881,12 +898,30 @@ def _trusted_workflow(cwd: str) -> str | None:
     return None
 
 
+def _default_workflow(cwd: str) -> str | None:
+    """The person's own workflow: `cd` to any project and type `ovat`."""
+    from ovat.agentic import trust
+    kept = userdata.default_workflow()
+    if not kept.is_file():
+        return None
+    why = (None if trust.status(cwd) == "trusted"
+           else trust.needs_trust_anywhere(str(kept)))
+    if why is None:
+        return str(kept)
+    print(f"Your default workflow is not loaded in this folder, because {why}. "
+          f"Use /trust inside OVAT or `ovat agent --trust` when you know the "
+          f"folder.", file=sys.stderr)
+    return None
+
+
 def run(workflow: str | None = None, *,
         continue_session: bool = False,
         resume_session_id: str | None = None) -> None:
     """Entry point for `ovat agent`."""
     if workflow is None:
         workflow = _trusted_workflow(os.getcwd())
+        if workflow is None:
+            workflow = _default_workflow(os.getcwd())
     asyncio.run(run_agent(workflow,
                           continue_session=continue_session,
                           resume_session_id=resume_session_id))

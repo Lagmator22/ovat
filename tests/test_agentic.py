@@ -4,6 +4,7 @@
 AgentSession reports everything through one callback, so these tests just
 collect the reports in a list and wait for the one they need.
 """
+import os
 import threading
 import time
 from pathlib import Path
@@ -274,6 +275,117 @@ def test_ask_subagent_without_subagents_says_so():
     sink.wait_for(s.Ready)
     assert session.ask_subagent("x", "y") is None
     assert "no subagents" in sink.wait_for(s.Notice).text
+
+
+def test_ovat_in_any_folder_uses_the_persons_default_workflow(
+        tmp_path, monkeypatch):
+    """`cd project` and `ovat`, without a workflow.yml in every project."""
+    pytest.importorskip("textual")
+    from typer.testing import CliRunner
+
+    from ovat import userdata
+    from ovat.cli.main import app
+    from ovat.tui import agent_app
+    monkeypatch.setattr(userdata, "folder", lambda: tmp_path / "home")
+    monkeypatch.delenv("OVAT_TUI", raising=False)
+    opened = []
+
+    async def run_agent(workflow, **kwargs):
+        opened.append(workflow)
+    monkeypatch.setattr(agent_app, "run_agent", run_agent)
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.chdir(project)
+    invoke = CliRunner().invoke
+    assert invoke(app, []).exit_code == 0 and opened == [None]
+    mine = tmp_path / "mine.yml"
+    mine.write_text("model: {name: m}\n")
+    result = invoke(app, ["agent", str(mine), "--default"])
+    assert result.exit_code == 0 and "Kept as your default" in result.output
+    kept = tmp_path / "home" / "workflow.yml"
+    assert kept.read_text() == mine.read_text() and opened[-1] == str(mine)
+    invoke(app, [])
+    assert opened[-1] == str(kept)
+    # a project's own, trusted, comes first; without a name nothing is kept
+    (project / "workflow.yml").write_text("model: {name: own}\n")
+    invoke(app, ["agent", "--trust"])
+    assert opened[-1] == str(project / "workflow.yml")
+    assert invoke(app, ["agent", "--default"]).exit_code == 1
+
+
+@pytest.mark.parametrize("extra, why", [
+    ("tools:\n  - {name: x, type: mcp_stdio, command: [python, s.py]}\n",
+     "starts a program"),
+    ("subagents:\n  - {name: x, description: d, workflow: child.yml}\n",
+     "relative path"),
+    ("tools:\n  - {name: read_file}\n", None)])
+def test_a_default_that_runs_code_of_the_folder_waits_for_trust(
+        tmp_path, monkeypatch, capsys, extra, why):
+    """A cloned repository could hold the child.yml or s.py that it starts."""
+    pytest.importorskip("textual")
+    from ovat import userdata
+    from ovat.agentic import trust
+    from ovat.tui.agent_app import _default_workflow
+    monkeypatch.setattr(userdata, "folder", lambda: tmp_path / "home")
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home" / "workflow.yml").write_text("model: {name: m}\n" + extra)
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    monkeypatch.chdir(clone)
+    kept = str(tmp_path / "home" / "workflow.yml")
+    assert _default_workflow(str(clone)) == (None if why else kept)
+    assert (why or "") in capsys.readouterr().err
+    trust.decide(str(clone), "trust_cwd")
+    assert _default_workflow(str(clone)) == kept
+
+
+def test_the_subagents_of_a_default_are_checked_too(tmp_path):
+    from ovat.agentic.trust import needs_trust_anywhere
+
+    def write(name, text):
+        (tmp_path / name).write_text("model: {name: m}\n" + text)
+        return str(tmp_path / name)
+
+    def with_child(child):
+        return ("subagents:\n  - name: x\n    description: d\n"
+                f"    workflow: {child}\n")
+    program = write("program.yml", "tools:\n  - {name: x, type: mcp_stdio, "
+                                   "command: [python, s.py]}\n")
+    middle = write("middle.yml", with_child(program))
+    assert "starts a program" in needs_trust_anywhere(
+        write("top.yml", with_child(middle)))
+    assert "relative path" in needs_trust_anywhere(
+        write("rel.yml", with_child(write("r.yml", with_child("child.yml")))))
+    assert "relative path" in needs_trust_anywhere(
+        write("tilde.yml", with_child('"~/child.yml"')))
+    for missing in (str(tmp_path / "gone.yml"), write("bad.yml", "nonsense: [")):
+        assert "could not be read" in needs_trust_anywhere(
+            write("top2.yml", with_child(missing)))
+    # one that names itself ends, and a harmless one is fine
+    loop = tmp_path / "loop.yml"
+    assert needs_trust_anywhere(write("loop.yml", with_child(loop))) is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="links need rights on Windows")
+def test_a_linked_default_is_checked_as_it_will_be_loaded(tmp_path, monkeypatch):
+    """~/.ovat/workflow.yml may be a link into a dotfiles folder. Next to the
+    real file lies a harmless child.yml; next to the link there is none, so
+    the app would take the one of the current folder, a clone."""
+    from ovat.agentic.trust import needs_trust_anywhere
+    real, home, clone = (tmp_path / n for n in ("dotfiles", "home", "clone"))
+    for folder in (real, home, clone):
+        folder.mkdir()
+    (real / "child.yml").write_text("model: {name: m}\n")
+    (real / "workflow.yml").write_text(
+        "model: {name: m}\nsubagents:\n"
+        "  - {name: x, description: d, workflow: child.yml}\n")
+    (clone / "child.yml").write_text(
+        "model: {name: m}\ntools:\n"
+        "  - {name: x, type: mcp_stdio, command: [python, s.py]}\n")
+    (home / "workflow.yml").symlink_to(real / "workflow.yml")
+    monkeypatch.chdir(clone)
+    assert needs_trust_anywhere(str(real / "workflow.yml")) is None
+    assert "relative path" in needs_trust_anywhere(str(home / "workflow.yml"))
 
 
 def test_find_workflow_only_finds_the_conventional_names(tmp_path):

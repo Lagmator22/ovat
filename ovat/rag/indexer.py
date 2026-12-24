@@ -9,10 +9,11 @@ Depends only on the ``RetrieverProvider`` contract.
 import os
 from pathlib import Path
 
+from ovat import pdf
 from ovat.providers.base import RetrieverProvider
 
-# Plain-text extensions indexed; binary formats (PDFs, images) are skipped.
-TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".rst"}
+# Indexed: plain text, and the text of PDFs when `ovat[pdf]` is installed.
+TEXT_SUFFIXES = {".txt", ".md", ".markdown", ".rst", pdf.SUFFIX}
 
 
 def chunk_text(text: str, size: int = 512, overlap: int = 64) -> list[str]:
@@ -67,7 +68,7 @@ def index_folder(folder: str, retriever: RetrieverProvider,
     total = len(paths)
     total_files = 0
     total_chunks = 0
-    indexed = {}
+    indexed, skipped = {}, []
     for done, path in enumerate(paths, start=1):
         try:
             # utf-8-SIG, not utf-8: a file saved with a BOM (the Windows default
@@ -76,7 +77,14 @@ def index_folder(folder: str, retriever: RetrieverProvider,
             # and the citation -- retrieval on an AI PC returned
             # '\ufeffThe Q3 review concluded...' as the stored text. utf-8-sig
             # strips it when present and is identical to utf-8 when it is not.
-            text = path.read_text(encoding="utf-8-sig", errors="ignore")
+            text = (pdf.text(path) if path.suffix.lower() == pdf.SUFFIX else
+                    path.read_text(encoding="utf-8-sig", errors="ignore"))
+        except pdf.PDFError as exc:
+            # Said, not skipped in silence: the person put the file there.
+            skipped.append(str(exc))
+            if on_progress is not None:
+                on_progress(done, total, str(path))
+            continue
         except (OSError, UnicodeDecodeError):
             if on_progress is not None:
                 on_progress(done, total, str(path))
@@ -100,7 +108,8 @@ def index_folder(folder: str, retriever: RetrieverProvider,
             # Empty files are reported too. They cost nothing to skip, but a
             # bar that silently stops short of its total reads as a failure.
             on_progress(done, total, str(path))
-    return {"files": total_files, "chunks": total_chunks, "indexed": indexed}
+    return {"files": total_files, "chunks": total_chunks, "indexed": indexed,
+            "skipped": skipped}
 
 
 # Which files an index was built from, and when they were last changed. It
