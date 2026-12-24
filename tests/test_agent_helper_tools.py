@@ -457,22 +457,26 @@ def test_project_context_appends_agents_and_ovat_md(tmp_path):
 
 
 def test_project_context_with_no_files_or_no_base_prompt(tmp_path):
+    # Where it works comes along anyway.
     assert factory.compose_system_prompt(
-        _cfg(system_prompt="base", project_context=True), tmp_path) == "base"
+        _cfg(system_prompt="base", project_context=True), tmp_path
+    ).startswith("base\n\n## Where you are")
     (tmp_path / "AGENTS.md").write_text("rules")
     prompt = factory.compose_system_prompt(
         _cfg(project_context=True), tmp_path)
-    assert prompt.startswith("## Project instructions from AGENTS.md")
+    assert prompt.startswith("## Where you are")
+    assert "## Project instructions from AGENTS.md\n\nrules" in prompt
     (tmp_path / "AGENTS.md").write_text("   \n")        # empty is skipped
-    assert factory.compose_system_prompt(
-        _cfg(project_context=True), tmp_path) is None
+    assert "Project instructions" not in factory.compose_system_prompt(
+        _cfg(project_context=True), tmp_path)
 
 
 def test_project_context_is_cut_and_says_so(tmp_path):
     (tmp_path / "AGENTS.md").write_text("x" * 20_000)
     prompt = factory.compose_system_prompt(
         _cfg(project_context=True), tmp_path)
-    assert prompt.count("x") == factory.PROJECT_CONTEXT_CHARS
+    assert "x" * factory.PROJECT_CONTEXT_CHARS in prompt
+    assert "x" * (factory.PROJECT_CONTEXT_CHARS + 1) not in prompt
     assert "AGENTS.md was cut at 12000 characters" in prompt
 
 

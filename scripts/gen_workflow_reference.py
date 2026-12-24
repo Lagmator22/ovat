@@ -111,7 +111,7 @@ PURPOSE = {
                                    "sends it.",
 
     ("tools", "name"): "`search_docs`, `transcribe`, `describe_image`, the "
-                       "coding tools `read_file`, `write_file`, `edit`, "
+                       "coding tools `list_files`, `read_file`, `write_file`, `edit`, "
                        "`grep`, `shell` (they work inside the folder you "
                        "run from; the last three ask first), `todo` (the "
                        "agent's own task list), `ask_user` (asks the person "

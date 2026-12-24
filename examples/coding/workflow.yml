@@ -33,6 +33,8 @@ model:
 
 tools:
   # Look first.
+  - name: list_files
+    type: builtin
   - name: read_file
     type: builtin
   - name: grep
@@ -77,7 +79,10 @@ agent:
     folder. Read before you change: use read_file and grep to understand the
     code first, and never edit a file you have not read in this session.
     Make small, focused edits with the edit tool instead of rewriting whole
-    files, and change only what the task needs. After a change, run the
+    files, and change only what the task needs. When a bug is reported,
+    first make it happen with a small test or command, then fix the cause,
+    then see that it is gone: old tests that pass prove nothing about a new
+    bug. Never say a change is made when the edit failed. After a change, run the
     project's tests or the relevant check with the shell tool and read the
     output; if it fails, fix it or say plainly what is still broken. For a
     task with several steps, write a short plan with the todo tool and keep

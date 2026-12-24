@@ -17,9 +17,10 @@ import re
 from pathlib import Path
 
 
-# The five coding tools. exposure.py never offers them to a remote caller;
+# The coding tools. exposure.py never offers them to a remote caller;
 # permissions.py makes the three that change things ask by default.
-CODING_TOOLS = frozenset({"read_file", "write_file", "edit", "grep", "shell"})
+CODING_TOOLS = frozenset({"read_file", "write_file", "edit", "grep",
+                          "list_files", "shell"})
 # The web tools send the model's words (a URL, a query) off this machine.
 WEB_TOOLS = frozenset({"web_fetch", "web_search"})
 ASK_BY_DEFAULT = frozenset({"write_file", "edit", "shell"}) | WEB_TOOLS

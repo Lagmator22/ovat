@@ -37,7 +37,7 @@ The first `serve` downloads the model. Watch `ovms.log` if it looks stuck.
 
 | Tool | Default |
 | --- | --- |
-| `read_file`, `grep`, `todo`, `ask_user` | runs |
+| `list_files`, `read_file`, `grep`, `todo`, `ask_user` | runs |
 | `write_file`, `edit`, `shell`, `web_fetch`, `web_search` | asks you first |
 
 Each question offers once, for the session, or always. "Always" is saved in

@@ -58,6 +58,7 @@ _WORDS = {
     "write_file": ("Creating", "Created", "Writing file"),
     "edit": ("Editing", "Edited", "Editing files"),
     "grep": ("Searching", "Searched", "Searching files"),
+    "list_files": ("Listing", "Listed", "Listing files"),
     "shell": ("Running", "Ran", "Running command"),
     # Structured helper and web tools using the same verb-tuple format.
     "todo": ("Updating", "Updated", "Managing todos"),
@@ -217,6 +218,9 @@ def _coding_text(shown: dict) -> str:
     if kind == "grep":
         n = shown.get("match_count", 0)
         return f"{shown.get('pattern', '')} ({n} match{'' if n == 1 else 'es'})"
+    if kind == "list_files":
+        n = shown.get("count", 0)
+        return f"{n} file{'' if n == 1 else 's'} in {shown.get('path', '.')}"
     if kind == "read_file":
         n = shown.get("num_lines", 0)
         return f"{n} line{'' if n == 1 else 's'} from {shown['file_path']}"

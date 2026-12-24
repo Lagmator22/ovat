@@ -957,7 +957,7 @@ Three layers, each talking to the next through a small interface:
   `/config` changes back to `workflow.yml` keeping the comments (`atomic.py`
   makes the write all-or-nothing).
 
-**Coding tools.** `read_file`, `write_file`, `edit`, `grep`, `shell`,
+**Coding tools.** `list_files`, `read_file`, `write_file`, `edit`, `grep`, `shell`,
 `todo`, `ask_user`, `web_fetch` and `web_search` live in `ovat/tools/`. The
 file tools resolve every path through `ovat/tools/project.py`, which rejects
 anything that ends up outside the project folder, symlinks included. `shell`

@@ -218,7 +218,7 @@ as always `"stop"`.
   (`a2a/<id>.token`) live there, NEVER in the project's own `.ovat/`: a
   cloned repo could plant either one.
 - `ovat/tools/` coding tools: `project.py` (the project fence,
-  `resolve_inside`, `save_text`), `read_file.py`, `write_file.py`, `edit.py`,
+  `resolve_inside`, `save_text`), `list_files.py`, `read_file.py`, `write_file.py`, `edit.py`,
   `grep.py`, `shell.py`, `todo.py`, `ask_user.py`, `web_fetch.py`,
   `web_search.py`. Writes are all-or-nothing. `shell` is not fenced in.
 - `ovat/tui/`: the agent TUI. `agent_app.py` starts it, `agent_commands.py`

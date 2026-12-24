@@ -20,7 +20,7 @@ from ovat.tools.read_file import read_file_impl
 from ovat.tools.shell import shell_impl
 from ovat.tools.write_file import write_file_impl
 
-NAMES = ["read_file", "write_file", "edit", "grep", "shell"]
+NAMES = ["list_files", "read_file", "write_file", "edit", "grep", "shell"]
 
 
 @pytest.fixture
@@ -395,6 +395,7 @@ def test_args_models_accept_the_model_calling_with_only_required_fields():
 def test_default_permissions_ask_for_the_three_that_change_things():
     assert default_permission("builtin", None, "read_file") == "allow"
     assert default_permission("builtin", None, "grep") == "allow"
+    assert default_permission("builtin", None, "list_files") == "allow"
     for name in ("write_file", "edit", "shell"):
         assert default_permission("builtin", None, name) == "ask"
     # Callers that do not pass a name, and other kinds, are as before.
