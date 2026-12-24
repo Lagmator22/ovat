@@ -1488,3 +1488,15 @@ def test_a_remote_agent_tool_can_be_cancelled_on_its_own(monkeypatch):
     worker.join(5)
     assert out[0].display["failed"] is True
     assert runner.get_runs()[0]["status"] == "cancelled"
+
+
+def test_the_agent_example_reaches_its_local_a2a_agent_without_a_setting():
+    """Its README says the token is found by itself. It named a variable, and
+    a named one that is not set is an error, so team_docs always failed."""
+    from pathlib import Path
+
+    from ovat.config.workflow import load_workflow
+    root = Path(__file__).resolve().parent.parent
+    config = load_workflow(str(root / "examples" / "agent" / "workflow.yml"))
+    peer, = [x for x in config.subagents if x.a2a is not None]
+    assert "127.0.0.1" in peer.a2a.url and peer.a2a.token_env is None

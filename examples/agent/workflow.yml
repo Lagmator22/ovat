@@ -10,7 +10,6 @@
 #   ovat serve examples/agent/workflow.yml          # OVMS, once
 #   ovat index ./examples/rag/docs examples/rag/workflow.yml
 #   ovat a2a serve examples/rag/workflow.yml --port 9100   # another terminal
-#   set OVAT_A2A_TOKEN to the output of `ovat a2a token`  (same folder)
 #   ovat agent examples/agent/workflow.yml
 # See README.md in this folder for the PowerShell lines.
 
@@ -56,7 +55,10 @@ subagents:
     description: The team's documentation agent, reached over A2A.
     a2a:
       url: http://127.0.0.1:9100
-      token_env: OVAT_A2A_TOKEN
+      # Started from this same folder, its token is found without a setting.
+      # For an agent from another folder or machine, name the variable that
+      # holds its token (see `ovat a2a token`):
+      # token_env: OVAT_A2A_TOKEN
 
   # Any OpenAI-compatible API works: Mistral, OpenAI, Groq, a remote OVMS.
   # Change base_url and model, and put the key in the named variable.
