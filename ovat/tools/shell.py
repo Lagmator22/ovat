@@ -25,7 +25,7 @@ from ovat.tools.project import Shown, fail
 
 DEFAULT_TIMEOUT = 120
 MAX_TIMEOUT = 600
-MAX_OUTPUT_CHARS = 30_000        # per stream; the head is kept
+MAX_OUTPUT_CHARS = 30_000        # per stream; its start and its end are kept
 
 
 def _decode(data: bytes) -> str:
@@ -43,26 +43,42 @@ def _decode(data: bytes) -> str:
 
 
 class _Capture(threading.Thread):
-    """Reads one pipe to the end, keeping at most `cap` bytes of it."""
+    """Reads one pipe to the end, keeping at most `cap` bytes of it: a third
+    from the start and the rest from the end. Tests and compilers say what
+    went wrong last, and only the start used to be kept."""
 
     def __init__(self, stream, cap: int):
         super().__init__(daemon=True, name="ovat-shell-pipe")
-        self.stream, self.cap = stream, cap
-        self.chunks: list[bytes] = []
-        self.kept = 0
-        self.truncated = False
+        self.stream = stream
+        # 100 less: the line that says what is missing counts too.
+        self.first, self.last = cap // 3, cap - cap // 3 - 100
+        self.head = b""
+        self.tail = b""
+        self.left_out = 0
 
     def run(self) -> None:
         for chunk in iter(lambda: self.stream.read1(65536), b""):
-            room = self.cap - self.kept
+            room = self.first - len(self.head)
             if room > 0:
-                self.chunks.append(chunk[:room])
-                self.kept += min(len(chunk), room)
-            if len(chunk) > room:
-                self.truncated = True
+                self.head, chunk = self.head + chunk[:room], chunk[room:]
+            self.tail += chunk
+            if len(self.tail) > self.last:
+                self.left_out += len(self.tail) - self.last
+                self.tail = self.tail[-self.last:]
+
+    @property
+    def truncated(self) -> bool:
+        return self.left_out > 0
 
     def text(self) -> str:
-        return _decode(b"".join(self.chunks))
+        if not self.left_out:
+            return _decode(self.head + self.tail)
+        # Whole lines on both sides of the gap; a character cut in two would
+        # make the rest look like another encoding.
+        head = self.head[:self.head.rfind(b"\n") + 1] or self.head
+        tail = self.tail[self.tail.find(b"\n") + 1:] or self.tail
+        return (f"{_decode(head)}[... {self.left_out} bytes left out of the "
+                f"middle ...]\n{_decode(tail)}")
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:
@@ -130,7 +146,8 @@ def shell_impl(command: str, root: Path, timeout: int | None = None,
     if stderr:
         parts.append("[stderr]\n" + stderr.rstrip("\n"))
     if truncated:
-        parts.append(f"[output cut at {MAX_OUTPUT_CHARS} characters]")
+        parts.append(f"[long output: the middle was left out, at most "
+                     f"{MAX_OUTPUT_CHARS} characters are kept]")
     body = "\n".join(parts)
 
     if ended == "cancelled":
