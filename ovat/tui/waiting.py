@@ -12,6 +12,7 @@ from __future__ import annotations
 from textual.css.query import NoMatches
 from textual.widgets import Static
 
+from ovat.tui.to_bottom import ToBottom
 from ovat.tui.vibe.cli.textual_ui.app import BottomApp
 
 CHECK_EVERY_S = 0.1
@@ -50,7 +51,7 @@ class WaitingInputs:
         self._waiting = []
         line = WaitingLine("", id="waiting-line")
         line.display = False
-        self.mount(line, before="#bottom-app-container")
+        self.mount(ToBottom(), line, before="#bottom-app-container")
         self.set_interval(CHECK_EVERY_S, self._run_waiting)
 
     def _show_waiting(self) -> None:

@@ -153,6 +153,8 @@ class OvatAgentApp(WaitingInputs, VibeApp):
     }
     #messages .found { background: $primary 30%; }
     #waiting-line { height: 1; padding: 0 1; color: $text-muted; }
+    #to-bottom { height: 1; text-align: center; color: $primary; }
+    #to-bottom:hover { background: $primary 20%; text-style: bold; }
     """
 
     # Shift+Up/Down scroll the transcript, but not as priority bindings

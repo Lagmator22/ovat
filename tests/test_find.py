@@ -240,3 +240,32 @@ def test_esc_closes_find_and_no_match_is_said():
             await until(pilot, lambda: not isinstance(app.screen, FindScreen))
             assert app.is_running
     run(go())
+
+
+def test_a_button_leads_back_down_after_scrolling_up():
+    from ovat.tui.to_bottom import ToBottom
+
+    async def go():
+        async with running(size=(90, 24), session_factory=Talk) as (
+                app, pilot, fake, handle):
+            for word in ("apples", "pears", "plums"):
+                await _ask(app, pilot, fake, word)
+            button, chat = app.query_one(ToBottom), app._chat_widget
+            await until(pilot, lambda: chat.is_at_bottom)
+            await pilot.pause(0.4)
+            assert not button.display
+            await pilot.press("pageup")
+            await until(pilot, lambda: button.display and button.region.area)
+            await pilot.click(ToBottom)
+            await until(pilot, lambda: chat.is_at_bottom and not button.display)
+            # and new text is followed again
+            await _ask(app, pilot, fake, "figs")
+            await until(pilot, lambda: chat.is_at_bottom and _on_screen(
+                app, app.query(AssistantMessage).last()))
+            await pilot.pause(0.4)
+            assert not button.display
+            await pilot.press("ctrl+home")
+            await until(pilot, lambda: button.display)
+            await pilot.press("ctrl+end")
+            await until(pilot, lambda: not button.display)
+    run(go())
