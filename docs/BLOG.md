@@ -33,8 +33,8 @@ An "AI agent" is a simple idea: a model that can call your functions. Ask it
 about a file, and instead of guessing, it calls `search_docs` and reads the
 answer back to you.
 
-Building one that runs on your own machine is where it gets long. Today every
-local agent means hand-writing the same pieces: the loop that sends the
+Building one that runs on your own machine takes longer than you would expect,
+because you end up writing the same pieces by hand: the loop that sends the
 conversation to the model and runs the tools it asks for, a JSON schema for
 every tool, retries and error handling for when the model or a tool gets it
 wrong, and the setup that starts a model server on the right device. Change the
@@ -72,20 +72,18 @@ while True:                                            # the loop, by hand
                          "content": str(result)})
 ```
 
-That is already a screenful with the interesting parts removed. Still missing:
-an iteration cap so a confused model cannot loop forever, error handling so a
-failing tool does not kill the run, session history if you want a second turn,
-device selection, and starting the model server in the first place.
+That is a screenful already, and a lot is still missing: an iteration cap so a
+confused model cannot loop forever, error handling so a failing tool does not
+kill the run, session history if you want a second turn, device selection, and
+starting the model server in the first place.
 
-None of that is your product. Every project writes it, and every copy ends up
-a little different.
+You probably sat down to build something else. That plumbing is the part OVAT
+takes over.
 
 **What OVAT changes: one YAML file and one command.** You state what you want
 (this model, on this device, with these tools and this system prompt) and OVAT
 builds the agent. The framework is one word in that file, and swapping it
-changes nothing else: not your tools, not your prompt, not a line of Python.
-Your attention goes to the tools, the prompt and the model, and none of it to
-the machinery underneath.
+changes nothing else. Your tools, your prompt and your Python stay as they are.
 
 ---
 
@@ -168,8 +166,7 @@ OpenVINO is the other half. It is what gets top performance out of AI
 workloads on an Intel AI PC, across its CPU, GPU and NPU. Compressing a model's
 weights to INT8 or INT4 is one of the techniques it uses to make a model fit
 and run faster: Qwen3.5-4B with INT4 weights is a 3.5 GB download and runs on
-an integrated GPU. That is the difference between "you need a datacentre" and
-"you need a laptop".
+an integrated GPU. In other words, a laptop is enough.
 
 OVAT detects what you have via `openvino.Core().get_available_devices()` and
 suggests a device for each kind of model. This is OVAT's default routing
@@ -220,8 +217,8 @@ Model Server archive, checks its SHA-256, and unpacks it into `~/.ovat/ovms`,
 a folder OVAT already searches. **Nothing is added to your `PATH` and no
 environment variable is needed.** Run it once per machine.
 
-It installs OVMS 2026.4.1, the version OVAT is tested against. That pin was
-measured, not picked for being newest: on 15 tool-calling questions through
+It installs OVMS 2026.4.1, the version OVAT is tested against. We compared two
+versions before settling on it: on 15 tool-calling questions through
 all four engines on a Windows AI PC, 2026.4.1 answered 56 of 60 correctly
 against 42 of 60 for 2026.2.1, and its GPU server peaked at 4.9 GB during
 those runs instead of 17.3 GB. If an older OVMS is already installed,
@@ -300,10 +297,10 @@ On the minimal tier a full agent run fits in 8 GB. That is the target the projec
 sources: examples/rag/docs/ovat-facts.md
 ```
 
-The `sources:` line is the point. Retrieval is easy to fake and hard to trust, so
-OVAT prints the paths **itself**, from the tool result, not by asking the model
-to remember to cite them. Models comply most of the time, which is exactly the
-sort of "most of the time" that ruins a demo.
+Look at the `sources:` line. OVAT prints those paths **itself**, from what the
+search returned. You can also ask the model to cite its sources, and most of the
+time it will. The time it forgets is usually the time you are showing it to
+someone.
 
 The index also remembers when it read each file. Edit a document afterwards
 and the next `ovat run` or `ovat chat` names it in a warning, because an old
@@ -363,8 +360,8 @@ agent:
   <img src="assets/diagrams/engines-light.svg" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
 </picture>
 
-Same model, same tools, same prompt. And because "it's just a one-word change" is
-easy to claim and easy to get wrong, OVAT ships the thing that checks:
+The model, the tools and the prompt stay the same. You do not have to take our
+word for it, because there is a command that compares them:
 
 ```bash
 ovat bench examples/react/workflow.yml -i "What can you do?" --out report.json
@@ -376,8 +373,8 @@ One question, every engine, one server, side by side:
 <img src="assets/screens/bench-tokens-all-four.png" width="820px" alt="ovat bench on examples/rag/workflow.yml on the Intel AI PC: native, react, llamaindex and openai-agents all answer ok, and every engine reports its tokens in and out and its tool calls.">
 </div>
 
-Build time, answer time, peak memory, token and tool-call counts. Two deliberate
-behaviours in that table:
+You get build time, answer time, peak memory, and token and tool-call counts. Two
+things in that table are on purpose:
 
 - **A failing engine is a row, not a crash.** A missing extra should not destroy
   the comparison you were running.
@@ -413,6 +410,10 @@ tools:
 ```bash
 hf download OpenVINO/whisper-base-int8-ov --local-dir models/whisper-base-int8-ov
 
+# a short clip to try it on (any .wav of yours works too)
+curl -L https://storage.openvinotoolkit.org/models_contrib/speech/2021.2/librispeech_s5/how_are_you_doing_today.wav \
+    -o examples/audio-multimodal/sample.wav
+
 ovat run examples/audio-multimodal/workflow.yml \
     -i "What is said in examples/audio-multimodal/sample.wav?"
 ```
@@ -425,8 +426,8 @@ agent's model. Qwen3.5 is a *unified* export, text generation and image
 understanding in one set of weights, so the whole example costs 3.5 GB plus
 80 MB of speech-to-text, rather than adding a separate 5 GB vision model.
 
-Nothing here is set outside the file. A workflow that names its models is a
-workflow someone else can run.
+Both models are named in the file, so anyone who has them can run the same
+workflow.
 
 Full walkthrough: [`examples/audio-multimodal/`](https://github.com/Lagmator22/ovat/tree/main/examples/audio-multimodal).
 
@@ -440,7 +441,7 @@ full-screen terminal app: `pip install "ovat[tui]"`, then run `ovat` (or
 reasoning on the native engine, shows every tool call as a structured card,
 swaps models and engines with `/model` and `/engine`, and pauses for explicit
 approval before writing files, running shell commands or calling external
-agents.
+agents. You can also drag pictures, PDFs or a whole folder onto the prompt.
 
 Security boundaries are kept outside the repository: an untrusted directory's
 `./workflow.yml` is never loaded automatically until you approve it with
@@ -457,7 +458,7 @@ project tree.
   <img src="assets/diagrams/agent-tui-light.svg" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
 </picture>
 
-The part worth showing is the subagents. A workflow can
+The subagents are worth a closer look. A workflow can
 name other agents it may hand a task to: another OVAT workflow, a model behind
 any OpenAI-compatible API, or an agent running somewhere else and reached over
 the Agent2Agent protocol (A2A). In the screenshot below, `/serve` offers the
@@ -503,16 +504,16 @@ handed the question to a subagent, which took 53 of the 82 seconds.
 <img src="assets/screens/agent-tui/agent-trace-and-model-picker.png" width="760px" alt="The /tools table, the /status token totals and the /trace of the last answer: three turns with the tool calls search_docs and delegate and their times and token counts.">
 </div>
 
-The constraint that shaped it is worth stating, because it is a constraint
-rather than a feature: **the CLI must work with no TUI installed.** `textual`
+One rule shaped how all of this is built: **the CLI must work with no TUI
+installed.** `textual`
 and `pyfiglet` live in the `[tui]` extra only, a module-level `import textual`
 appears only in the TUI's own files, and a test fails the build if the CLI's
 entry point imports it or a command stops working without it. The same rule
 keeps LangChain, LlamaIndex and the Agents SDK out of a plain CLI import.
 
-That is easy to say and easy to break. One top-level import in the wrong module
-and a base install crashes on startup. And the dev test suite cannot catch it,
-because the dev extra installs everything, so CI has a separate job that does a
+It is an easy rule to break. One top-level import in the wrong module and a base
+install crashes on startup, and the normal tests do not notice, because the dev
+extra installs everything. So CI has a separate job that does a
 bare install and asserts that importing the CLI pulls in none of them.
 
 ---
@@ -546,10 +547,10 @@ And the models themselves:
 
 The 4B numbers were measured on a real Intel AI PC (`4.3 GB` steady and
 `6.5 GB` peak during initial model load); the rows written with `~` are
-estimates from parameter count and precision, not measurements. Note the peak
-sits **2.2 GB above** steady state, the load spike decides whether a model
-fits, which is why an 8 GB machine should start at 0.8B even though 4B looks
-like it fits on steady-state RAM.
+estimates from parameter count and precision, not measurements. The peak
+is **2.2 GB above** the steady figure, and it is the peak that decides whether a
+model fits. That is why an 8 GB machine should start with the 0.8B model, even
+though 4B looks like it would fit.
 
 Switching tiers is two lines:
 
@@ -560,7 +561,8 @@ model:
 ```
 
 One more field matters more than it looks: `tool_parser`. It tells OVMS how to
-decode the model's tool calls, and the right answer differs by model family, `qwen3coder` for Qwen3.5, `hermes3` for Qwen3. Get it wrong and the model asks
+decode the model's tool calls, and it depends on the model family: `qwen3coder`
+for Qwen3.5, `hermes3` for Qwen3. Get it wrong and the model asks
 for a tool, the server cannot read the request, and you get a fluent answer that
 called nothing. OVAT derives it from the model name when you leave it out, and
 warns loudly if a tool call comes back undecoded.
@@ -598,9 +600,9 @@ ovat run workflow.yml -i "..." --trace trace.json
 Per-turn latency, tokens, which tool ran and for how long, and the sources it
 retrieved. `ovat telemetry` adds live CPU, RAM and Intel GPU/NPU numbers.
 
-Because this is a measurement tool, it follows two rules strictly. **Unknown
-stays unknown**, a server that reports no token counts produces `null`, never
-`0`. And **an unavailable source says why**: on macOS the Intel row reads *"Intel
+Two rules keep these numbers honest. **Unknown stays unknown**: a server that
+reports no token counts gives you `null`, never `0`. And **a missing source says
+why**: on macOS the Intel row reads *"Intel
 Unified Telemetry does not run on macOS"* rather than showing zeros, because a
 missing sensor and an idle one look identical in a graph.
 
@@ -650,14 +652,14 @@ more, list them under `env:`, and `${VAR}` is filled in from your shell:
       API_TOKEN: ${MY_TOKEN}
 ```
 
-The door swings both ways: OVAT's own tools are MCP servers too, so
+It works the other way round too. OVAT's own tools are MCP servers too, so
 `python -m ovat.tools.transcribe` gives any MCP-aware agent OpenVINO Whisper.
 
 ---
 
 ## 12. What it is not
 
-Worth being straight about, so you know whether this fits:
+So you can tell early whether it fits what you need:
 
 - **Not an inference engine.** OVMS does that. OVAT is the layer above.
 - **Not a cloud product.** No hosted anything, no keys, no telemetry phoning
@@ -666,8 +668,8 @@ Worth being straight about, so you know whether this fits:
   *building* things.
 - **Not a public service.** It is a local developer tool with no user accounts.
   The optional A2A server, which lets other agents ask yours a question,
-  listens on 127.0.0.1 only, wants a bearer token even there, and exposes only
-  the tools you list. It is off until you start it.
+  listens on 127.0.0.1 by default, wants a bearer token even there, and exposes
+  only the tools you list. It is off until you start it.
 
 ---
 
@@ -679,7 +681,8 @@ ovat init workflow.yml
 ovat doctor workflow.yml
 ```
 
-If `doctor` is green, you are four commands from a working local agent.
+If `doctor` is green, `ovat serve workflow.yml` and then `ovat run` are all that is
+left.
 
 - **Repository**, <https://github.com/Lagmator22/ovat>
 - **Interactive docs site**, <https://lagmator22.github.io/ovat-navigate/>, guided tour of the architecture, results and codebase
