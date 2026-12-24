@@ -276,6 +276,42 @@ def test_ask_subagent_without_subagents_says_so():
     assert "no subagents" in sink.wait_for(s.Notice).text
 
 
+def test_ovat_in_any_folder_uses_the_persons_default_workflow(
+        tmp_path, monkeypatch):
+    """`cd project` and `ovat`, without a workflow.yml in every project."""
+    pytest.importorskip("textual")
+    from typer.testing import CliRunner
+
+    from ovat import userdata
+    from ovat.cli.main import app
+    from ovat.tui import agent_app
+    monkeypatch.setattr(userdata, "folder", lambda: tmp_path / "home")
+    monkeypatch.delenv("OVAT_TUI", raising=False)
+    opened = []
+
+    async def run_agent(workflow, **kwargs):
+        opened.append(workflow)
+    monkeypatch.setattr(agent_app, "run_agent", run_agent)
+    project = tmp_path / "project"
+    project.mkdir()
+    monkeypatch.chdir(project)
+    invoke = CliRunner().invoke
+    assert invoke(app, []).exit_code == 0 and opened == [None]
+    mine = tmp_path / "mine.yml"
+    mine.write_text("model: {name: m}\n")
+    result = invoke(app, ["agent", str(mine), "--default"])
+    assert result.exit_code == 0 and "Kept as your default" in result.output
+    kept = tmp_path / "home" / "workflow.yml"
+    assert kept.read_text() == mine.read_text() and opened[-1] == str(mine)
+    invoke(app, [])
+    assert opened[-1] == str(kept)
+    # a project's own, trusted, comes first; without a name nothing is kept
+    (project / "workflow.yml").write_text("model: {name: own}\n")
+    invoke(app, ["agent", "--trust"])
+    assert opened[-1] == str(project / "workflow.yml")
+    assert invoke(app, ["agent", "--default"]).exit_code == 1
+
+
 def test_find_workflow_only_finds_the_conventional_names(tmp_path):
     assert s.find_workflow(str(tmp_path)) is None
     (tmp_path / "workflow.yml").write_text("model: {name: m}\n")

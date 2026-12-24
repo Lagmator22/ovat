@@ -104,7 +104,7 @@ def _why_not(path: Path) -> str:
     most = dropped.limit(path.suffix)
     if not most:
         return (f"{path.name} was not read: OVAT takes pictures (png, jpg, gif, "
-                f"webp), PDFs and text files.")
+                f"webp), PDFs, notebooks and text files.")
     try:
         if path.stat().st_size > most:
             size = (f"{most // 1024 // 1024} MB" if most >= 1024 * 1024
@@ -276,6 +276,13 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
                     source=FileImageSource(path=str(p)), alias=p.name,
                     mime_type="image/png") for p in drawn]
                 count("file", path)
+            elif suffix == dropped.NOTEBOOK:
+                if path.stat().st_size > dropped.MAX_NOTEBOOK_BYTES:
+                    notes.append(_why_not(path))
+                    continue
+                documents.append(Document.of_text(
+                    rel, dropped.notebook_text(path.read_bytes())))
+                count("file", path)
             else:
                 if path.stat().st_size > _MAX_MENTION_BYTES:
                     notes.append(_why_not(path))
@@ -286,7 +293,7 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
                     continue
                 documents.append(Document.of_text(rel, data.decode("utf-8")))
                 count("file", path)
-        except (OSError, UnicodeDecodeError):
+        except (OSError, ValueError, AttributeError, TypeError):
             notes.append(_why_not(path))
 
     if len(images) > MAX_PICTURES:
@@ -302,11 +309,8 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
     if len(notes) > 5:
         ctx.projector.warning(f"{len(notes) - 5} more files were not read.")
     contexts = [d.context() for d in documents]
-    prompt_text = (
-        params.message
-        if not contexts
-        else f"{params.message}\n\n" + "\n\n".join(contexts)
-    )
+    message = dropped.by_name(params.message)
+    prompt_text = "\n\n".join([message, *contexts])
     return WorkspacePromptPrepareResponse(prompt=PreparedPrompt(
         display_text=params.message,
         prompt_text=prompt_text,

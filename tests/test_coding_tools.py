@@ -791,3 +791,45 @@ def test_live_output_does_not_split_a_character_between_two_reads():
     threading.Thread(target=feed, daemon=True).start()
     with os.fdopen(read, "rb", buffering=0) as stream:
         assert list(iter_display_lines(stream)) == ["prix: 5 €"]
+
+
+# ---- lines that stand for code -------------------------------------------------
+
+@pytest.mark.parametrize("line", [
+    "// ... (rest of the file)", "        // ... rest of the code",
+    "# ... existing code ...", "/* ... other functions ... */",
+    "<!-- rest of the page unchanged -->", "... rest of the function",
+    "# (rest of the file remains unchanged)", "-- ... remaining columns",
+    "// … existing imports"])
+def test_an_edit_may_not_replace_code_with_a_line_that_stands_for_it(
+        tmp_path, line):
+    """Gemma 4 E4B, asked for one more feature, left such a line in a working
+    game: everything it stood for was gone."""
+    from ovat.tools.edit import edit_impl
+    from ovat.tools.write_file import write_file_impl
+    game = tmp_path / "game.js"
+    code = "function a() {\n  return 1;\n}\nfunction b() {\n  return 2;\n}\n"
+    game.write_text(code)
+    said = str(edit_impl("game.js", "  return 1;\n}", f"  return 3;\n}}\n{line}",
+                         tmp_path))
+    assert "nothing was changed" in said and line.strip() in said
+    said = str(write_file_impl("game.js", f"function a() {{}}\n{line}\n",
+                               tmp_path))
+    assert "nothing was changed" in said and "send all of it" in said
+    assert game.read_text() == code
+    # a line that was there before is not the model's doing
+    game.write_text(code + line + "\n")
+    assert "Edited" in str(edit_impl("game.js", "return 2;", "return 4;", tmp_path))
+    assert "Overwrote" in str(write_file_impl("game.js", line + "\n", tmp_path))
+
+
+@pytest.mark.parametrize("line", [
+    "# the other branch handles errors", "// existing users keep their id",
+    "print('... rest of the story')", "x = [...]  # the remaining items",
+    "def f(*args): ...", "    ...", "# ...", "// Loading...",
+    "#include <rest.h>", "const rest = {...existing};", "<!-- footer -->"])
+def test_ordinary_code_is_not_taken_for_a_stand_in(tmp_path, line):
+    from ovat.tools.write_file import write_file_impl
+    assert "Created" in str(write_file_impl("a.py", line + "\n", tmp_path)), line
+    assert "Created" in str(write_file_impl(
+        "a.md", "// ... rest of the file\n", tmp_path))

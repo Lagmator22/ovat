@@ -12,6 +12,7 @@ runs inside a standalone ``asyncio.run`` call without ``pytest-asyncio``.
 """
 import asyncio
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -3835,14 +3836,16 @@ def test_image_only_turn_pasted_file_and_queued_image(tmp_path, monkeypatch):
                 )) as gen:
                     async for _ in gen:
                         pass
-                assert "[Attached image: .ovat/pasted_images/pasted-" in fake.asked[-1]
+                assert re.search(r"\[Attached image: \.ovat/pasted_images/\w{6}-",
+                                 fake.asked[-1])
 
                 await session.enqueue(
                     "", images=[ImageAttachment(
                         source=FileImageSource(path=str(pasted_img)),
                         alias="q.png", mime_type="image/png")])
                 await events_until(session, is_completed)
-                assert "[Attached image: .ovat/pasted_images/pasted-" in fake.asked[-1]
+                assert re.search(r"\[Attached image: \.ovat/pasted_images/\w{6}-",
+                                 fake.asked[-1])
         run(go())
     finally:
         pasted_img.unlink(missing_ok=True)

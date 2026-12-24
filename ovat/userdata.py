@@ -10,6 +10,12 @@ import os
 from pathlib import Path
 
 
+def default_workflow() -> Path:
+    """The workflow for folders that have none of their own (`ovat agent
+    FILE --default` puts it there)."""
+    return folder() / "workflow.yml"
+
+
 def folder() -> Path:
     return Path.home() / ".ovat"
 

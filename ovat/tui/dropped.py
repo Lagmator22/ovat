@@ -12,6 +12,7 @@ and stays inside the project.
 Over SSH the terminal types a path of the computer in front of the person,
 which this machine does not have. That is said, with what to do about it.
 """
+import json
 import os
 import re
 import shlex
@@ -27,6 +28,10 @@ TEXT_EXTENSIONS = frozenset({
     ".yml", ".toml", ".xml", ".html", ".log", ".py", ".js", ".ts", ".c",
     ".h", ".cpp", ".hpp", ".java", ".go", ".rs", ".sh", ".ps1", ".sql"})
 MAX_TEXT_BYTES = 128 * 1024
+# Most of a notebook's size is the pictures in its output, which are left out.
+NOTEBOOK = ".ipynb"
+MAX_FROM_FOLDER = 40
+MAX_NOTEBOOK_BYTES = 25 * 1024 * 1024
 _FOREIGN = re.compile(r"^(?:/|~/|[A-Za-z]:[\\/]).*\.[A-Za-z0-9]{1,8}$")
 
 
@@ -81,7 +86,42 @@ def limit(suffix: str) -> int:
         return MAX_IMAGE_BYTES
     if suffix == pdf.SUFFIX:
         return pdf.MAX_BYTES
+    if suffix == NOTEBOOK:
+        return MAX_NOTEBOOK_BYTES
     return MAX_TEXT_BYTES if suffix in TEXT_EXTENSIONS else 0
+
+
+def notebook_text(data: bytes) -> str:
+    """The cells of a Jupyter notebook and the text they printed. Raises
+    ValueError for a file that is none."""
+    cells = json.loads(data.decode("utf-8")).get("cells")
+    if not isinstance(cells, list):
+        raise ValueError("no cells")
+
+    def joined(value) -> str:
+        return "".join(map(str, value)) if isinstance(value, list) else str(
+            value or "")
+    parts = []
+    for number, cell in enumerate(cells, 1):
+        kind = cell.get("cell_type", "cell")
+        parts.append(f"[{kind} cell {number}]\n{joined(cell.get('source'))}")
+        for output in cell.get("outputs") or []:
+            printed = joined(output.get("text")
+                             or (output.get("data") or {}).get("text/plain")
+                             or output.get("evalue")).strip()
+            if printed:
+                parts.append(f"[output]\n{printed[:2000]}")
+    return "\n\n".join(parts)
+
+
+def by_name(message: str) -> str:
+    """`message` with each dropped file by its name instead of its path in
+    this folder: no tool may open that, and models tried."""
+    for path in named_in(message):
+        name = Path(path).name
+        for written in (f"@'{path}'", f'@"{path}"', f"@{path}", path):
+            message = message.replace(written, f'"{name}"')
+    return message
 
 
 # Far more than any real drop; a pasted document is not searched for paths.
@@ -135,6 +175,21 @@ def paths_in(pasted: str, windows: bool = os.name == "nt") -> list[Path]:
                 return []
             found.append(path)
     return found
+
+
+def opened(paths: list[Path]) -> list[Path]:
+    """`paths` with a dropped folder replaced by the files in it that can be
+    attached. Only the folder itself, not what is below it. One inside the
+    project stays a folder: the tools can open that."""
+    out: list[Path] = []
+    for path in paths:
+        inside: list[Path] = []
+        if path.is_dir() and not path.resolve().is_relative_to(Path.cwd()):
+            inside = sorted(p for p in path.iterdir()
+                            if p.is_file() and not p.name.startswith(".")
+                            and limit(p.suffix))[:MAX_FROM_FOLDER]
+        out += inside or [path]
+    return out
 
 
 def take(path: Path) -> Path:

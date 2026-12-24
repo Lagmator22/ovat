@@ -13,6 +13,7 @@ contracts:
 
 Kept standard-library-only because lightweight CLI modules import it.
 """
+import re
 from pathlib import Path
 
 
@@ -76,6 +77,36 @@ def resolve_inside(raw: str, root: Path) -> tuple[Path | None, str | None]:
         return None, (f"{raw} is outside the project folder ({root}). "
                       f"I only work on files inside it.")
     return resolved, None
+
+
+# A line that stands for code instead of being code, as models write them:
+# "// ... (rest of the file)", "# ... existing code ...", "<!-- rest unchanged -->".
+_STAND_IN = re.compile(
+    r"""^\s*(?://+|\#+|/\*+|<!--|--|;+|%+|\{/\*|\.\.\.|…)      # a comment, or the dots
+        (?=.*(?:\.\.\.|…|\brest\ of\b|\bunchanged\b))
+        .*\b(?:rest\ of|remaining|existing|previous|unchanged|omitted
+             |same\ as\ (?:before|above)|as\ before|other)\b""",
+    re.IGNORECASE | re.VERBOSE)
+_PROSE = {".md", ".markdown", ".rst", ".txt"}
+
+
+def stand_in(path: Path, new: str, old: str) -> str | None:
+    """The first line of `new` that only stands for code, or None.
+
+    Written as it is, such a line replaces the real code: a 4B model asked to
+    add one feature to a working game left "// ... (rest of the file)" in it,
+    and the game was gone. A line that was in the file before is not the
+    model's doing, and prose may talk about anything."""
+    if path.suffix.lower() in _PROSE:
+        return None
+    before = set(map(str.strip, old.splitlines()))
+    return next((line.strip() for line in new.splitlines()
+                 if _STAND_IN.match(line) and line.strip() not in before), None)
+
+
+STAND_IN_ANSWER = (
+    'nothing was changed, because the new text has the line "{line}". The text is '
+    "written exactly as you send it, so that line would replace the real code. ")
 
 
 def save_text(path: Path, text: str, newline: str = "") -> None:

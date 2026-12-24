@@ -8,7 +8,9 @@ TUI diff view can render inline changes cleanly.
 import os
 from pathlib import Path
 
-from ovat.tools.project import Shown, fail, resolve_inside, save_text, shown_path
+from ovat.tools.project import (STAND_IN_ANSWER, Shown, fail,
+                                resolve_inside, save_text, shown_path,
+                                stand_in)
 
 
 def line_contexts(content: str, snippet: str) -> list[tuple[int, str, str]]:
@@ -90,6 +92,12 @@ def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
                             f"replace, but replace_all is false. Set "
                             f"replace_all to true to change all of them, or "
                             f"add more surrounding text to pick one.")
+    line = stand_in(path, new_string, original)
+    if line:
+        return fail("edit", STAND_IN_ANSWER.format(line=line[:80])
+                    + "Make a smaller edit: put only the lines that change in "
+                      "old_string and new_string, complete. Use one edit for "
+                      "each place.")
     contexts = line_contexts(original, old_string)
     if not replace_all:
         contexts = contexts[:1]

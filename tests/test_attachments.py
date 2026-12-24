@@ -449,7 +449,7 @@ def test_what_was_not_read_is_said(tmp_path, monkeypatch):
     (tmp_path / "a.docx").write_bytes(b"PK")
     (tmp_path / "big.txt").write_bytes(b"x" * 200_000)
     assert "is a folder" in _why_not(tmp_path / "folder")
-    assert "PDFs and text files" in _why_not(tmp_path / "a.docx")
+    assert "notebooks and text files" in _why_not(tmp_path / "a.docx")
     assert "larger than 128 KB" in _why_not(tmp_path / "big.txt")
 
 
@@ -500,3 +500,58 @@ def test_a_file_that_only_says_it_is_a_picture_is_never_opened(
     assert _shrunk(fake.read_bytes(), "image/png") == (fake.read_bytes(),
                                                        "image/png")
     assert asked == [FORMATS]
+
+
+def test_a_notebook_is_read_as_its_cells(tmp_path):
+    import json
+
+    from ovat.tui.dropped import limit, notebook_text
+    book = {"cells": [
+        {"cell_type": "markdown", "source": ["# Otsu\n", "A threshold."]},
+        {"cell_type": "code", "source": "print(7)", "outputs": [
+            {"output_type": "stream", "text": ["7\n"]},
+            {"output_type": "display_data", "data": {
+                "image/png": "A" * 100_000, "text/plain": ["<Figure>"]}},
+            {"output_type": "error", "evalue": "bad kernel"}]}]}
+    assert notebook_text(json.dumps(book).encode()) == (
+        "[markdown cell 1]\n# Otsu\nA threshold.\n\n[code cell 2]\nprint(7)"
+        "\n\n[output]\n7\n\n[output]\n<Figure>\n\n[output]\nbad kernel")
+    for broken in (b"{}", b"not json", b'{"cells": 3}'):
+        with pytest.raises(ValueError):
+            notebook_text(broken)
+    assert limit(".ipynb") > 1_000_000
+
+
+def test_the_model_reads_names_and_not_paths_it_cannot_open(
+        tmp_path, monkeypatch):
+    from ovat.agent.pictures import ATTACHED
+    from ovat.tui import dropped
+    monkeypatch.setattr(dropped, "folder", lambda: tmp_path / "taken")
+    one = dropped.store("cat.png", b"1")
+    two = dropped.store("my cat.png", b"2")
+    assert dropped.by_name(f"@{one} and @'{two}' differ? {two}") == (
+        '"cat.png" and "my cat.png" differ? "my cat.png"')
+    assert dropped.by_name("@src/a.py stays") == "@src/a.py stays"
+    make_png(tmp_path / "cat.png")
+    pictures = Pictures(tmp_path, {(tmp_path / "cat.png").resolve()})
+    message = _user("Look\n\n[Attached image: cat.png]")
+    (sent,) = pictures.shown([message])
+    assert sent["content"][0]["text"].endswith(ATTACHED)
+    assert ATTACHED not in message["content"]           # not in the memory
+
+
+def test_a_dropped_folder_gives_the_files_in_it(tmp_path, monkeypatch):
+    from ovat.tui.dropped import opened
+    project, far = tmp_path / "project", tmp_path / "Images"
+    (project / "src").mkdir(parents=True)
+    (far / "deeper").mkdir(parents=True)
+    monkeypatch.chdir(project)
+    for name in ("b.png", "a.png", ".hidden.png", "deeper/c.png"):
+        make_png(far / name)
+    (far / "program.exe").write_bytes(b"MZ")
+    assert opened([far, project / "src"]) == [
+        far / "a.png", far / "b.png", project / "src"]
+    assert opened([far / "deeper" / "c.png"]) == [far / "deeper" / "c.png"]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert opened([empty]) == [empty]           # said later: it is a folder

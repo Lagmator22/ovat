@@ -38,6 +38,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 from textual.widgets.markdown import MarkdownBlock
 
+from ovat import userdata
 from ovat.agentic import session as s
 from ovat.cli.theme import OVAT_THEME
 from ovat.tui import agent_completion, agent_text
@@ -903,6 +904,9 @@ def run(workflow: str | None = None, *,
     """Entry point for `ovat agent`."""
     if workflow is None:
         workflow = _trusted_workflow(os.getcwd())
+        if workflow is None and userdata.default_workflow().is_file():
+            # The person's own file: `cd` to any project and type `ovat`.
+            workflow = str(userdata.default_workflow())
     asyncio.run(run_agent(workflow,
                           continue_session=continue_session,
                           resume_session_id=resume_session_id))

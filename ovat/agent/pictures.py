@@ -61,6 +61,12 @@ def _shrunk(data: bytes, mime: str) -> tuple[bytes, str]:
     return out.getvalue(), "image/jpeg"
 
 
+# Without it a model went looking for the files with read_file and made a plan
+# of ten steps before it looked at the ten pictures it already had.
+ATTACHED = ("\n(You can see these pictures: they are part of this message. Look at "
+            "them directly. No tool is needed, and none can open them.)")
+
+
 class Pictures:
     """For one agent. `root` is the only folder a picture is read from, and
     `attached` (resolved paths) the only files: the line is plain text, and a
@@ -111,7 +117,8 @@ class Pictures:
             if urls:
                 room -= len(urls)
                 out[index] = {**messages[index], "content": [
-                    {"type": "text", "text": messages[index]["content"]},
+                    {"type": "text",
+                     "text": messages[index]["content"] + ATTACHED},
                     *({"type": "image_url", "image_url": {"url": url}}
                       for url in urls)]}
         return out if room < MAX_PICTURES else None

@@ -35,7 +35,10 @@ def maybe_prepend_at_for_path(pasted: str) -> str:
     from ovat.tui import dropped
 
     try:
-        paths = [str(dropped.take(path)) for path in dropped.paths_in(pasted)]
+        paths = [
+            str(dropped.take(path))
+            for path in dropped.opened(dropped.paths_in(pasted))
+        ]
     except Exception:  # a paste is never a reason to end the app
         logger.warning("A paste could not be read as files", exc_info=True)
         return pasted

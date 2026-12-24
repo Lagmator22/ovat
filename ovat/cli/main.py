@@ -54,7 +54,7 @@ def _version_callback(value: bool) -> None:
 def _open_tui(config=None, continue_session=False, resume_session=None,
               trust=False):
     """Open the agent TUI for bare `ovat` and `ovat tui`."""
-    agent(config, continue_session, resume_session, trust)
+    agent(config, continue_session, resume_session, trust, default=False)
 
 
 @app.callback()
@@ -1627,6 +1627,21 @@ def doctor(
                       "validates a config.[/ovat.dim]")
 
 
+def _keep_as_default(config: str | None) -> None:
+    """Copy the workflow to where every folder without one finds it."""
+    from ovat import userdata
+    from ovat.agentic.atomic import write_text
+    if not config:
+        rprint("[red]Name the workflow:[/red] ovat agent workflow.yml --default")
+        raise typer.Exit(code=1)
+    target = userdata.default_workflow()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(config, encoding="utf-8") as f:
+        write_text(target, f.read())
+    rprint(f"[green]Kept as your default:[/green] {esc(target)}. Type "
+           f"[bold]ovat[/bold] in any project folder.")
+
+
 @app.command()
 def tui(
     config: str = typer.Argument(
@@ -1658,6 +1673,10 @@ def agent(
     trust: bool = typer.Option(
         False, "--trust",
         help="Trust this folder, so its workflow.yml loads from now on."),
+    default: bool = typer.Option(
+        False, "--default",
+        help="Keep a copy of this workflow for every folder that has none, so "
+             "plain `ovat` works anywhere."),
 ):
     """Chat with an agent: live tools, subagents, A2A, !shell (new TUI)."""
     if os.environ.get("OVAT_TUI") == "1":
@@ -1677,6 +1696,8 @@ def agent(
     if config and not os.path.isfile(config):
         rprint(f"[red]No such workflow file:[/red] {esc(config)}")
         raise typer.Exit(code=1)
+    if default:
+        _keep_as_default(config)
     if trust:
         from ovat.agentic import trust as workspace_trust
         workspace_trust.decide(os.getcwd(), "trust_cwd")

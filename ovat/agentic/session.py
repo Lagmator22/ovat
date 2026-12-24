@@ -332,7 +332,8 @@ class AgentSession:
                 self._emit(BuildFailed(
                     "No workflow here. Run `/workflow path/to/workflow.yml`, or "
                     "start with `ovat agent path/to/workflow.yml`. `ovat init` "
-                    "writes a starter one."))
+                    "writes a starter one. `ovat agent FILE --default` keeps one "
+                    "for every folder that has none."))
                 return
             try:
                 config = self._load(self.workflow)

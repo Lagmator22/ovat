@@ -827,7 +827,8 @@ def _materialize_image(
     # too, where everything in .ovat is refused.
     if src.is_relative_to(temp_paste_dir):
         paste_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"pasted-{uuid4().hex[:10]}{ext}"
+        # Its own name stays in it: that is how people and models refer to it.
+        filename = f"{uuid4().hex[:6]}-{src.name}"
         target = paste_dir / filename
         target.write_bytes(src.read_bytes())
         rel = f".ovat/pasted_images/{filename}"

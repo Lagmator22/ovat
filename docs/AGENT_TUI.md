@@ -12,6 +12,18 @@ ovat serve workflow.yml          # the model server, in its own terminal
 ovat agent workflow.yml          # the agent TUI
 ```
 
+## Use it in any project
+
+Keep one workflow as your own default, once:
+
+```bash
+ovat agent path/to/workflow.yml --default
+```
+
+Then `cd` to any project and type `ovat`. The agent works on the files of that
+folder. A `workflow.yml` in the project itself comes first, when you trust the
+folder. `examples/coding/workflow.yml` is a good default for code.
+
 ## Start
 
 The banner says which model runs on which device, how many tools and
@@ -94,8 +106,9 @@ on, and `r` refreshes.
 
 ## Pictures, PDFs and voice
 
-- Drag one file or many onto the prompt, or type `@` and a name. Pictures, PDFs
-  and text files work, from any folder. OVAT says which files it could not read.
+- Drag files or a folder onto the prompt, or type `@` and a name. Pictures,
+  PDFs, Jupyter notebooks and text files work, from any folder. OVAT says which
+  files it could not read.
 - A model with vision (Gemma 4, Qwen3.5) gets the picture itself, on the native
   engine. One without vision is told that it cannot see it, so it does not make
   something up.
