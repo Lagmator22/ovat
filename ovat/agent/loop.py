@@ -101,6 +101,34 @@ def _wrong_arguments(name: str, tool: dict, args: dict) -> str | None:
             f"again with these names.")
 
 
+def mended(args: dict, tool: dict) -> dict | None:
+    """The arguments a model meant when it wrote name="value" instead of its own
+    format, or None when that is not certain.
+
+    The server cuts such a call at the first ":" it finds, so for an edit of
+    Python code half the text ends up in the NAME of an argument. Seen live: a
+    small model had the right fix and sent it this way eight times. The pieces
+    are put together again, and count only when they are whole name="value"
+    pairs with nothing left over."""
+    function = (tool.get("schema") or {}).get("function") or {}
+    known = (function.get("parameters") or {}).get("properties") or {}
+    broken = [n for n in args if n not in known]
+    if not broken or not any(n.startswith(f"{k}=") for n in broken for k in known):
+        return None
+    text = ",".join(f"{n}:{args[n]}" for n in broken)
+    names = "|".join(map(re.escape, known))
+    pair = re.compile(rf'({names})="(.*?)"(?:<\|"\|>)?(?=,(?:{names})=|$),?', re.S)
+    out, at = {n: v for n, v in args.items() if n in known}, 0
+    while at < len(text):
+        found = pair.match(text, at)
+        if (not found or found[1] in out or '\\"' in found[2]
+                or known[found[1]].get("type") != "string"):
+            return None
+        out[found[1]] = found[2]
+        at = found.end()
+    return out
+
+
 def replayable_arguments(arguments) -> str:
     """Tool arguments that every later request can carry.
 
@@ -520,6 +548,14 @@ class AgentLoop:
             # opposite cause. finish_reason is still recorded in the trace,
             # and still used -- but only for the malformed case just below.
             tool_calls = reply.get("tool_calls") or []
+            for call in tool_calls:
+                # Before anything else sees them: the memory, the person who is
+                # asked and the tool all get the call as it was meant.
+                better = mended(_parse_args(call.function.arguments) or {},
+                                self.tools.get(call.function.name) or {})
+                if better:
+                    call.function.arguments = json.dumps(
+                        better, ensure_ascii=False)
             if partial:
                 # One message in the memory, as if it had never been cut.
                 reply = {**reply, "content":

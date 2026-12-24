@@ -1,11 +1,12 @@
 """A long task: room before the context is full, going on after a cut reply."""
+import json
 from types import SimpleNamespace
 
 import pytest
 
 from ovat.agent import room
 from ovat.agent.compaction import ENVELOPE_START
-from ovat.agent.loop import AgentLoop
+from ovat.agent.loop import AgentLoop, mended
 from tests.conftest import FakeLLMProvider, make_tool_call, reply
 
 
@@ -108,6 +109,44 @@ def test_wrong_argument_names_are_said_in_plain_words():
     served = {**tool, "kind": "mcp_stdio", "function": lambda **k: str(sorted(k))}
     assert AgentLoop(FakeLLMProvider([]), tools={"t": served})._execute(
         "t", {"a": 1, "more": 2}) == "['a', 'more']"
+
+
+_BODY = "\n            self._update(lambda table: table.clear())"
+
+
+@pytest.mark.parametrize("broken", [
+    # both from a real run: cut at the first ":" of the code
+    {"file_path": "t.py", 'new_string="        if empty and new': _BODY + '"',
+     'old_string="        if empty': _BODY + '"'},
+    {"file_path": "t.py", 'new_string="        if empty and new':
+     _BODY + '"<|"|>,old_string="        if empty:' + _BODY + '"<|"|>'},
+])
+def test_a_call_written_with_equals_signs_is_put_together_again(broken):
+    from ovat.tools.edit import SCHEMA
+    done = []
+    tools = {"edit": {"schema": SCHEMA, "function": lambda **a: done.append(a) or "ok"}}
+    llm = FakeLLMProvider([
+        reply("tool_calls", tool_calls=[make_tool_call("c1", "edit", broken)]),
+        reply("stop", "Done.")])
+    agent = AgentLoop(llm, tools=tools)
+    assert agent.run("fix") == "Done."
+    meant = {"file_path": "t.py", "old_string": "        if empty:" + _BODY,
+             "new_string": "        if empty and new:" + _BODY}
+    assert done == [meant]
+    kept = agent.session.messages[1]["tool_calls"][0]["function"]["arguments"]
+    assert json.loads(kept) == meant
+
+
+@pytest.mark.parametrize("args", [
+    {"file_path": "t.py", 'new_string="a': 'b"', "old_string": "x", "more": "y"},
+    {"file_path": "t.py", 'new_string="a': "never closed"},
+    {'new_string="say \\"hi': 'x"'},                  # escaped: which text?
+    {'new_string="a': 'b"', "new_string": "c"},         # said twice
+    {"file_path": "t.py", "line": 3},
+])
+def test_a_call_that_is_not_clear_is_not_guessed(args):
+    from ovat.tools.edit import SCHEMA
+    assert mended(args, {"schema": SCHEMA}) is None
 
 
 def test_a_model_that_goes_quiet_twice_is_asked_twice():
