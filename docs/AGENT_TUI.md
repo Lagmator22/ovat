@@ -82,7 +82,8 @@ on, and `r` refreshes.
 - `Esc` stops the answer at once. The prompts still waiting are held until you
   press `Enter`.
 - `PageUp` and `PageDown` page the conversation; `Ctrl+Home` and `Ctrl+End` go
-  to its top and bottom.
+  to its top and bottom. When you have scrolled up, a line over the prompt
+  leads back down: click it or press `Ctrl+End`.
 - `/btw <question>` asks something on the side, even while the agent works. It
   knows the conversation, the agent never sees it, and it is not saved. `/btw`
   alone opens the panel again.
@@ -90,6 +91,23 @@ on, and `r` refreshes.
   longer on screen. The arrows pick a match and `Enter` jumps to it.
 - `Esc Esc` on an empty prompt opens rewind. The left arrow picks an older
   message, `Esc` closes it.
+
+## Pictures, PDFs and voice
+
+- Drag a file onto the prompt, or type `@` and its name. Pictures, PDFs and
+  text files work, from any folder.
+- A model with vision (Gemma 4, Qwen3.5) gets the picture itself, on the native
+  engine. One without vision is told that it cannot see it, so it does not make
+  something up.
+- The text of a PDF goes into the question page by page, up to about 40 000
+  characters. The first four pages of a scan go as pictures. For many or long
+  PDFs put them in a folder and run `ovat index`.
+- Over SSH a dragged file is on your own computer, not where OVAT runs. OVAT
+  says so; copy it over first.
+- `/voice`, then `Ctrl+R`, dictates with a local Whisper. It uses the microphone
+  of the machine OVAT runs on, so over SSH there is none. Run OVAT on your own
+  computer and let it use the AI PC's model server instead:
+  `ssh -L 8000:localhost:8000 <your AI PC>`.
 
 ## Agent2Agent (A2A)
 

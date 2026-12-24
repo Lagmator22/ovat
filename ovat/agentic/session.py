@@ -354,6 +354,11 @@ class AgentSession:
                 self._overrides = overrides
                 agent.events.approver = self.broker
                 agent.events.asker = self.questions
+                from ovat.agent.loop import AgentLoop
+                if (isinstance(agent, AgentLoop)
+                        and config.model.provider == "ovms"):
+                    from ovat.agent.pictures import Pictures
+                    agent.pictures = Pictures(self.cwd)
             self._estimate_context()
 
             def _on_bus(e: Event) -> None:

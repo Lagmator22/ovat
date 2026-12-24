@@ -182,15 +182,57 @@ def clean_transcript(text: str, peak: float) -> str:
     return cleaned
 
 
+# Best first. A bigger one gets more words right, but dictation decodes again
+# and again while you talk: on a Core Ultra 7 258V, twelve seconds of speech
+# took large-v3-turbo 3.1 s on the CPU and 0.3 s on the GPU, and base 0.3 s on
+# the CPU.
+_WITH_GPU = ("turbo", "large", "medium", "small", "base", "tiny")
+_WITHOUT_GPU = ("base", "small", "tiny", "medium", "turbo", "large")
+
+
+def _has_gpu() -> bool:
+    try:
+        from ovat.core.device_manager import DeviceManager
+        return any(d.startswith("GPU") for d in DeviceManager().available)
+    except Exception:
+        return False
+
+
+def installed_whisper(config=None, gpu: bool = False) -> str | None:
+    """The best Whisper folder on this machine, where models are looked for
+    (the workflow's folders, OVAT_MODELS, ./models, ~/models)."""
+    from ovat.core.model_scout import find_models
+    sizes = _WITH_GPU if gpu else _WITHOUT_GPU
+
+    def rank(model: dict) -> int:
+        name = model["name"].lower()
+        return next((n for n, size in enumerate(sizes) if size in name),
+                    len(sizes))
+    found = find_models("whisper",
+                        list(getattr(config, "model_search_paths", None) or []))
+    return min(found, key=rank)["path"] if found else None
+
+
 def whisper_settings(config, cwd: str) -> tuple[str, str | None]:
-    """Use the workflow's transcribe tool, then the existing env fallback."""
+    """The model the workflow's transcribe tool or OVAT_WHISPER_MODEL names.
+    With neither, the best one installed: dictation works in any folder and
+    without a setting."""
     from ovat.tools.transcribe import _configured_model
     tool = next((t for t in getattr(config, "tools", ())
                  if t.name == "transcribe" and t.type == "builtin"), None)
-    model = _configured_model(getattr(tool, "model", None))
+    named = getattr(tool, "model", None) or os.environ.get("OVAT_WHISPER_MODEL")
+    device = getattr(tool, "device", None)
+    if not named:
+        gpu = _has_gpu()
+        found = installed_whisper(config, gpu)
+        if found is not None and gpu and not os.environ.get(
+                "OVAT_WHISPER_DEVICE"):
+            device = device or "GPU"
+        named = found
+    model = named or _configured_model()
     if not os.path.isabs(model):
         model = os.path.join(cwd, model)
-    return model, getattr(tool, "device", None)
+    return model, device
 
 
 def open_microphone(callback):

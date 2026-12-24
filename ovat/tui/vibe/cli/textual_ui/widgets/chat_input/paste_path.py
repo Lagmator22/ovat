@@ -1,3 +1,4 @@
+# Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
 from __future__ import annotations
 
 from pathlib import Path
@@ -89,6 +90,13 @@ def _path_mention(text: str) -> str | None:
         return None
     if not path.is_absolute() or not path.exists():
         return None
+    # OVAT: a dropped file from outside the project is copied where the server
+    # may read it (ovat/tui/dropped.py); its own path would be refused.
+    from ovat.tui import dropped
+
+    taken = dropped.take(path)
+    if taken != path.resolve():
+        candidate = str(taken)
     return f"@{_quote_if_needed(candidate)}"
 
 

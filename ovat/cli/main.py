@@ -952,6 +952,8 @@ def index(
     record_index(cfg.rag.retriever.db_path, summary["indexed"], removed=gone)
     rprint(f"[green]Indexed[/green] {summary['chunks']} chunks "
            f"from {summary['files']} files.")
+    for why in summary["skipped"]:
+        rprint(f"[yellow]Skipped:[/yellow] {esc(why)}")
     if gone:
         rprint(f"[yellow]Removed[/yellow] {len(gone)} file"
                f"{'' if len(gone) == 1 else 's'} that no longer exist or are "

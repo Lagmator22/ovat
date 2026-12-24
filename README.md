@@ -156,6 +156,7 @@ Extras, so you install only what you need:
 | `langchain`, `llamaindex`, `openai-agents` | the matching `agent.type` |
 | `tui` | the agent TUI (`ovat`, `ovat tui` or `ovat agent`) and local voice dictation. On Linux, voice needs the system library `libportaudio2` |
 | `a2a` | the Agent2Agent server and client (`ovat a2a ...`, `type: a2a`) |
+| `pdf` | reading PDFs: `read_file`, `ovat index` and PDFs dropped on the agent TUI (part of `tui`) |
 | `convert` | `optimum-cli`, to convert Hugging Face models to OpenVINO format |
 | `all` | everything above except `convert` |
 | `dev` | `all`, plus pytest |
@@ -581,7 +582,12 @@ You choose once, for the session, for this project, or deny:
 - `/voice` turns dictation on, `Ctrl+R` records and a level bar shows what
   the microphone hears. It keeps listening until you press `Ctrl+R` again or
   10 seconds pass without speech; `Esc` cancels. The model comes from the
-  workflow's `transcribe` tool or `OVAT_WHISPER_MODEL`.
+  workflow's `transcribe` tool or `OVAT_WHISPER_MODEL`; with neither, OVAT takes
+  the best Whisper it finds in `models` or `~/models` (large-v3-turbo on a GPU,
+  a small one on a CPU). It uses the microphone of the machine OVAT runs on.
+- Drag a picture, a PDF or a text file onto the prompt, or type `@` and its
+  name. A model with vision (Gemma 4, Qwen3.5) sees the picture itself; the text
+  of a PDF is read page by page, and the pages of a scan are shown as pictures.
 
 <a id="voice-demo"></a>
 

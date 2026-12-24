@@ -15,7 +15,6 @@ import base64
 import binascii
 import os
 import re
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -25,6 +24,7 @@ from uuid import uuid4
 from ovat.agentic import session as s
 from ovat.text import THINK_CLOSE, THINK_OPEN
 from ovat.tools import project
+from ovat.tui import dropped
 from ovat.tui.server import saved
 from ovat.tui.server.projector import now_ms
 from ovat.tui.server.rpc import Reply, RpcError
@@ -762,7 +762,7 @@ def _materialize_image(
 ) -> tuple[str, ImageAttachment]:
     root = Path(cwd or os.getcwd()).resolve()
     paste_dir = root / ".ovat" / "pasted_images"
-    temp_paste_dir = (Path(tempfile.gettempdir()) / "ovat-pasted-images").resolve()
+    temp_paste_dir = dropped.folder().resolve()
     source = attachment.source
 
     if isinstance(source, InlineImageSource):

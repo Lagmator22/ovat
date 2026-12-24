@@ -94,6 +94,9 @@ class AgentLoop:
         self.engine_name = engine_name
         self.events = events
         self._left_behind: threading.Thread | None = None
+        # The agent TUI sets this (ovat/agent/pictures.py). A remote caller's
+        # text must not make this machine open files, so nobody else does.
+        self.pictures = None
         # Set from another thread to cancel the run in progress (the TUI's
         # Esc, an A2A CancelTask). Checked before every model call; the
         # request already in flight still finishes, because a cancelled OVMS
@@ -208,7 +211,11 @@ class AgentLoop:
         messages = list(self.session.messages)
         if nudge:
             messages.append({"role": "user", "content": nudge})
-        return self.call_model(messages, self._menu(), on_token)
+        if self.pictures is None:
+            return self.call_model(messages, self._menu(), on_token)
+        return self.pictures.ask(
+            lambda asked: self.call_model(asked, self._menu(), on_token),
+            messages)
 
     def call_model(self, messages: list[dict], tools, on_token) -> dict:
         """`_chat` for any messages: /compact asks for its summary here."""

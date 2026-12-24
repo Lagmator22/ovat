@@ -76,6 +76,7 @@ KEYS = """### Keys
 - `Esc` stops the answer or the command
 - `Esc Esc` on an empty prompt goes back to an earlier message (rewind)
 - `PageUp`/`PageDown` page the conversation, `Ctrl+Home`/`Ctrl+End` go to its top and bottom
+- Drag a picture, a PDF or a text file onto the prompt, or type `@name`
 - `Ctrl+F` searches the conversation and jumps to a match
 - `Ctrl+O` (or `Ctrl+T`) opens or folds the tool calls
 - `Ctrl+R` records local voice until you press it again or 10 seconds pass in quiet, `Esc` cancels

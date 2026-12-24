@@ -79,6 +79,8 @@ llamaindex = ["llama-index-core>=0.14", "llama-index-llms-openai-like>=0.5"]
 openai-agents = ["openai-agents>=0.1"]
 # Linux also needs the system PortAudio library (libportaudio2).
 voice = ["sounddevice>=0.5"]
+# pdf: read PDFs (read_file, `ovat index`, a PDF dropped on the agent TUI).
+pdf = ["pypdfium2>=4.30"]
 # tui: the launcher and the agent TUI (`ovat agent`), with local voice. The
 # agent TUI's copied widgets import anyio, jsonpatch and pyperclip directly;
 # they mostly arrive through other packages, but nothing guarantees that, so
@@ -88,7 +90,7 @@ voice = ["sounddevice>=0.5"]
 # new minor release could break every fresh install. 8.2.7 and 8.2.8 are the
 # versions the suite has run on. Raise the ceiling after testing a new one.
 tui = ["textual>=8.2.7,<8.3", "pyfiglet", "anyio", "jsonpatch", "pyperclip",
-       "sounddevice>=0.5",
+       "sounddevice>=0.5", "pypdfium2>=4.30",
        # /config edits workflow.yml and must keep the user's comments; PyYAML
        # drops them. Not in the base install: only the settings screen writes.
        "ruamel.yaml",
@@ -102,7 +104,7 @@ a2a = ["a2a-sdk[http-server]>=1.2.2,<2", "uvicorn>=0.30"]
 # all: everything in one command (TUI with voice, A2A, every agent engine).
 # It names the other extras instead of repeating their packages, so the
 # lists cannot drift apart (pip resolves a package's own extras since 21.2).
-all = ["ovat[tui,a2a,langchain,llamaindex,openai-agents]"]
+all = ["ovat[tui,pdf,a2a,langchain,llamaindex,openai-agents]"]
 dev = ["pytest", "pytest-cov", "pytest-xdist", "ovat[all]", "ruff==0.14.0",
        # tomllib is stdlib from 3.11; on 3.10, which we support and advertise,
        # the packaging tests need it under its original name.

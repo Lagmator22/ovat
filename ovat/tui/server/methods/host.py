@@ -3,16 +3,18 @@
 
 OVAT runs locally without a cloud account or outbound telemetry: account reads
 report unsigned state, telemetry/feedback requests are no-ops, workspace trust
-persists in ``~/.ovat/trusted.json``, and ``@file`` mentions attach safe text
-and pasted image context locally.
+persists in ``~/.ovat/trusted.json``, and ``@file`` mentions attach safe text,
+PDFs and pasted or dropped files locally.
 """
+import asyncio
 import os
 import re
-import tempfile
 from pathlib import Path
 
+from ovat import pdf
 from ovat.agentic import trust
 from ovat.tools import project
+from ovat.tui import dropped
 from ovat.tui.server.rpc import Routes
 from ovat.tui.vibe.app_server.models import (AccountStatus, AccountView,
                                              FileImageSource, ImageAttachment,
@@ -54,18 +56,55 @@ _MENTION_RE = re.compile(
 )
 
 
+# About 10,000 tokens: a few seconds of reading for a local model.
+_MAX_PDF_CHARS = 40_000
+_MAX_SCANNED_PAGES = 4
+
+
+def _read_pdf(path: Path) -> tuple[str, list[Path], str]:
+    """(its text, pictures of its pages, what to tell the person). A scan has
+    no text, so its first pages go to the model as pictures."""
+    try:
+        pages = pdf.pages(path)
+        read = [n for n, page in enumerate(pages, 1) if page]
+        if not read:
+            dropped.folder().mkdir(parents=True, exist_ok=True)
+            shown = range(1, min(len(pages), _MAX_SCANNED_PAGES) + 1)
+            drawn = pdf.draw(path, shown, dropped.folder())
+            return "", drawn, (
+                f"{path.name} is a scan without text: the model looks at "
+                f"{'its' if len(pages) == len(drawn) else 'the first'} "
+                f"{len(drawn)} of {len(pages)} pages as pictures.")
+    except (pdf.PDFError, OSError) as exc:
+        return "", [], str(exc)
+    parts, room = [], _MAX_PDF_CHARS
+    for number in read:
+        page = f"[page {number}]\n{pages[number - 1]}"
+        if len(page) > room:
+            parts.append(page[:room])
+            return "\n\n".join(parts) + (
+                f"\n[cut here: page {number} of {len(pages)}]"), [], (
+                f"{path.name} is long: the model got pages 1 to {number} of "
+                f"{len(pages)}. For all of it, put it in a folder and use "
+                f"`ovat index`.")
+        parts.append(page)
+        room -= len(page)
+    return "\n\n".join(parts), [], ""
+
+
 def _target_cwd(ctx, cwd: str | None) -> str:
     return cwd or ctx.cwd or os.getcwd()
 
 
-def _is_pasted_temp_image(raw: str) -> Path | None:
-    temp_dir = (Path(tempfile.gettempdir()) / "ovat-pasted-images").resolve()
+def _is_dropped(raw: str) -> Path | None:
+    """`raw` when it is a pasted screenshot or a dropped file (dropped.py)."""
+    temp_dir = dropped.folder().resolve()
     try:
         candidate = Path(raw).expanduser().resolve()
     except (OSError, RuntimeError):
         return None
     if candidate != temp_dir and candidate.is_relative_to(temp_dir):
-        if candidate.is_file() and candidate.suffix.lower() in _IMAGE_MIMES:
+        if candidate.is_file() and dropped.limit(candidate.suffix):
             return candidate
     return None
 
@@ -173,7 +212,7 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
         resolved: Path | None = None
         token_used = raw
         for candidate in candidates:
-            pasted = _is_pasted_temp_image(candidate)
+            pasted = _is_dropped(candidate)
             if pasted is not None:
                 resolved = pasted
                 token_used = candidate
@@ -187,7 +226,7 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
         if resolved is None or resolved in seen:
             continue
 
-        if pasted is not None:
+        if pasted is not None and pasted.suffix.lower() in _IMAGE_MIMES:
             try:
                 size = resolved.stat().st_size
             except OSError:
@@ -206,8 +245,9 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
             stats.file_extensions[ext] = stats.file_extensions.get(ext, 0) + 1
             continue
 
-        rel = resolved.relative_to(root).as_posix()
-        if project.is_sensitive_path(token_used, for_read=True) or project._names_sensitive(rel, True):
+        rel = (resolved.name if pasted is not None
+               else resolved.relative_to(root).as_posix())
+        if pasted is None and (project.is_sensitive_path(token_used, for_read=True) or project._names_sensitive(rel, True)):
             continue
 
         try:
@@ -227,6 +267,22 @@ async def prompt_prepare(ctx, params: WorkspacePromptPrepareParams):
             ))
             stats.count += 1
             stats.context_types["image"] = stats.context_types.get("image", 0) + 1
+            stats.file_extensions[ext] = stats.file_extensions.get(ext, 0) + 1
+            continue
+
+        if ext == pdf.SUFFIX:
+            seen.add(resolved)
+            content, drawn, note = await asyncio.to_thread(_read_pdf, resolved)
+            if note:
+                ctx.projector.warning(note, code="info" if content or drawn
+                                      else None)
+            if content:
+                contexts.append(f'<context ref="{rel}">\n{content}\n</context>')
+            images += [ImageAttachment(source=FileImageSource(path=str(p)),
+                                       alias=p.name, mime_type="image/png")
+                       for p in drawn]
+            stats.count += 1
+            stats.context_types["file"] = stats.context_types.get("file", 0) + 1
             stats.file_extensions[ext] = stats.file_extensions.get(ext, 0) + 1
             continue
 
