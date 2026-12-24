@@ -91,8 +91,11 @@ PURPOSE = {
                                       "because OVMS's own NPU cap of 1024 is "
                                       "smaller than one agent turn; set it to "
                                       "go lower. Left to OVMS on CPU and GPU.",
-    ("model", "context_window"): "Model context window in tokens, shown by "
-                                 "the TUI context meter. Unset reads "
+    ("model", "context_window"): "Model context window in tokens. The native "
+                                 "engine makes room in a long task at 75% of "
+                                 "it, and the TUI meter shows it. Set it for a "
+                                 "big model on a big server: unset, at most "
+                                 "60,000 tokens are used. Unset reads "
                                  "`max_position_embeddings` from a local "
                                  "model folder (or `ovms_max_prompt_len` on "
                                  "`NPU`).",

@@ -157,3 +157,20 @@ NO_ANSWER = ("Error: the model returned no answer. Its reply contained only "
 # What a model that went quiet after its tool results is asked, once, on every
 # engine. The line is not kept in the conversation.
 ANSWER_NOW = "Use the tool results above and write your answer now."
+# The same in the native loop, where the tools are still there: a task that is
+# not done should go on, not be written up.
+NEXT_STEP = ("Use the tool results above. If the work is not done, take the next "
+             "step with a tool. If it is, write your answer now.")
+
+# After a reply that the server cut at model.max_tokens (native loop).
+GO_ON = ("Your reply was cut off there because it got too long. If the next step "
+         "is to use a tool, call it now, without more explanation. Otherwise go "
+         "on exactly where you stopped, and repeat nothing.")
+NOTHING_CAME = ("Your last reply was cut off because it got too long, before any "
+                "answer or tool call was complete. Nothing was done. Do not think "
+                "it all through again: take one small step now.")
+SMALLER_CALL = ("Your tool call was cut off because it got too long, so nothing "
+                "was run or written. Do it in smaller parts. For a long file: "
+                "write_file with the first part only, then add the next part "
+                "with edit, by replacing the last lines with the same lines and "
+                "what comes after them.")

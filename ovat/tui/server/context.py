@@ -390,6 +390,14 @@ class ServerContext:
     def _on_ShellDone(self, event: s.ShellDone) -> None:
         self.shell.on_done(event)
 
+    def _on_RoomMade(self, event: s.RoomMade) -> None:
+        # A rewind to an older message has no place to cut any more.
+        self.anchors.clear()
+        self.projector.warning(
+            f"The conversation got long, so its older part is a summary for the "
+            f"model now (about {event.before:,} to {event.after:,} tokens). "
+            f"The work goes on; nothing on this screen is lost.", code="info")
+
     def _on_Notice(self, event: s.Notice) -> None:
         if self._quiet_notices:
             return

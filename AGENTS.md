@@ -73,6 +73,9 @@ as always `"stop"`.
   `last_failed`, not a crash.
 - Both async framework engines own their event loop and REFUSE to run inside
   an existing one rather than nesting; do not "fix" that.
+- `ovat/agent/room.py`: makes room in a long task before the context is full:
+  old tool output goes first, then the model summarizes the older part. The
+  request itself and the newest steps stay word for word. Native loop only.
 - `ovat/agent/session.py`: conversation memory + JSON save/load (TUI /save,
   /load, autosave).
 - `ovat/agent/rag_chat.py`: local retrieve-then-answer, no tool calling;

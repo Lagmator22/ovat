@@ -67,6 +67,14 @@ class Steered:
 
 
 @dataclass(frozen=True)
+class RoomMade:
+    """A long task: the older part of the memory is a summary now. Places in
+    the memory that somebody noted no longer hold."""
+    before: int                     # tokens, about
+    after: int
+
+
+@dataclass(frozen=True)
 class ApprovalNeeded:
     request: ApprovalRequest
 
@@ -137,21 +145,8 @@ def estimate_tokens(messages: list[dict], menu: list | None = None) -> int:
 
 
 def _context_window(config) -> int:
-    from ovat.core.model_scout import read_context_window
-    m = config.model
-    if m.context_window:
-        return int(m.context_window)
-    if (m.device or "").upper() == "NPU":
-        return int(m.ovms_max_prompt_len or 4096)
-    roots = ([m.model_repository_path] if m.model_repository_path else []) + (
-        list(getattr(config, "model_search_paths", None) or []))
-    # Try the active model name first so /model switches take effect before
-    # falling back to the original source_model path.
-    for name in filter(None, (m.name, m.source_model)):
-        window = read_context_window(name, roots)
-        if window:
-            return window
-    return 0
+    from ovat.agent.room import context_window
+    return context_window(config)[0]
 
 
 def _model_choices(config) -> list[dict]:
@@ -378,6 +373,9 @@ class AgentSession:
                         and config.model.provider == "ovms"):
                     from ovat.agent.pictures import Pictures
                     agent.pictures = Pictures(self.cwd, self.attached)
+                if isinstance(agent, AgentLoop):
+                    agent.on_room = lambda before, after: self._emit(
+                        RoomMade(before, after))
             self._estimate_context()
 
             def _on_bus(e: Event) -> None:

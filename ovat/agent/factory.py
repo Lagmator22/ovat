@@ -639,7 +639,8 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
             return agent
 
         if agent_type == "native":
-            return _own(AgentLoop(
+            from ovat.agent import room
+            loop = AgentLoop(
                 llm=llm,
                 tools=tools,
                 system_prompt=config.agent.system_prompt,
@@ -647,7 +648,9 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
                 engine_name=agent_type,
                 stop=events.stop,
                 events=events,
-            ))
+            )
+            loop.room_at = room.limit(*room.context_window(config))
+            return _own(loop)
         # Each framework is imported INSIDE its branch so the native path never
         # pays the import cost of a framework it does not use, and so a machine
         # with only one of them installed still runs the others' configs' errors

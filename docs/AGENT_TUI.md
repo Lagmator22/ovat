@@ -104,6 +104,27 @@ on, and `r` refreshes.
 - `Esc Esc` on an empty prompt opens rewind. The left arrow picks an older
   message, `Esc` closes it.
 
+## Long tasks
+
+A task on a real project reads many files, and the conversation fills up. OVAT
+makes room by itself before that happens. Old tool output goes first, because a
+file can be read again. If that is not enough, the model writes a summary of
+the older part, and a line in the chat says so. Your request and the newest
+steps stay as they are. This works on the `native` engine.
+
+OVAT uses at most 60,000 tokens on its own, which suits a 32 GB machine. If your
+model runs on a big server, say how much it can read, and OVAT uses it:
+
+```yaml
+model:
+  ovms_url: http://your-server:8000/v1   # any OpenAI-compatible server
+  context_window: 262144                 # tokens
+  max_tokens: 16384                      # one reply; room for a long file
+```
+
+A reply that reaches `max_tokens` is not lost. The agent goes on where it
+stopped, and a file that is too long for one reply is written in parts.
+
 ## Pictures, PDFs and voice
 
 - Drag files or a folder onto the prompt, or type `@` and a name. Pictures,

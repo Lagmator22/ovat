@@ -26,6 +26,10 @@ model:
   source_model: OpenVINO/gemma-4-E4B-it-int4-ov
   model_repository_path: models
   request_timeout: 1800         # a big model on a cold start is not quick
+  max_tokens: 8192              # one reply; room to write a whole file
+  # On a big server, say how much the model can read (vLLM: --max-model-len).
+  # Unset, OVAT uses at most 60,000 tokens, which suits a 32 GB machine.
+  # context_window: 262144
 
 tools:
   # Look first.
@@ -66,7 +70,7 @@ tools:
 
 agent:
   type: native
-  max_iterations: 30            # a coding task takes many small steps
+  max_iterations: 60            # a coding task takes many small steps
   project_context: true         # also read AGENTS.md / OVAT.md from your project
   system_prompt: >-
     You are a careful coding assistant working inside the user's project
