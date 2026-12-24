@@ -28,17 +28,21 @@ UNSEEN = ("\n(You cannot see this image: the model has no vision. Say so; do "
 
 
 class Pictures:
-    """For one agent. `root` is the only folder a picture is read from."""
+    """For one agent. `root` is the only folder a picture is read from, and
+    `attached` (resolved paths) the only files: the line is plain text, and a
+    document or a pasted page can contain one that nobody attached."""
 
-    def __init__(self, root):
+    def __init__(self, root, attached: set):
         self.root = Path(root).resolve()
+        self.attached = attached
         self.seen: bool | None = None       # None: not tried yet
 
     def _data_url(self, name: str) -> str | None:
         path = (self.root / name).resolve()
         mime = MIMES.get(path.suffix.lower())
         try:
-            if (mime is None or not path.is_relative_to(self.root)
+            if (mime is None or path not in self.attached
+                    or not path.is_relative_to(self.root)
                     or path.stat().st_size > MAX_BYTES):
                 return None
             data = path.read_bytes()
@@ -47,7 +51,7 @@ class Pictures:
         return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
     @staticmethod
-    def _attached(message: dict) -> list[str]:
+    def _named(message: dict) -> list[str]:
         content = message.get("content")
         if (message.get("role") != "user" or not isinstance(content, str)
                 or content.startswith(ENVELOPE_START)):
@@ -58,7 +62,7 @@ class Pictures:
         """The messages with the newest pictures in them; None without any."""
         out, room = list(messages), MAX_PICTURES
         for index in range(len(messages) - 1, -1, -1):
-            names = self._attached(messages[index])[-room:] if room else []
+            names = self._named(messages[index])[-room:] if room else []
             urls = [u for u in map(self._data_url, names) if u]
             if urls:
                 room -= len(urls)
@@ -72,7 +76,7 @@ class Pictures:
         """The messages with each attachment line saying it was not seen."""
         return [{**m, "content": MARKER.sub(lambda f: f.group(0) + UNSEEN,
                                             m["content"])}
-                if self._attached(m) else m for m in messages]
+                if self._named(m) else m for m in messages]
 
     def ask(self, call, messages: list[dict]) -> dict:
         """`call(messages)`, with the pictures when the model takes them."""

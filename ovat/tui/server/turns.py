@@ -169,6 +169,7 @@ class TurnManager:
         # refused as a duplicate and leave the turn half started.
         if not entry_id or projector.entry(entry_id) is not None:
             entry_id = str(uuid4())
+        ctx.note_pictures(blocks)
         turn = PublicTurn(
             id=str(uuid4()), session_id=projector.session.id,
             status=PublicTurnStatus.IN_PROGRESS, input_entry_id=entry_id,
@@ -513,6 +514,7 @@ class TurnManager:
                            "Turn input is empty")
         if not entry_id or projector.entry(entry_id) is not None:
             entry_id = str(uuid4())
+        ctx.note_pictures(blocks)
         # Registered before the agent hears it: its report of taking the
         # message is handled after this method, and looks the entry up.
         active.steers.append(entry_id)
@@ -821,6 +823,21 @@ def _materialize_image(
             "Image file is empty or exceeds 10 MB limit",
         )
 
+    # First: from the home folder this one, in ~/.ovat, is inside the project
+    # too, where everything in .ovat is refused.
+    if src.is_relative_to(temp_paste_dir):
+        paste_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"pasted-{uuid4().hex[:10]}{ext}"
+        target = paste_dir / filename
+        target.write_bytes(src.read_bytes())
+        rel = f".ovat/pasted_images/{filename}"
+        saved_att = ImageAttachment(
+            source=FileImageSource(path=str(target)),
+            alias=attachment.alias or filename,
+            mime_type=attachment.mime_type,
+        )
+        return f"[Attached image: {rel}]", saved_att
+
     if src.is_relative_to(root):
         rel = src.relative_to(root).as_posix()
         in_pasted_dir = src.is_relative_to(paste_dir)
@@ -835,19 +852,6 @@ def _materialize_image(
         saved_att = ImageAttachment(
             source=FileImageSource(path=str(src)),
             alias=attachment.alias or src.name,
-            mime_type=attachment.mime_type,
-        )
-        return f"[Attached image: {rel}]", saved_att
-
-    if src.is_relative_to(temp_paste_dir):
-        paste_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"pasted-{uuid4().hex[:10]}{ext}"
-        target = paste_dir / filename
-        target.write_bytes(src.read_bytes())
-        rel = f".ovat/pasted_images/{filename}"
-        saved_att = ImageAttachment(
-            source=FileImageSource(path=str(target)),
-            alias=attachment.alias or filename,
             mime_type=attachment.mime_type,
         )
         return f"[Attached image: {rel}]", saved_att

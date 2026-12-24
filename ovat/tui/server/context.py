@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import os
 import threading
+from pathlib import Path
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -193,6 +194,9 @@ class ServerContext:
                         saved.turns_of(rec, rec["id"]),
                         child_sessions=saved.child_sessions_of(rec),
                         child_histories=saved.child_histories_of(rec))
+        for entry in projector.history:
+            if getattr(entry, "role", None) == "user":
+                self.note_pictures(entry.content)
         self.anchors = {k: int(v)
                         for k, v in (rec.get("anchors") or {}).items()}
         self._pending_memory = list(rec.get("memory") or [])
@@ -243,6 +247,16 @@ class ServerContext:
     def runtime(self) -> RuntimeSnapshot:
         return views.runtime_snapshot(self.info, self.workflow, self.profile,
                                       self.stats_snapshot(), self.theme)
+
+    def note_pictures(self, blocks) -> None:
+        """The person attached these: the model may be shown them."""
+        attached = getattr(self.agent, "attached", None)
+        if attached is None:
+            return
+        for block in blocks or ():
+            source = getattr(getattr(block, "attachment", None), "source", None)
+            if getattr(source, "path", None):
+                attached.add(Path(source.path).resolve())
 
     def stats_snapshot(self):
         return self.stats.snapshot(

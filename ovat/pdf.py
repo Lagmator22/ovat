@@ -12,6 +12,9 @@ from pathlib import Path
 
 SUFFIX = ".pdf"
 MAX_BYTES = 50 * 1024 * 1024
+# A small file can unpack to very much text: the reading itself stops here.
+MAX_CHARS = 5_000_000
+MAX_PAGES = 5_000
 _LOCK = threading.Lock()
 
 
@@ -36,21 +39,27 @@ def _open(path):
         raise PDFError(f"{Path(path).name} {why}.") from None
 
 
-def pages(path) -> list[str]:
-    """The text of every page. A scanned page is an empty string."""
+def pages(path, max_chars: int = MAX_CHARS) -> tuple[list[str], int]:
+    """(the text of each page, how many pages there are). A scanned page is an
+    empty string. Reading stops once `max_chars` are read, so the list can be
+    shorter than the count, and its last page cut."""
     with _LOCK:
         document = _open(path)
         try:
-            found = []
-            for number in range(len(document)):
+            found, room = [], max_chars
+            for number in range(min(len(document), MAX_PAGES)):
+                if room <= 0:
+                    break
                 page = document[number]
                 textpage = page.get_textpage()
-                found.append(textpage.get_text_range()
-                             .replace("\r\n", "\n").replace("\x00", "")
+                count = min(textpage.count_chars(), room)
+                words = textpage.get_text_range(0, count) if count > 0 else ""
+                found.append(words.replace("\r\n", "\n").replace("\x00", "")
                              .replace("\ufffe", "-").strip())
+                room -= count
                 textpage.close()
                 page.close()
-            return found
+            return found, len(document)
         finally:
             document.close()
 
@@ -58,11 +67,11 @@ def pages(path) -> list[str]:
 def text(path) -> str:
     """All pages with a line before each that names it, for citing."""
     return "\n\n".join(f"[page {n}]\n{page}"
-                       for n, page in enumerate(pages(path), 1) if page)
+                       for n, page in enumerate(pages(path)[0], 1) if page)
 
 
-def draw(path, numbers, folder, long_side: int = 1400) -> list[Path]:
-    """Pages (from 1) as PNG files in `folder`, for a model that can see."""
+def draw(path, numbers, long_side: int = 1400) -> list[bytes]:
+    """Pages (from 1) as PNG pictures, for a model that can see."""
     made = []
     with _LOCK:
         document = _open(path)
@@ -71,9 +80,7 @@ def draw(path, numbers, folder, long_side: int = 1400) -> list[Path]:
                 page = document[number - 1]
                 scale = long_side / max(*page.get_size(), 1)
                 bitmap = page.render(scale=min(scale, 4), rev_byteorder=True)
-                target = Path(folder) / f"{Path(path).stem[:40]}-p{number}.png"
-                target.write_bytes(_png(bitmap))
-                made.append(target)
+                made.append(_png(bitmap))
                 bitmap.close()
                 page.close()
         finally:

@@ -254,8 +254,12 @@ def test_a_button_leads_back_down_after_scrolling_up():
             await until(pilot, lambda: chat.is_at_bottom)
             await pilot.pause(0.4)
             assert not button.display
+            height = chat.size.height
             await pilot.press("pageup")
             await until(pilot, lambda: button.display and button.region.area)
+            assert chat.size.height == height       # it floats, nothing moves
+            assert button.region.bottom == chat.region.bottom
+            assert abs(button.region.x * 2 + button.region.width - 90) <= 3
             await pilot.click(ToBottom)
             await until(pilot, lambda: chat.is_at_bottom and not button.display)
             # and new text is followed again

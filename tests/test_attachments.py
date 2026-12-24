@@ -63,11 +63,12 @@ def make_png(path, size=8):
 @needs_pdf
 def test_a_pdf_is_read_page_by_page_and_a_scan_can_be_drawn(tmp_path):
     book = make_pdf(tmp_path / "book.pdf", ["Leave is 23 days", "", "Hotels 140"])
-    assert pdf.pages(book) == ["Leave is 23 days", "", "Hotels 140"]
+    assert pdf.pages(book) == (["Leave is 23 days", "", "Hotels 140"], 3)
+    # the reading stops at the limit, not the caller afterwards
+    assert pdf.pages(book, 5) == (["Leave"], 3)
     assert pdf.text(book) == ("[page 1]\nLeave is 23 days\n\n"
                               "[page 3]\nHotels 140")
-    (drawn,) = pdf.draw(book, [2], tmp_path)
-    data = drawn.read_bytes()
+    (data,) = pdf.draw(book, [2])
     assert data.startswith(b"\x89PNG") and len(data) > 500
     width, height = struct.unpack(">II", data[16:24])
     assert max(width, height) == pytest.approx(1400, abs=2)
@@ -133,7 +134,7 @@ def test_a_picture_goes_along_and_the_memory_keeps_only_its_name(tmp_path):
     make_png(tmp_path / "cat.png")
     llm = FakeLLMProvider([reply("stop", "A cat."), reply("stop", "Yes.")])
     agent = AgentLoop(llm, tools={})
-    agent.pictures = Pictures(tmp_path)
+    agent.pictures = Pictures(tmp_path, {(tmp_path / "cat.png").resolve()})
     agent.run("What is it?\n\n[Attached image: cat.png]")
     agent.run("Sure?")
     for call in llm.calls:                  # it is still there a turn later
@@ -154,7 +155,7 @@ def test_a_model_without_eyes_is_told_so_and_not_asked_again(tmp_path):
             return reply("stop", "I cannot see it.")
     llm = Blind([])
     agent = AgentLoop(llm, tools={})
-    agent.pictures = Pictures(tmp_path)
+    agent.pictures = Pictures(tmp_path, {(tmp_path / "cat.png").resolve()})
     assert agent.run("Look\n\n[Attached image: cat.png]") == "I cannot see it."
     assert UNSEEN in llm.calls[1]["messages"][0]["content"]
     agent.run("And now?")
@@ -164,7 +165,7 @@ def test_a_model_without_eyes_is_told_so_and_not_asked_again(tmp_path):
 
 def test_a_server_that_is_down_is_not_a_model_without_eyes(tmp_path):
     make_png(tmp_path / "cat.png")
-    pictures = Pictures(tmp_path)
+    pictures = Pictures(tmp_path, {(tmp_path / "cat.png").resolve()})
 
     def down(messages):
         raise ConnectionError("no server")
@@ -179,9 +180,12 @@ def test_only_pictures_inside_the_project_and_only_the_newest(tmp_path):
     project.mkdir()
     make_png(tmp_path / "secret.png")
     (project / "notes.txt").write_text("no picture")
-    pictures = Pictures(project)
+    make_png(project / "private.png")
+    # everything but private.png was attached, even what lies outside
+    pictures = Pictures(project, {p.resolve() for p in (
+        tmp_path / "secret.png", project / "notes.txt", project / "p.png")})
     for name in ("../secret.png", str(tmp_path / "secret.png"), "notes.txt",
-                 "gone.png"):
+                 "gone.png", "private.png"):
         assert pictures.shown([_user(f"[Attached image: {name}]")]) is None
     make_png(project / "p.png")
     line = "[Attached image: p.png]"
@@ -218,6 +222,20 @@ def test_a_dropped_file_from_anywhere_becomes_a_mention(tmp_path, monkeypatch):
     other.mkdir()
     make_png(other / "it's a [cat].png", size=9)
     assert "cat_-2.png" in maybe_prepend_at_for_path(str(other / picture.name))
+    if os.name != "nt":
+        assert (tmp_path / "taken").stat().st_mode & 0o777 == 0o700
+        assert copy.stat().st_mode & 0o777 == 0o600
+        # a link somebody put there is not written through
+        target = tmp_path / "victim"
+        target.write_text("keep")
+        (tmp_path / "taken" / "x.png").symlink_to(target)
+        assert dropped.store("x.png", b"new").name == "x-2.png"
+        assert target.read_text() == "keep"
+    old = tmp_path / "taken" / "old.png"
+    old.write_bytes(b"x")
+    os.utime(old, (0, 0))
+    dropped.make_folder()
+    assert not old.exists() and copy.exists()
     # inside the project it stays where it is; other kinds are not copied
     inside = make_png(project / "in.png")
     assert dropped.take(inside) == inside.resolve()
@@ -254,7 +272,7 @@ def test_attached_files_reach_the_prompt(tmp_path, monkeypatch):
     project = tmp_path / "project"
     project.mkdir()
     monkeypatch.setattr(dropped, "folder", lambda: taken)
-    monkeypatch.setattr(host, "_MAX_PDF_CHARS", 60)
+    monkeypatch.setattr(host, "_MAX_PDF_CHARS", 40)
     monkeypatch.chdir(project)
     make_pdf(taken / "report.pdf", ["Leave is 23 days"])
     make_pdf(taken / "long.pdf", ["first page words"] * 9)
@@ -276,10 +294,19 @@ def test_attached_files_reach_the_prompt(tmp_path, monkeypatch):
                 await of(taken / "long.pdf")).prompt_text
             scan = await of(taken / "scan.pdf")
             assert len(scan.images) == 4 and "context" not in scan.prompt_text
+            # what was attached is what the model may be shown
+            fake.attached = set()
+            sent = await session.enqueue(scan.prompt_text, images=scan.images)
+            for _ in range(200):
+                if len(fake.attached) == 4:
+                    break
+                await asyncio.sleep(0.02)
+            assert sent and len(fake.attached) == 4
+            assert all(p.is_relative_to(project.resolve())
+                       for p in fake.attached)
             nothing = await of(tmp_path / "outside.pdf")
             assert "never read" not in nothing.prompt_text
             assert not nothing.images
-            await asyncio.sleep(0)
     run(go())
     assert os.listdir(project) in ([], [".ovat"])
 

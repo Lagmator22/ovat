@@ -4,22 +4,23 @@
 A terminal does not hand over a file: it types its path. A path alone, pasted
 in one piece, that names an existing file is taken as a drop. The person chose
 that file, so it may come from anywhere; a copy goes to the folder where
-pasted screenshots already wait, the one place outside the project the server
-reads attachments from. A path somebody types or a model writes is not a drop
+pasted screenshots wait too, the one place outside the project the server
+reads attachments from. It is in ~/.ovat and private: in the shared temporary
+folder another user of the machine could have put files or links first. A path somebody types or a model writes is not a drop
 and stays inside the project.
 
 Over SSH the terminal types a path of the computer in front of the person,
 which this machine does not have. That is said, with what to do about it.
 """
+import os
 import re
-import shutil
-import tempfile
+import time
 from pathlib import Path
 
-from ovat import pdf
+from ovat import pdf, userdata
 from ovat.tui.vibe.utils.images import IMAGE_EXTENSIONS, MAX_IMAGE_BYTES
 
-FOLDER = "ovat-pasted-images"
+KEEP_S = 24 * 3600         # what is sent is copied into the project by then
 TEXT_EXTENSIONS = frozenset({
     ".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".yaml",
     ".yml", ".toml", ".xml", ".html", ".log", ".py", ".js", ".ts", ".c",
@@ -29,7 +30,47 @@ _FOREIGN = re.compile(r"^(?:/|~/|[A-Za-z]:[\\/]).*\.[A-Za-z0-9]{1,8}$")
 
 
 def folder() -> Path:
-    return Path(tempfile.gettempdir()) / FOLDER
+    return userdata.folder() / "dropped"
+
+
+def make_folder() -> Path:
+    """The folder, made private, without what earlier days left in it."""
+    where = folder()
+    where.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if where.is_symlink():
+        raise OSError(f"{where} is a link")
+    if os.name != "nt":
+        where.chmod(0o700)
+    for old in where.iterdir():
+        try:
+            if time.time() - old.lstat().st_mtime > KEEP_S:
+                old.unlink()
+        except OSError:
+            pass
+    return where
+
+
+def store(name: str, data: bytes) -> Path:
+    """`data` as a new private file called about `name`. An existing file is
+    never written to; the same one dropped twice is kept once."""
+    where = make_folder()
+    # Quotes and brackets end a mention; the name is for people anyway.
+    stem = re.sub(r"[^\w.\- ]", "_", Path(name).stem)[:60].strip() or "file"
+    suffix = Path(name).suffix.lower()
+    for number in range(1, 1000):
+        path = where / f"{stem}{'' if number == 1 else f'-{number}'}{suffix}"
+        try:
+            handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                             | getattr(os, "O_BINARY", 0), 0o600)
+        except FileExistsError:
+            if not path.is_symlink() and path.read_bytes() == data:
+                os.utime(path)
+                return path
+            continue
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
+        return path
+    raise OSError(f"too many files called {stem}{suffix}")
 
 
 def limit(suffix: str) -> int:
@@ -49,18 +90,7 @@ def take(path: Path) -> Path:
         outside = (path.is_file() and not path.is_relative_to(Path.cwd())
                    and not path.is_relative_to(folder().resolve())
                    and 0 < path.stat().st_size <= limit(path.suffix))
-        if not outside:
-            return path
-        folder().mkdir(parents=True, exist_ok=True)
-        # Quotes and brackets end a mention; the name is for people anyway.
-        stem = re.sub(r"[^\w.\- ]", "_", path.stem)[:60].strip() or "file"
-        copy = folder() / f"{stem}{path.suffix.lower()}"
-        for number in range(2, 1000):
-            if not copy.exists() or copy.read_bytes() == path.read_bytes():
-                break
-            copy = folder() / f"{stem}-{number}{path.suffix.lower()}"
-        shutil.copyfile(path, copy)
-        return copy
+        return store(path.name, path.read_bytes()) if outside else path
     except OSError:
         return path
 

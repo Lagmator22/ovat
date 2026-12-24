@@ -51,7 +51,8 @@ class WaitingInputs:
         self._waiting = []
         line = WaitingLine("", id="waiting-line")
         line.display = False
-        self.mount(ToBottom(), line, before="#bottom-app-container")
+        self.mount(line, before="#bottom-app-container")
+        self.mount(ToBottom(), after="#chat")
         self.set_interval(CHECK_EVERY_S, self._run_waiting)
 
     def _show_waiting(self) -> None:

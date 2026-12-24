@@ -65,31 +65,24 @@ def _read_pdf(path: Path) -> tuple[str, list[Path], str]:
     """(its text, pictures of its pages, what to tell the person). A scan has
     no text, so its first pages go to the model as pictures."""
     try:
-        pages = pdf.pages(path)
+        pages, total = pdf.pages(path, _MAX_PDF_CHARS)
         read = [n for n, page in enumerate(pages, 1) if page]
         if not read:
-            dropped.folder().mkdir(parents=True, exist_ok=True)
-            shown = range(1, min(len(pages), _MAX_SCANNED_PAGES) + 1)
-            drawn = pdf.draw(path, shown, dropped.folder())
+            shown = range(1, min(total, _MAX_SCANNED_PAGES) + 1)
+            drawn = [dropped.store(f"{path.stem[:40]}-p{number}.png", picture)
+                     for number, picture in zip(shown, pdf.draw(path, shown))]
             return "", drawn, (
                 f"{path.name} is a scan without text: the model looks at "
-                f"{'its' if len(pages) == len(drawn) else 'the first'} "
-                f"{len(drawn)} of {len(pages)} pages as pictures.")
+                f"{'its' if total == len(drawn) else 'the first'} "
+                f"{len(drawn)} of {total} pages as pictures.")
     except (pdf.PDFError, OSError) as exc:
         return "", [], str(exc)
-    parts, room = [], _MAX_PDF_CHARS
-    for number in read:
-        page = f"[page {number}]\n{pages[number - 1]}"
-        if len(page) > room:
-            parts.append(page[:room])
-            return "\n\n".join(parts) + (
-                f"\n[cut here: page {number} of {len(pages)}]"), [], (
-                f"{path.name} is long: the model got pages 1 to {number} of "
-                f"{len(pages)}. For all of it, put it in a folder and use "
-                f"`ovat index`.")
-        parts.append(page)
-        room -= len(page)
-    return "\n\n".join(parts), [], ""
+    text = "\n\n".join(f"[page {n}]\n{pages[n - 1]}" for n in read)
+    if sum(map(len, pages)) < _MAX_PDF_CHARS and len(pages) == total:
+        return text, [], ""
+    return f"{text}\n[cut here: page {len(pages)} of {total}]", [], (
+        f"{path.name} is long: the model got pages 1 to {len(pages)} of "
+        f"{total}. For all of it, put it in a folder and use `ovat index`.")
 
 
 def _target_cwd(ctx, cwd: str | None) -> str:

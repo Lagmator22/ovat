@@ -256,6 +256,9 @@ class AgentSession:
         # The size of the conversation in tokens, and whether the model
         # counted it (True) or it is an estimate (False).
         self.context: tuple[int, bool] = (0, True)
+        # The pictures the person attached (resolved paths): only these are
+        # ever sent to the model (ovat/agent/pictures.py).
+        self.attached: set[Path] = set()
         self._lock = threading.Lock()
         self._build_lock = threading.Lock()
         self._shell: subprocess.Popen | None = None
@@ -358,7 +361,7 @@ class AgentSession:
                 if (isinstance(agent, AgentLoop)
                         and config.model.provider == "ovms"):
                     from ovat.agent.pictures import Pictures
-                    agent.pictures = Pictures(self.cwd)
+                    agent.pictures = Pictures(self.cwd, self.attached)
             self._estimate_context()
 
             def _on_bus(e: Event) -> None:

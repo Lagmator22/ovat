@@ -3808,12 +3808,11 @@ def test_loops_lifecycle_validation_and_firing(monkeypatch):
 
 
 def test_image_only_turn_pasted_file_and_queued_image(tmp_path, monkeypatch):
-    import tempfile
     from ovat.tui.vibe.app_server.models import FileImageSource
 
     monkeypatch.chdir(tmp_path)
-    pasted_root = Path(tempfile.gettempdir()) / "ovat-pasted-images"
-    pasted_root.mkdir(parents=True, exist_ok=True)
+    from ovat.tui import dropped
+    pasted_root = dropped.make_folder()
     pasted_img = pasted_root / f"ovat-test-{os.getpid()}.png"
     pasted_img.write_bytes(b"\x89PNG\r\n\x1a\n")
 
