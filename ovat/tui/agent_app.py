@@ -198,6 +198,7 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         self._hw_sampling = False
         self._reading: dict = {}
         self._unsubscribe = None
+        self._history_turn = asyncio.Lock()
 
     # ---- the pieces the copied app asks its subclass for ----------------------
 
@@ -479,38 +480,34 @@ class OvatAgentApp(WaitingInputs, VibeApp):
     # resumed: in a live one the beginning was simply gone. It also counted
     # widgets to guess where the mounted part starts; a user message knows
     # its entry, so here that is looked up.
+    #
+    # The three methods below change the mounted part and the list of what is
+    # missing, with awaits in between, and run from different tasks. Mixed
+    # together they mounted a page twice, or mounted it next to a "load more"
+    # row the prune had just taken away. So they take turns. None of them
+    # calls another.
 
     async def _try_prune(self) -> None:
-        before = len(self._messages_area.children)
-        await super()._try_prune()
-        if len(self._messages_area.children) < before:
-            await self._offer_what_was_dropped()
+        async with self._history_turn:
+            before = len(self._messages_area.children)
+            await super()._try_prune()
+            if len(self._messages_area.children) < before:
+                await self._offer_what_was_dropped()
 
     async def _refresh_windowing_from_history(self) -> None:
-        if self._load_more.widget is None:
-            return
-        if self._picker.previewing or not await self._offer_what_was_dropped():
-            await super()._refresh_windowing_from_history()
-
-    _loading_older = False
-    _offer_again = False
+        async with self._history_turn:
+            if self._load_more.widget is None:
+                return
+            if (self._picker.previewing
+                    or not await self._offer_what_was_dropped()):
+                await super()._refresh_windowing_from_history()
 
     async def on_history_load_more_requested(self, event) -> None:
-        """Loading takes its page off the list, then mounts it. Working out
-        what is missing in between put the page back, and it came twice."""
-        self._loading_older = True
-        try:
+        async with self._history_turn:
             await super().on_history_load_more_requested(event)
-        finally:
-            self._loading_older = False
-        if self._offer_again:
-            self._offer_again = False
-            await self._offer_what_was_dropped()
 
     async def _offer_what_was_dropped(self) -> bool:
-        if self._loading_older:
-            self._offer_again = True
-            return True
+        """Only with `_history_turn` held."""
         area = self._messages_area
         history = self.app_server.history
         place = {entry.id: i for i, entry in enumerate(history)}

@@ -1,4 +1,6 @@
 """/find and Ctrl+F in the agent TUI."""
+import asyncio
+
 import pytest
 
 pytest.importorskip("textual")
@@ -55,6 +57,18 @@ def _on_screen(app, widget):
     return widget.region.bottom > chat.y and widget.region.y < chat.bottom
 
 
+LONG = 30
+
+
+@pytest.fixture
+def small_window(monkeypatch):
+    """The screen keeps 1000 lines, which takes 75 questions to fill and over
+    a minute on a busy runner. With 300, LONG questions do the same."""
+    from ovat.tui.vibe.cli.textual_ui import app as copied
+    monkeypatch.setattr(copied, "PRUNE_LOW_MARK", 300)
+    monkeypatch.setattr(copied, "PRUNE_HIGH_MARK", 400)
+
+
 def test_ctrl_f_finds_a_line_and_enter_jumps_to_it():
     async def go():
         async with running(size=(90, 24), session_factory=Talk) as (
@@ -79,14 +93,14 @@ def test_ctrl_f_finds_a_line_and_enter_jumps_to_it():
     run(go())
 
 
-def test_find_reaches_what_the_screen_has_let_go_of():
+def test_find_reaches_what_the_screen_has_let_go_of(small_window):
     """A long conversation keeps its newest part mounted. The match is in the
     first question, long gone from the screen."""
     async def go():
         async with running(size=(90, 24), session_factory=Talk) as (
                 app, pilot, fake, handle):
             await _ask(app, pilot, fake, "the needle")
-            for n in range(75):
+            for n in range(LONG):
                 await _ask(app, pilot, fake, f"q{n}")
             assert "the needle" not in [
                 w._content for w in app.query(UserMessage)]
@@ -102,7 +116,8 @@ def test_find_reaches_what_the_screen_has_let_go_of():
     run(go())
 
 
-def test_the_start_of_a_long_conversation_can_be_scrolled_back_to():
+def test_the_start_of_a_long_conversation_can_be_scrolled_back_to(
+        small_window):
     """Past some sixty messages the beginning was dropped from the screen and
     nothing offered it back. Loaded again it is whole and in order."""
     from ovat.tui.vibe.cli.textual_ui.widgets.load_more import (
@@ -111,20 +126,16 @@ def test_the_start_of_a_long_conversation_can_be_scrolled_back_to():
     async def go():
         async with running(size=(90, 24), session_factory=Talk) as (
                 app, pilot, fake, handle):
-            for n in range(75):
+            for n in range(LONG):
                 await _ask(app, pilot, fake, f"q{n}")
             await until(pilot, lambda: app.query(HistoryLoadMoreMessage))
-            assert len(app.query(UserMessage)) < 75
-            for _ in range(60):
-                if not app._has_older_history:
-                    break
-                await app.on_history_load_more_requested(None)
-            await pilot.pause(0.3)
+            assert len(app.query(UserMessage)) < LONG
+            await _load_all(app, pilot)
             asked = [w._content for w in app.query(UserMessage)]
-            assert asked == [f"q{n}" for n in range(75)]
+            assert asked == [f"q{n}" for n in range(LONG)]
             answers = [w.get_content().split("\n")[0]
                        for w in app.query(AssistantMessage)]
-            assert answers == [f"answer about q{n}" for n in range(75)]
+            assert answers == [f"answer about q{n}" for n in range(LONG)]
             assert not app.query(HistoryLoadMoreMessage)
             # and it goes on working after that
             await _ask(app, pilot, fake, "one more")
@@ -133,27 +144,70 @@ def test_the_start_of_a_long_conversation_can_be_scrolled_back_to():
     run(go())
 
 
-def test_looking_for_what_is_missing_while_a_page_loads_does_not_repeat_it(
-        monkeypatch):
-    """The Windows runner, live: four turns came twice."""
+async def _load_all(app, pilot):
+    """Scroll back to the start. A prune that is still due may drop a page
+    again, so it is over only when nothing is missing after a quiet moment."""
+    for _ in range(120):
+        if app._has_older_history:
+            await app.on_history_load_more_requested(None)
+            continue
+        await pilot.pause()
+        if not app._has_older_history:
+            return
+    raise AssertionError("the start was never reached")
+
+
+@pytest.mark.parametrize("meanwhile", ["_refresh_windowing_from_history",
+                                       "_try_prune"])
+def test_loading_a_page_and_tidying_up_take_turns(
+        small_window, monkeypatch, meanwhile):
+    """Seen on Windows runners: turns that came twice, and a crash because
+    the prune took the "load more" row away while a page was mounted by it."""
+    from ovat.tui.vibe.cli.textual_ui import app as copied
+
     async def go():
         async with running(size=(90, 24), session_factory=Talk) as (
                 app, pilot, fake, handle):
-            for n in range(75):
+            for n in range(LONG):
                 await _ask(app, pilot, fake, f"q{n}")
             await until(pilot, lambda: app._has_older_history)
-            mount = app._mount_history_batch
+            await pilot.pause()
+            mount, offer = app._mount_history_batch, app._offer_what_was_dropped
+            inside, overlapped, tasks = [], [], []
 
-            async def slow(*args, **kwargs):
-                await app._offer_what_was_dropped()     # the prune's turn
-                return await mount(*args, **kwargs)
-            monkeypatch.setattr(app, "_mount_history_batch", slow)
-            for _ in range(60):
-                if not app._has_older_history:
-                    break
+            def alone(name, call):
+                async def step(*args, **kwargs):
+                    if inside:
+                        overlapped.append((inside[-1], name))
+                    inside.append(name)
+                    try:
+                        await asyncio.sleep(0.02)      # a slow machine
+                        return await call(*args, **kwargs)
+                    finally:
+                        inside.remove(name)
+                return step
+            monkeypatch.setattr(app, "_mount_history_batch",
+                                alone("load", mount))
+            monkeypatch.setattr(app, "_offer_what_was_dropped",
+                                alone("offer", offer))
+            if meanwhile == "_try_prune":
+                # Prune for real, every time.
+                monkeypatch.setattr(copied, "PRUNE_LOW_MARK", 200)
+                monkeypatch.setattr(copied, "PRUNE_HIGH_MARK", 300)
+            for _ in range(4):
+                tasks.append(asyncio.create_task(getattr(app, meanwhile)()))
                 await app.on_history_load_more_requested(None)
+                tasks.append(asyncio.create_task(getattr(app, meanwhile)()))
+                await asyncio.sleep(0)
+            await asyncio.gather(*tasks)
+            assert overlapped == []
+            monkeypatch.setattr(copied, "PRUNE_HIGH_MARK", 10**6)
+            await _load_all(app, pilot)
             asked = [w._content for w in app.query(UserMessage)]
-            assert asked == [f"q{n}" for n in range(75)]
+            assert asked == [f"q{n}" for n in range(LONG)]
+            answers = [w.get_content().split("\n")[0]
+                       for w in app.query(AssistantMessage)]
+            assert answers == [f"answer about q{n}" for n in range(LONG)]
     run(go())
 
 
