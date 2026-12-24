@@ -10,6 +10,7 @@ All waits use bounded polling (for slower Windows CI runners) and each test runs
 via ``asyncio.run`` without ``pytest-asyncio``.
 """
 import asyncio
+import dataclasses
 import re
 import threading
 import time
@@ -1334,6 +1335,52 @@ def test_what_is_typed_after_a_waiting_command_keeps_its_place():
             await until(pilot, lambda: [
                 w._content for w in app.query(UserMessage)] == [
                     "clear", "third"])
+    run(go())
+
+
+@pytest.mark.parametrize("then", ["second", "/compact", "waiting /compact"])
+def test_what_is_sent_before_the_answer_is_drawn_goes_under_it(then):
+    """The turn is over, its answer is not on screen yet (a slow machine). A
+    question sent right then was shown above the answer to the last one."""
+    from ovat.tui.vibe.cli.textual_ui.widgets.compact import CompactMessage
+
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            handle_event = app._handle_turn_event
+
+            async def slowly(event):
+                await asyncio.sleep(0.15)
+                return await handle_event(event)
+            app._handle_turn_event = slowly
+            enqueue = app._queue._ports.enqueue_turn
+
+            async def slow_reply(*args, **kwargs):
+                item = await enqueue(*args, **kwargs)
+                await asyncio.sleep(0.05)     # its turn has started by now
+                return item
+            app._queue._ports = dataclasses.replace(
+                app._queue._ports, enqueue_turn=slow_reply)
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            if then.startswith("waiting"):
+                await say(pilot, then.split()[1])
+                await until(pilot, lambda: "/compact" in waiting_line(app))
+            else:
+                await type_text(pilot, then)
+            fake.turn_gate.set()
+            await until(pilot, lambda: len(app.app_server.history) > 1
+                        and not app.app_server.turn_active)
+            assert not app.query(AssistantMessage)       # not drawn yet
+            if not then.startswith("waiting"):
+                await pilot.press("enter")
+            new = CompactMessage if "compact" in then else UserMessage
+            count = 1 if "compact" in then else 2
+            await until(pilot, lambda: len(app.query(new)) == count
+                        and app.query(AssistantMessage)
+                        and not app._is_busy(), 20)
+            shown = list(app._messages_area.children)
+            answer = shown.index(app.query(AssistantMessage).first())
+            assert shown.index(app.query(new).last()) > answer
     run(go())
 
 

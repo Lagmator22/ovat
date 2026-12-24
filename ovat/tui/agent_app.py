@@ -199,6 +199,8 @@ class OvatAgentApp(WaitingInputs, VibeApp):
         self._reading: dict = {}
         self._unsubscribe = None
         self._history_turn = asyncio.Lock()
+        self._drawn = asyncio.Event()      # clear: a turn is being drawn
+        self._drawn.set()
 
     # ---- the pieces the copied app asks its subclass for ----------------------
 
@@ -374,9 +376,40 @@ class OvatAgentApp(WaitingInputs, VibeApp):
             await self._note(f"No command `{word}`.{hint} `/help` lists them.",
                              "warn")
             return
+        await self._wait_until_drawn()
         if self._wait_in_line(value):
             return
         await super()._dispatch_submitted_value(raw_value)
+
+    # ---- the next question goes under the last answer --------------------------
+    # The client knows a turn is over as soon as the server says so; the answer
+    # is drawn a moment later, by the task that handles the events. A question
+    # sent in between went on screen first, and the answer landed under it.
+
+    async def _begin_unsolicited_turn(self) -> None:
+        self._drawn.clear()
+        await super()._begin_unsolicited_turn()
+
+    async def _complete_unsolicited_turn(self, event) -> None:
+        try:
+            await super()._complete_unsolicited_turn(event)
+        finally:
+            self._drawn.set()
+
+    def _reset_ui_state(self) -> None:
+        self._drawn.set()                  # another conversation
+        super()._reset_ui_state()
+
+    def _is_busy(self) -> bool:
+        return super()._is_busy() or not self._drawn.is_set()
+
+    async def _wait_until_drawn(self) -> None:
+        if super()._is_busy() or self._drawn.is_set():
+            return                         # it queues, or there is no answer
+        try:
+            await asyncio.wait_for(self._drawn.wait(), timeout=5)
+        except (TimeoutError, asyncio.TimeoutError):
+            self._drawn.set()              # never lose what was typed
 
     # ---- what the server says: in the transcript, not in toasts ---------------
 
