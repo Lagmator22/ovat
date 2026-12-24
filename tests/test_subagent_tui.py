@@ -246,22 +246,28 @@ def test_answering_an_approval_the_broker_already_closed_does_not_crash(
     from ovat.tui.vibe.app_server.models import (
         ApprovalCallbackOutput, ApprovalDecision)
     from ovat.tui.vibe.cli.textual_ui.widgets import approval_app
-    from ovat.tui.vibe.cli.textual_ui.widgets.approval_app import ApprovalApp
     monkeypatch.setattr(approval_app, "_INPUT_GRACE_PERIOD_S", 0.0)
 
     async def go():
         async with running(approval={"task": "t"}) as (
                 app, pilot, fake, handle):
+            # Kept as it arrives: a slow runner can miss the panel, which
+            # is only there until the broker gives up.
+            shown, show = [], app._show_callback
+
+            async def keep(callback):
+                shown.append(callback)
+                await show(callback)
+            app._show_callback = keep
             fake.broker.timeout = 0.4
             await say(pilot, "q")
-            await until(pilot, lambda: app.query(ApprovalApp), app=app)
-            callback = app._active_callback
             await until(pilot, lambda: fake.approved is not None,
                         timeout=5, app=app)            # the timeout refused it
             assert fake.approved is False
             late = ApprovalCallbackOutput(
                 decision=ApprovalDecision(type="approve"))
-            app._active_callback = callback            # the stale panel
+            await until(pilot, lambda: shown, app=app)
+            app._active_callback = shown[0]            # the stale panel
             await app._respond_to_active_callback(late)
             assert app.is_running
     run(go())
