@@ -50,6 +50,9 @@ ACKNOWLEDGEMENT = "Understood. I will continue from this summary."
 # compacted session (tuned for smaller local model context windows).
 PREVIOUS_USER_MESSAGES_MAX_CHARS = 4000
 
+# The last question and answer stay as real messages when both fit in this.
+LAST_EXCHANGE_MAX_CHARS = 4000
+
 _SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.DOTALL)
 # Reserved envelope tags escaped inside embedded content so tool output or
 # retrieved text containing a closing tag cannot terminate the summary block
@@ -172,9 +175,34 @@ def envelope(memory: list[dict], summary: str) -> str:
     return "\n".join(lines)
 
 
+def last_exchange(memory: list[dict]) -> list[dict]:
+    """The last question and its answer, as they were. Empty when the last
+    turn has no answer (it failed, it was stopped) or the two are long.
+
+    A small model's summary sometimes retells a finished request as a rule
+    ("respond with kiwi"), and the next answer obeyed it. Seeing the request
+    answered stops that: 17 of 40 wrong answers became 0 of 40 with
+    Gemma 4 E4B."""
+    if not memory:
+        return []
+    answer = memory[-1]
+    if (answer.get("role") != "assistant" or answer.get("tool_calls")
+            or not answer.get("content")):
+        return []
+    asked = next((m for m in reversed(memory) if m.get("role") == "user"), {})
+    question = asked.get("content") or ""
+    if (not question or question.startswith(ENVELOPE_START)
+            or len(question) + len(answer["content"])
+            > LAST_EXCHANGE_MAX_CHARS):
+        return []
+    return [{"role": "user", "content": question},
+            {"role": "assistant", "content": answer["content"]}]
+
+
 def compacted_memory(memory: list[dict], summary: str) -> list[dict]:
     """The new memory without the system prompt (the session puts the
-    workflow's own first): the envelope as a user message, then the
-    acknowledgement."""
+    workflow's own first): the envelope as a user message, the
+    acknowledgement, then the last exchange."""
     return [{"role": "user", "content": envelope(memory, summary)},
-            {"role": "assistant", "content": ACKNOWLEDGEMENT}]
+            {"role": "assistant", "content": ACKNOWLEDGEMENT},
+            *last_exchange(memory)]

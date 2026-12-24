@@ -311,6 +311,9 @@ def test_compact_asks_for_a_summary_without_tools_and_keeps_only_that(tmp_path):
     # the tool call and its result travel as text, never cut apart
     assert "[calls search_docs" in sent and "20 days" in sent
     memory = agent_session.memory()
+    assert memory[3:] == [{"role": "user", "content": "q1"},
+                          {"role": "assistant", "content": "20 days"}]
+    memory = memory[:3]
     assert [m["role"] for m in memory] == ["system", "user", "assistant"]
     assert memory[0]["content"] == "new prompt"
     assert "They asked about leave." in memory[1]["content"]
@@ -333,6 +336,32 @@ def test_a_second_compaction_does_not_nest_the_first_envelope(tmp_path):
     assert envelope.count("You are continuing a trajectory") == 1
     assert "<previous_user_message>\nq2\n" in envelope
     assert "second" in envelope
+
+
+def test_compacting_keeps_the_last_question_and_its_answer():
+    """With only the summary, a model that had answered "Say mango" was told
+    it "has been instructed to respond with mango", and said so again when
+    asked for another word (Gemma 4 E4B, two /compact in a row)."""
+    from ovat.agent.compaction import (LAST_EXCHANGE_MAX_CHARS,
+                                       compacted_memory)
+    say = {"role": "user", "content": "Say mango"}
+    said = {"role": "assistant", "content": "mango"}
+    call = {"role": "assistant", "content": None, "tool_calls": [{
+        "id": "c1", "type": "function",
+        "function": {"name": "t", "arguments": "{}"}}]}
+    result = {"role": "tool", "tool_call_id": "c1", "content": "r"}
+
+    def kept(*memory):
+        return compacted_memory(list(memory), "summary")[2:]
+    assert kept(say, said) == [say, said]
+    assert kept(say, call, result, said) == [say, said]   # no half tool call
+    again = compacted_memory([say, said], "summary")
+    assert kept(*again) == [say, said]                    # /compact twice
+    # nothing to keep: no answer yet, or no turn since the last summary
+    assert kept(say) == kept(say, call, result) == kept(*again[:2]) == []
+    # a long answer is what /compact is there to drop
+    long = {"role": "assistant", "content": "x" * LAST_EXCHANGE_MAX_CHARS}
+    assert kept(say, long) == []
 
 
 def test_a_summary_without_tags_is_still_taken(tmp_path):

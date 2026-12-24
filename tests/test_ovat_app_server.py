@@ -2615,7 +2615,9 @@ def test_compact_replaces_the_memory_and_leaves_a_checkpoint(saved_sessions):
             # the model remembers a summary now, not the two questions
             assert _remembered_questions(fake)[0].startswith(
                 "You are continuing a trajectory")
-            assert len(fake.memory()) == 3      # system, summary, ack
+            # system, summary, ack, and the last question with its answer
+            assert len(fake.memory()) == 5
+            assert _remembered_questions(fake)[1:] == ["two"]
             # the person's transcript is untouched, with a checkpoint added
             assert _texts(session.history) == texts
             (mark,) = _checkpoints(session)
@@ -2718,8 +2720,8 @@ def test_rewind_after_a_compaction_works_and_before_it_is_refused():
                           and e.text == "three")
             await session.resources.sessions.rewind(
                 target.id, restore_files=False, inplace=True)
-            # back to the summary and "two"
-            assert _remembered_questions(fake)[1:] == ["two"]
+            # back to the summary, the exchange kept with it, and "two"
+            assert _remembered_questions(fake)[1:] == ["one", "two"]
             assert _remembered_questions(fake)[0].startswith(
                 "You are continuing")
     run(go())

@@ -1573,7 +1573,8 @@ def test_compact_summarizes_the_memory_and_marks_the_transcript():
             assert fake.compacts == ["keep the numbers"]
             assert [e.kind for e in app.app_server.history
                     if e.type == "checkpoint"] == ["compaction"]
-            assert len(fake.memory()) == 3      # system, summary, ack
+            # system, summary, ack, and the last question with its answer
+            assert len(fake.memory()) == 5
             assert not app.query(ErrorMessage), [
                 e._error for e in app.query(ErrorMessage)]
             # and the next question goes on from the summary
