@@ -491,3 +491,36 @@ def test_sdk_peer_unregisters_atexit_and_guard_reloads_rotated_token(
     assert guard._caller(f"Bearer {t1}".encode()) is None
 
 
+
+
+def test_a_remote_agents_tool_calls_are_cards_in_its_tab(server_url):
+    """Its tab showed the task, lines of text and the answer: which tools ran
+    was known on the wire and thrown away on this side."""
+    from ovat.agent.subagents import SubagentRunner
+    from ovat.tui.server.projector import Projector
+    from ovat.tui.vibe.app_server.models import (IdleSessionStatus,
+                                                 PublicSession)
+    config = WorkflowConfig(model={"name": "m"}, subagents=[{
+        "name": "docs", "description": "d", "permission": "allow",
+        "a2a": {"url": server_url, "token_env": "WIRE_TOKEN"}}])
+    bus, seen = EventBus(), []
+    bus.subscribe(seen.append)
+    import os
+    os.environ["WIRE_TOKEN"] = TOKEN_A
+    try:
+        # as `/ask docs ...` calls it: no tool call of the parent around it
+        out = SubagentRunner(config.subagents, bus).run("docs", "leave?")
+    finally:
+        del os.environ["WIRE_TOKEN"]
+    assert "answer to: leave?" in out
+    projector = Projector(PublicSession(
+        id="p", status=IdleSessionStatus(), created_at=0, updated_at=0),
+        lambda m, p: None)
+    for event in seen:
+        projector.agent_event(event, {})
+    history, = projector.child_histories.values()
+    assert [type(e).__name__ for e in history] == [
+        "PublicMessageEntry", "PublicEffectEntry", "PublicMessageEntry"]
+    card = history[1]
+    assert card.title == "search_docs"
+    assert card.state.status == "completed"

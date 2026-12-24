@@ -50,6 +50,10 @@ as always `"stop"`.
   `close_agent`.
 - `ovat/agent/usage.py`: `framework_trace()`, the framework engines'
   last_trace in the native totals shape, and `sum_known` (absent is not zero).
+- `ovat/agent/quiet.py`: the answer for a framework run whose model used its
+  tools and then said nothing.
+- `ovat/agent/own_loop.py`: closes a framework engine's private event loop
+  after the async clients that live on it, never before.
 - `ovat/agent/arg_models.py`: derives per-framework argument models from
   each tool's SCHEMA. Pydantic only, no framework imports. EVERY engine
   derives from here; a hand-kept second registry is how a tool ended up
@@ -201,7 +205,8 @@ as always `"stop"`.
   Also here: `voice.py` (local dictation), `rules.py` and `prefs.py` (saved
   grants and UI preferences), `atomic.py` (all-or-nothing file writes),
   `workflow_edit.py` (/config edits keeping comments), `mcp.py`,
-  `sessions.py` (saved conversations), `trust.py` (workspace trust, kept in
+  `sessions.py` (saved conversations), `aside.py` (the messages of a `/btw`
+  side question, which never enter the agent's memory), `trust.py` (workspace trust, kept in
   `~/.ovat/trusted.json`: `./workflow.yml` is built on its own only in a
   trusted folder, because building it starts its `mcp_stdio` commands.
   `ovat init`, `ovat agent --trust` and `/trust` grant it).
@@ -214,7 +219,9 @@ as always `"stop"`.
   `grep.py`, `shell.py`, `todo.py`, `ask_user.py`, `web_fetch.py`,
   `web_search.py`. Writes are all-or-nothing. `shell` is not fenced in.
 - `ovat/tui/`: the agent TUI. `agent_app.py` starts it, `agent_commands.py`
-  is the slash-command table, `agents_screen.py` is /agents.
+  is the slash-command table, `agents_screen.py` is /agents, `find_screen.py`
+  is Ctrl+F, `btw_screen.py` is /btw, `waiting.py` holds the commands typed
+  while the agent works (plain prompts wait in the server's queue instead).
   `vibe/` is the COPIED terminal client (Apache-2.0, see `NOTICE` and
   `vibe/LICENSE`); it talks JSON-RPC to OVAT's own app server in `server/`
   (`projector`, `bridge`, `turns`, `approvals`, `questions`, `settings`,
@@ -613,6 +620,21 @@ Do not "improve" any of these without reading the reason first.
 - **A2A approval: never hold the model gate while a person decides, and take
   the conversation's slot lock BEFORE the gate**, or two messages in one
   conversation deadlock.
+- **Never give the chat's Markdown a plain `Markdown` widget.** Textual
+  restyles every child after a mount when the CSS has a `:first-child` or
+  `:last-child` rule for it, so a streamed answer cost O(n) per paragraph and
+  the prompt lagged seconds. `tui/widgets/growing_markdown.py` limits it.
+- **`AgentLoop.run` returns on a stop before the model server is done.**
+  Whoever rations the model must call `wait_model_idle()` first (the A2A
+  service does), or the next caller gets in while OVMS is still busy.
+- **Never retry a run by asking the question again**: its tools run twice.
+  A quiet framework engine is finished by `agent/quiet.py`, one call with the
+  tool results and no tools.
+- **The permission gate must read a URL the way `web_fetch` does**
+  (`targets_this_machine`): `localhost:8000/x` and `///localhost/x` reach
+  localhost and do not look like it.
+- **Fakes hid most of this.** The bugs above were found by driving the real
+  TUI against real OVMS. A TUI change is not done until that has been tried.
 - **Voice: while recording every key is swallowed; only Ctrl+R stops.**
 - **The A2A audit log is 0600**, a pool refuses a new conversation when all
   `max_contexts` are busy, and the public card shows only the model's last
@@ -670,9 +692,11 @@ Tests: `OVAT_TEST_MODELS_DIR` / `OVAT_TEST_IMAGE` (integration) ·
   models under `C:\Users\devcloud\models\OpenVINO\`, reached over SSH from
   the Mac. Windows 11, Core Ultra (LunarLake), Arc 140V GPU + NPU.
 - Verified for 1.0.0: Ubuntu 22.04.5 / SQLite 3.37.2 as uid 1000, Windows
-  11 GPU + NPU, macOS as dev only. GPU/NPU on LINUX is untested
-  (hardware-blocked: WSL2 has no /dev/dri, CI runners have no Arc or NPU)
-  and stays marked untested in the README.
+  11 GPU + NPU, macOS as dev only. GPU on Linux: run
+  on 2026-12-24 in WSL2, Ubuntu 24.04. WSL2 has no /dev/dri but does have
+  /dev/dxg, and Intel's compute-runtime release (not Ubuntu 24.04's old
+  package) drives it. NPU on Linux stays untested. Ubuntu 26.04 has no OVMS
+  build: it ends in the loader (libpython3.12).
 
 ## Test suite conventions
 
@@ -741,7 +765,7 @@ Code and docs:
 - GPU utilisation without Intel UT (Ravi's ask, 2026-08-21); the NPU
   counter is the sibling to build it on.
 - A docs / codebase-navigation site and an API reference.
-- Stress tests. GPU/NPU on Linux (hardware-blocked, above).
+- Stress tests. The NPU on Linux.
 
 Back IN scope (owner, 2026-10-10): A2A (Layer 6), on the `feat/a2a`
 branch. The layering rule for it is in the A2A section of the map above:
@@ -754,7 +778,7 @@ LICENSE.
 After the `wip/phase3` branch:
 - The AI PC A-to-Z test (`~/claude-projects/ovat/test_guide/`).
 - A docs site refresh after merge, and a PyPI release.
-- GPU utilisation without Intel UT on real hardware; GPU/NPU on Linux.
+- GPU utilisation without Intel UT on real hardware.
 
 Scoped OUT by the owner, so do not re-propose: OVMS Docker integration
 tests. "Use every Textual widget" is not a goal:

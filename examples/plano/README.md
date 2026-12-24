@@ -69,13 +69,14 @@ Docker, another machine).
 ### 3. plano rejects OVMS's reply
 
 plano requires a top-level `"id"` field in every chat reply. OVMS's reply is
-valid OpenAI JSON but has no top-level `"id"`. plano also sends its requests
+valid OpenAI JSON but has no top-level `"id"`, and neither has any chunk of a
+streamed one. plano also sends its requests
 in chunks (`Transfer-Encoding: chunked`).
 
 [`ovms_id_bridge.py`](ovms_id_bridge.py) is a small Python proxy that fixes
 both: it reads plano's chunked request, forwards it to OVMS on port 8002, adds
-`"id": "chatcmpl-ovms-bridge"` when the reply has none, and hands the reply
-back to plano.
+`"id": "chatcmpl-ovms-bridge"` when the reply or a streamed chunk has none,
+and hands it back to plano as it arrives.
 
 ---
 
@@ -151,4 +152,6 @@ HTTP status. Each answers questions the other cannot.
 | Tracing in plano, not in OVAT | plano already emits OpenTelemetry spans, so OVAT carries no tracing code |
 | `listeners: type: model` | plano acts as a plain OpenAI-compatible proxy, one call in and one call out, and OVAT's own agent loop stays in charge |
 
-`plano-config.yaml` was checked against planoai 0.4.27's own config schema.
+Last run end to end on 2026-12-24 with planoai 0.4.40 in WSL2 (mirrored
+networking) and OVMS 2026.4.1 on Windows: a streamed answer with a tool call
+through all three hops.

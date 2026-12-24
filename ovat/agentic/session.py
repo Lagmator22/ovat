@@ -5,6 +5,7 @@ Runs blocking agent builds, model turns, and ``!`` shell commands on worker
 threads and emits immutable event dataclasses to a caller-supplied ``sink``
 callback so any front end or test harness can observe state transitions safely.
 """
+import json
 import os
 import shlex
 import subprocess
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Callable
 
 from ovat.agent.events import (ANSWER_DELTA, REASONING_DELTA, STEER_TAKEN,
-                               Event)
+                               SUBAGENT_DONE, Event)
 from ovat.agent.permissions import ApprovalBroker, ApprovalRequest
 from ovat.agent.questions import QuestionBroker, QuestionRequest
 from ovat.agentic import rules
@@ -123,6 +124,16 @@ def _brief(exc: BaseException) -> str:
     text = str(exc).strip().splitlines()
     first = text[0] if text else ""
     return f"{type(exc).__name__}: {first}"[:400] if first else type(exc).__name__
+
+
+def estimate_tokens(messages: list[dict], menu: list | None = None) -> int:
+    """About how many tokens a conversation is, before a model has counted it:
+    four characters each, the tool list included. 0 when nobody has said
+    anything yet."""
+    if not any(m.get("role") != "system" for m in messages):
+        return 0
+    return len(json.dumps([messages, menu or []], ensure_ascii=False,
+                          default=str)) // 4
 
 
 def _context_window(config) -> int:
@@ -242,10 +253,14 @@ class AgentSession:
         self.last_answer = ""
         self.last_trace: dict = {}
         self.totals = {"turns": 0, "prompt_tokens": 0, "completion_tokens": 0}
+        # The size of the conversation in tokens, and whether the model
+        # counted it (True) or it is an estimate (False).
+        self.context: tuple[int, bool] = (0, True)
         self._lock = threading.Lock()
         self._build_lock = threading.Lock()
         self._shell: subprocess.Popen | None = None
         self._server: subprocess.Popen | None = None
+        self._listening = False
         self._unsubscribe = None
         # What this session runs instead of what the workflow file says
         # (`model.name`, `model.enable_thinking`). Kept here, not in the
@@ -339,8 +354,11 @@ class AgentSession:
                 self._overrides = overrides
                 agent.events.approver = self.broker
                 agent.events.asker = self.questions
+            self._estimate_context()
 
             def _on_bus(e: Event) -> None:
+                if e.type == SUBAGENT_DONE:
+                    self._count_child_tokens(e.data.get("totals") or {})
                 if e.type == ANSWER_DELTA:
                     self._emit(AnswerDelta(e.data.get("text") or ""))
                 elif e.type == REASONING_DELTA:
@@ -355,6 +373,36 @@ class AgentSession:
             self.info = describe_agent(config, agent, self.workflow, default_model)
             self.refresh_mcp()
             self._emit(Ready(self.info))
+
+    def _explain(self, exc: BaseException) -> str:
+        """A failed turn in words a person can act on: "Request timed out."
+        named neither the server nor the command that starts it."""
+        from ovat.providers.backend import explain_error
+        if self.config is not None:
+            m = self.config.model
+            name = os.path.basename(self.workflow or "") or None
+            text = explain_error(exc, m.ovms_url, m.name, m.request_timeout,
+                                 name)
+            if text:
+                return text
+        return _brief(exc)
+
+    def _estimate_context(self) -> None:
+        """The memory was replaced, so the last count is wrong: estimate until
+        the model counts again. 0 on a framework engine, whose memory OVAT
+        cannot see."""
+        menu = getattr(self.agent, "_menu", None)
+        self.context = (estimate_tokens(self.memory() or [],
+                                        menu() if menu else None), False)
+
+    def _count_child_tokens(self, totals: dict) -> None:
+        """A subagent's tokens belong to the session total: the parent's own
+        trace never includes them, so without this the total fell back to the
+        parent's alone at the end of the turn."""
+        with self._lock:
+            for key in ("prompt_tokens", "completion_tokens"):
+                if totals.get(key) is not None:
+                    self.totals[key] += totals[key]
 
     def refresh_mcp(self) -> None:
         if self.config is not None:
@@ -377,6 +425,7 @@ class AgentSession:
         if isinstance(self.agent, AgentLoop):
             self.agent.session = Session(
                 system_prompt=compose_system_prompt(self.config, Path(self.cwd)))
+            self._estimate_context()
             self._emit(Notice("info", "New conversation."))
             return None
         engine = self.config.agent.type if self.config else None
@@ -416,6 +465,7 @@ class AgentSession:
         fresh = Session(system_prompt=prompt)
         fresh.messages.extend(dict(m) for m in messages if _chat_message(m))
         self.agent.session = fresh
+        self._estimate_context()
         return True
 
     def truncate_memory(self, length: int) -> bool:
@@ -425,6 +475,7 @@ class AgentSession:
         if session is None:
             return False
         session.truncate(length)
+        self._estimate_context()
         return True
 
     def compact(self, instructions: str = "") -> str:
@@ -435,7 +486,7 @@ class AgentSession:
         a worker thread, so its event loop keeps answering. It holds `busy`
         for the whole call, so a turn cannot start in the middle of it and
         change the memory under it. Any failure (a framework engine, an OVMS
-        error, an empty summary) raises CompactionFailed with one sentence
+        error, an empty summary, Esc) raises CompactionFailed with one sentence
         and leaves the memory as it was. Returns the summary."""
         from ovat.agent.compaction import (CompactionFailed, compacted_memory,
                                            summary_messages, summary_of)
@@ -450,20 +501,68 @@ class AgentSession:
                     "Wait for the current turn to end, or interrupt it, "
                     "before compacting.")
             self.busy = True
+            stop = self.agent.stop
+            if stop is not None:
+                stop.clear()
         try:
             try:
-                reply = self.agent.llm.chat(summary_messages(memory,
-                                                             instructions))
+                reply = self.agent.call_model(
+                    summary_messages(memory, instructions), None,
+                    # Heard only so that a stop can end the call.
+                    None if stop is None else lambda piece: False)
             except Exception as exc:
                 raise CompactionFailed(
                     f"The model could not write the summary, so nothing was "
                     f"compacted: {_brief(exc)}") from exc
+            # Spent, whatever becomes of the summary.
+            self._count_child_tokens(reply.get("usage") or {})
+            if stop is not None and stop.is_set():
+                raise CompactionFailed(
+                    "Compaction interrupted, so nothing was compacted.")
             summary = summary_of(reply)
             self.restore_memory(compacted_memory(memory, summary))
             return summary
         finally:
             with self._lock:
                 self.busy = False
+
+    # ---- `/btw` ------------------------------------------------------------
+
+    def ask_aside(self, messages: list[dict], on_token, stop) -> str:
+        """One model call beside the agent, which keeps working: `on_token`
+        hears the reply as it comes, and `stop` (an Event) ends it. BLOCKING,
+        for a worker thread. Nothing it says enters the agent's memory; its
+        tokens count, since the machine spent them. Raises RuntimeError with
+        a sentence on any failure."""
+        from ovat.agent.factory import build_llm
+        if self.config is None:
+            raise RuntimeError("There is no agent yet.")
+        if self.config.model.provider != "ovms":
+            raise RuntimeError("Side questions need the model on OVMS: a "
+                               "local pipeline answers one at a time.")
+        llm = build_llm(self.config)
+        ended = threading.Event()
+
+        def close_on_stop() -> None:
+            # Closing the client ends the request even before a first token.
+            while not ended.wait(0.05):
+                if stop.is_set():
+                    llm.close()
+                    return
+        threading.Thread(target=close_on_stop, daemon=True,
+                         name="ovat-aside-stop").start()
+        try:
+            reply = llm.chat(messages, on_token=lambda piece: (
+                stop.is_set() or bool(on_token(piece))))
+        except Exception as exc:
+            if stop.is_set():
+                return ""
+            raise RuntimeError(self._explain(exc)) from exc
+        finally:
+            ended.set()
+            llm.close()
+        self._count_child_tokens(reply.get("usage") or {})
+        return split_thinking(reply.get("content") or "")[1]
 
     def close(self) -> None:
         self.cancel()
@@ -537,7 +636,7 @@ class AgentSession:
         try:
             answer = run() if run else agent.run(text)
         except Exception as exc:
-            answer = f"Error: {_brief(exc)}"
+            answer = f"Error: {self._explain(exc)}"
         elapsed = time.monotonic() - started
         trace = {} if run else (getattr(agent, "last_trace", None) or {})
         totals = dict(trace.get("totals") or {})
@@ -547,6 +646,8 @@ class AgentSession:
                       or (answer or "").startswith("Error: "))
         if not run:
             self.last_trace = trace
+            if trace.get("context_tokens"):
+                self.context = (trace["context_tokens"], True)
             self.totals["turns"] += 1
             for key in ("prompt_tokens", "completion_tokens"):
                 if totals.get(key) is not None:
@@ -640,6 +741,12 @@ class AgentSession:
     def serving(self) -> bool:
         return self._server is not None and self._server.poll() is None
 
+    @property
+    def listening(self) -> bool:
+        """The server has bound its port and said so (serving alone is only
+        "the process exists", which includes a start that is still failing)."""
+        return self.serving and self._listening
+
     def start_server(self) -> None:
         """`ovat a2a serve` for this workflow, as its OWN process: it keeps
         its own agent and memory, and survives nothing the TUI does."""
@@ -651,15 +758,26 @@ class AgentSession:
             return
         cmd = [sys.executable, "-m", "ovat.cli.main", "a2a", "serve",
                self.workflow]
-        from ovat.cli.shell import iter_display_lines, spawn, venv_env
+        from ovat.cli.shell import (iter_display_lines, spawn, strip_ansi,
+                                    venv_env)
         line = " ".join(shlex.quote(c) for c in cmd) if os.name != "nt" \
             else subprocess.list2cmdline(cmd)
-        self._server = spawn(line, self.cwd, venv_env(columns=100))
+        # No colour codes (a notice is plain text) and a width that does not
+        # wrap the card URL into a second notice.
+        self._listening = False
+        self._server = spawn(line, self.cwd,
+                             venv_env(columns=240, color=False))
         proc = self._server
 
         def pump():
             for text in iter_display_lines(proc.stdout):
+                text = strip_ansi(text).rstrip()
+                if not text:
+                    continue
+                if "is listening on" in text:
+                    self._listening = True
                 self._emit(Notice("info", f"a2a: {text}"))
+            self._listening = False
             code = proc.wait()
             if getattr(proc, "ovat_stop_requested", False):
                 # Stopped on purpose: terminate() leaves a non-zero code (1 on

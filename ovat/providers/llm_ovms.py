@@ -10,7 +10,8 @@ from dataclasses import dataclass
 
 from openai import OpenAI
 
-from ovat.providers.base import LLMProvider
+from ovat.providers.backend import client_options
+from ovat.providers.base import MAX_CALLS_PER_REPLY, LLMProvider
 
 
 @dataclass
@@ -60,7 +61,7 @@ class OVMSLLMProvider(LLMProvider):
         # timeout caps each request; the SDK default (~600s) would freeze the
         # CLI for ten minutes on a hung server before erroring.
         self.client = OpenAI(base_url=base_url, api_key=api_key,
-                             timeout=timeout)
+                             **client_options(base_url, timeout))
         self.model = model
         # None still means "do not send the field, let the server decide",
         # but it is no longer the DEFAULT: see DEFAULT_MAX_TOKENS above for
@@ -213,10 +214,14 @@ class OVMSLLMProvider(LLMProvider):
                 delta = getattr(choice, "delta", None)
                 if delta is None:
                     continue
+                too_many = False
                 for tc in getattr(delta, "tool_calls", None) or ():
                     idx = getattr(tc, "index", 0) or 0
                     slot = calls_by_index.get(idx)
                     if slot is None:
+                        if len(calls_by_index) >= MAX_CALLS_PER_REPLY:
+                            too_many = True
+                            break
                         # A placeholder until the server sends its own
                         # id. Unique, because "call_0" on every reply
                         # gave two turns of one conversation the same
@@ -232,6 +237,12 @@ class OVMSLLMProvider(LLMProvider):
                             slot.function.name += fn.name
                         if getattr(fn, "arguments", None):
                             slot.function.arguments += fn.arguments
+                if too_many:
+                    # Hanging up ends the generation on the server. A small
+                    # model that had lost the thread spent two minutes writing
+                    # 68 calls nobody would run (seen live).
+                    finish_reason = "tool_calls"
+                    break
                 piece = getattr(delta, "content", None)
                 if piece:
                     parts.append(piece)

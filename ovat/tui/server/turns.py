@@ -117,6 +117,9 @@ class TurnManager:
         self.active: _Active | None = None
         self.queue: list[_Queued] = []
         self.paused = False
+        # /compact rewrites the memory: a turn started now would be refused by
+        # the agent and its prompt lost, so prompts wait in the queue.
+        self.compacting = False
         # idempotency key -> (the params it came with, the queue item it made)
         self._receipts: dict[str, tuple[TurnEnqueueParams, str]] = {}
         self.loops: dict[str, _LoopEntry] = {}
@@ -127,7 +130,7 @@ class TurnManager:
 
     @property
     def busy(self) -> bool:
-        return self.active is not None
+        return self.active is not None or self.compacting
 
     # ---- starting --------------------------------------------------------------
 
@@ -139,6 +142,9 @@ class TurnManager:
         if self.active is not None:
             raise RpcError(ProtocolErrorCode.CONFLICT,
                            "A turn is already running")
+        if self.compacting:
+            raise RpcError(ProtocolErrorCode.CONFLICT,
+                           "The conversation is being compacted")
         if self.queue:
             raise RpcError(ProtocolErrorCode.CONFLICT,
                            "Resume queued turns before starting a new turn")
@@ -417,7 +423,7 @@ class TurnManager:
                 active.turn.id,
                 cancelled=(status is PublicTurnStatus.INTERRUPTED
                            if cancelled is None else cancelled))
-            projector.stats_updated(ctx.stats.snapshot(),
+            projector.stats_updated(ctx.stats_snapshot(),
                                     int(ctx.info.get("context_window") or 0))
             projector.set_status({"type": "idle"})
         except Exception as exc:
@@ -622,7 +628,7 @@ class TurnManager:
         self.ctx.projector.queue_updated(self.queue_state())
 
     def promote_next(self) -> None:
-        if self.active is not None or self.paused or not self.queue:
+        if self.busy or self.paused or not self.queue:
             return
         queued = self.queue.pop(0)
         _, begin = self._prepare(queued.text, queued.entry_id,
@@ -697,7 +703,7 @@ class TurnManager:
 
     def _submit_scheduled_prompt(self, prompt: str) -> None:
         session_id = self.ctx.projector.session.id
-        if self.active is None and not self.queue and not self.paused:
+        if not self.busy and not self.queue and not self.paused:
             reply = self.start(TurnStartParams(
                 session_id=session_id,
                 message=[TextContentBlock(text=prompt)],

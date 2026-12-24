@@ -18,6 +18,7 @@ import time
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
 from ovat.providers.backend import LLMBackend
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -88,6 +89,8 @@ def _usage_of(raw) -> tuple:
 class LlamaIndexAgent:
     """Adapter exposing a LlamaIndex ``FunctionAgent`` behind the ``AgentLoop`` API."""
 
+    quiet = None            # agent/quiet.py, set by the factory
+
     def __init__(self, agent, tools: dict, max_iterations: int,
                  system_prompt: str | None, engine_name: str = "llamaindex"):
         self._agent = agent
@@ -117,11 +120,9 @@ class LlamaIndexAgent:
         return self._loop.run_until_complete(coro)
 
     def close(self) -> None:
-        if self._loop is not None and not self._loop.is_closed():
-            try:
-                self._loop.close()
-            except Exception:
-                pass
+        from ovat.agent.own_loop import close_loop
+        close_loop(self._loop, getattr(getattr(self._agent, "llm", None),
+                                       "_aclient", None))
 
     def run(self, user_message: str) -> str:
         """Execute one synchronous turn on the adapter's background event loop.
@@ -142,6 +143,8 @@ class LlamaIndexAgent:
 
         self.last_failed = False
         self._calls, self._tools_ran = [], 0
+        if self.quiet is not None:
+            self.quiet.start()
         started = time.monotonic()
         try:
             return self._run_loop(self._arun(user_message))
@@ -169,6 +172,20 @@ class LlamaIndexAgent:
                                          content=answer))
 
     async def _arun(self, user_message: str) -> str:
+        text = await self._ask(user_message)
+        if says_nothing(text) and self.quiet is not None:
+            text = self.quiet.answer(user_message) or ""
+            if text:
+                self._calls.append(self.quiet.usage)
+        if says_nothing(text):
+            self.last_failed = True
+            return NO_ANSWER
+        # Recorded only on success: a failed run must not poison the next
+        # question with a half-finished exchange.
+        self._remember(user_message, text)
+        return text
+
+    async def _ask(self, user_message: str) -> str:
         # list() hands the workflow a COPY: it may append to whatever list it
         # is given, and this adapter owns the canonical history.
         #
@@ -194,7 +211,12 @@ class LlamaIndexAgent:
         # FunctionAgent returns a response object whose str() is the answer.
         # Reading .response first keeps the text clean when the object grows
         # extra repr detail, which it has done between releases.
-        text = str(getattr(response, "response", response) or "").strip()
+        message = getattr(response, "response", response)
+        # A model that said nothing has content None, which str() turned into
+        # the word "None" as the answer.
+        if getattr(message, "content", "") is None:
+            message = ""
+        text = str(message or "").strip()
         # ChatMessage stringifies as "<role>: <content>", so every answer from
         # this engine arrived prefixed with "assistant: ". Harmless to a
         # reader, but it is not part of the model's answer, and it made
@@ -204,9 +226,6 @@ class LlamaIndexAgent:
             if text.startswith(role):
                 text = text[len(role):].lstrip()
                 break
-        # Recorded only on success: a failed run must not poison the next
-        # question with a half-finished exchange.
-        self._remember(user_message, text)
         return text
 
 

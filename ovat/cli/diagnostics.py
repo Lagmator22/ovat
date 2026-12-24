@@ -120,6 +120,17 @@ def check_device_routing(config=None) -> Check:
         if config.rag is not None:
             configured += f" emb→{config.rag.embeddings.device}"
         detail += f"  ·  {configured}"
+        from ovat.providers.backend import is_local
+        wanted = config.model.device.split(".")[0].upper()
+        if (wanted in ("GPU", "NPU") and is_local(config.model.ovms_url)
+                and not any(d.split(".")[0] == wanted
+                            for d in summary["available"])):
+            # Green here, and then `ovat serve` ended with "device not
+            # registered": on Linux the driver is a separate install. Within
+            # the 76 columns, so the advice above it gives way.
+            return Check("Device routing", WARN,
+                         f"{configured}; no {wanted} seen: install its driver "
+                         f"or use CPU")
     return Check("Device routing", OK, detail)
 
 
@@ -162,8 +173,16 @@ def check_ovms_serving(config_binary: str | None = None) -> Check:
             os.path.normcase(os.path.abspath(DEFAULT_ROOT)))
         origin = "managed by 'ovat setup'" if managed else "manual install"
         # Check whether the installed version matches OVAT's pinned release.
-        from ovat.core.ovms_installer import OVMS_VERSION, binary_version
+        from ovat.core.ovms_installer import (OVMS_VERSION, binary_version,
+                                              cannot_start)
         have = binary_version(path)
+        broken = cannot_start(path) if have is None else None
+        if broken:
+            # A green row for a server that cannot even print its version.
+            return Check("OVMS serving", FAIL,
+                         f"{path} does not start: {broken}. OVMS has builds "
+                         f"for Ubuntu 22.04, 24.04 and RHEL; on another "
+                         f"release use one of those (WSL2 or Docker)")
         if have and have != OVMS_VERSION:
             fix = ("upgrade with 'ovat setup --force'" if managed else
                    "run 'ovat setup' for the pinned build")

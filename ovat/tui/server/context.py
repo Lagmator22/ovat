@@ -242,7 +242,11 @@ class ServerContext:
 
     def runtime(self) -> RuntimeSnapshot:
         return views.runtime_snapshot(self.info, self.workflow, self.profile,
-                                      self.stats.snapshot(), self.theme)
+                                      self.stats_snapshot(), self.theme)
+
+    def stats_snapshot(self):
+        return self.stats.snapshot(
+            self.agent.context[0] if self.agent is not None else 0)
 
     def refresh_runtime(self) -> None:
         """Tell the client the runtime changed (the agent finished building,

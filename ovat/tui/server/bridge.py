@@ -13,6 +13,7 @@ publishes: it sets `session_id` and `turn_id` so every entry names the
 conversation and the turn it belongs to.
 """
 import itertools
+import re
 import time
 
 from ovat.agent.events import (REMOTE_STATUS, SUBAGENT_STATUS, TOOL_ENDED,
@@ -90,7 +91,7 @@ def _first_arg(arguments: dict) -> str:
     if not arguments:
         return ""
     value = next(iter(arguments.values()))
-    text = " ".join(str(value).split())
+    text = " ".join(_TERMINAL_CONTROL.sub("", str(value)).split())
     return text if len(text) <= 80 else text[:79] + "…"
 
 
@@ -233,12 +234,29 @@ def _coding_text(shown: dict) -> str:
     return shown.get("file") or shown.get("file_path") or ""
 
 
+_TERMINAL_CONTROL = re.compile(
+    r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"      # OSC ... BEL or ST
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"                  # CSI ... final byte
+    r"|\x1b[@-Z\\-_]"                           # two-byte escapes
+    r"|[\x00-\x08\x0b-\x1f\x7f-\x9f]")          # other C0, DEL and C1
+
+
+def _one_line(text: str, limit: int = 120) -> str:
+    """A message as one plain line cut to fit a card header. The text can come
+    from a remote agent, and Textual passes escape bytes through to the
+    terminal, so escape sequences and control characters are dropped."""
+    line = " ".join(_TERMINAL_CONTROL.sub("", str(text)).split())
+    return line if len(line) <= limit else line[:limit - 1] + "…"
+
+
 class Bridge:
     def __init__(self, session_id: str = SESSION_ID, first_id: int = 1) -> None:
         self.session_id = session_id
         # Active turn ID for subsequent history entries (None outside a turn).
         self.turn_id: str | None = None
         self._entries: dict[str, PublicEffectEntry] = {}
+        # The progress lines of each running call, kept for its settled card.
+        self._progress: dict[str, list[str]] = {}
         self._ids = itertools.count(first_id)
         self._last_running: str | None = None
 
@@ -253,8 +271,10 @@ class Bridge:
 
     def _detail(self, name: str, kind: str, arguments: dict):
         if kind in ("subagent", "a2a"):
-            agent = arguments.get("agent") or name
-            task = arguments.get("task") or arguments.get("message") or ""
+            agent = _TERMINAL_CONTROL.sub(
+                "", str(arguments.get("agent") or name))
+            task = _TERMINAL_CONTROL.sub("", str(
+                arguments.get("task") or arguments.get("message") or ""))
             display = EffectCallDisplay(
                 summary=f"{agent}: {task}", verb="Delegating to",
                 message=agent, settled_verb="Delegated to",
@@ -301,6 +321,7 @@ class Bridge:
         previous = self._entries.pop(d.get("call_id"), None)
         if previous is None:
             return None
+        original = previous
         status = d.get("status", "ok")
         duration_ms = float(d.get("duration_s") or 0) * 1000
         display = previous.detail.display
@@ -310,11 +331,17 @@ class Bridge:
         has_output = shown and (not shown.get("failed")
                                 or shown.get("kind") == "shell")
         output = _coding_output(shown) if has_output else None
+        # What a delegated call showed while it ran, and a preview of what it
+        # answered, stay on the settled card (unfolded with the card).
+        body = "\n".join(self._progress.pop(previous.id, []))
+        preview = _TERMINAL_CONTROL.sub("", shown.get("preview") or "")
+        if preview:
+            body += ("\n\n" if body else "") + preview
         if status == "ok":
             message = _coding_text(shown) or display.settled_message \
                 or display.message or ""
             state = CompletedEffectState(
-                duration_ms=duration_ms, output=output,
+                duration_ms=duration_ms, output=output, output_text=body,
                 display=EffectResultDisplay(
                     success=True, verb=display.settled_verb, message=message))
         elif status == "denied":
@@ -326,17 +353,28 @@ class Bridge:
             # A coding tool says why in its own sentence ("Error: ...").
             reason = shown.get("error") or f"{previous.title} failed"
             state = FailedEffectState(
-                duration_ms=duration_ms, output=output,
+                duration_ms=duration_ms, output=output, output_text=body,
                 error=PublicError(message=reason),
                 display=EffectResultDisplay(success=False, verb="Failed",
                                             message=reason if shown.get(
                                                 "error") else previous.title))
+            # The client builds a failed card's header from the call's own
+            # settled wording whenever it has one ("Delegated to researcher"),
+            # so that wording must say failed too.
+            if display.settled_message is not None:
+                detail = previous.detail.model_copy(update={
+                    "display": display.model_copy(update={
+                        "settled_verb": "Failed",
+                        "settled_message": (_one_line(reason)
+                                            if shown.get("error")
+                                            else display.settled_message)})})
+                previous = previous.model_copy(update={"detail": detail})
         entry = previous.model_copy(update={
             "state": state, "updated_at": _now_ms(),
             "generation_status": PublicEntryGenerationStatus.COMPLETED})
         if self._last_running == entry.id:
             self._last_running = None
-        return HistoryEntryUpdated(previous=previous, entry=entry, patch=[])
+        return HistoryEntryUpdated(previous=original, entry=entry, patch=[])
 
     def progress(self, event: Event) -> HistoryEntryUpdated | None:
         """A subagent's or remote agent's progress line, shown under the
@@ -346,11 +384,14 @@ class Bridge:
         previous = self._entries.get(call_id) if call_id else None
         if previous is None:
             return None
-        text = f"{d.get('agent')}: {d.get('text')}"
+        text = _TERMINAL_CONTROL.sub("", f"{d.get('agent')}: {d.get('text')}")
+        lines = self._progress.setdefault(previous.id, [])
+        separator = "\n" if lines else ""
+        lines.append(text)
         return HistoryEntryUpdated(
             previous=previous, entry=previous,
             patch=[JsonPatchOperation(op="append", path="/state/outputText",
-                                      value=text)])
+                                      value=separator + text)])
 
     def convert(self, event: Event, kinds: dict[str, str]):
         """The history event for one agent event, or None."""

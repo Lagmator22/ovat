@@ -37,7 +37,7 @@ Which model to run, where, and how to reach it.
 | `provider` | string | `ovms` | - | `ovms` talks to the server and can call tools; `genai` runs in-process and cannot. |
 | `device` | string | `CPU` | - | Where the model runs. `NPU` needs a channel-wise INT4 export; see the README. |
 | `ovms_url` | string | `http://localhost:8000/v3` | - | OpenAI-compatible endpoint. Ends in `/v3` unless a gateway sits in front. |
-| `ovms_port` | integer | `8000` | >= 1, <= 65535 | Port `ovat serve` binds OVMS to. |
+| `ovms_port` | integer | `8000` | >= 1, <= 65535 | Port `ovat serve` binds OVMS to. Unset: the port in a local `ovms_url`. |
 | `tool_parser` | string \| null | `null` | - | How OVMS decodes tool calls. `qwen3coder` for Qwen3.5, Qwen3.6 and Qwen3-Coder, `hermes3` for Qwen3, `phi4` for Phi-4-mini, `gptoss`, `llama3` for Llama-3.2, `devstral`. Derived from `name` when omitted; `hermes3` for a family OVAT does not recognise. |
 | `reasoning_parser` | string \| null | `null` | - | For thinking models that emit a separate reasoning channel. |
 | `enable_thinking` | boolean \| null | `null` | - | Turn a thinking model's reasoning on or off via its chat template. Unset leaves the template's default. |
@@ -77,6 +77,7 @@ One entry per tool. `tools:` is a LIST.
 | `token_env` | string \| null | `null` | - | NAME of the environment variable holding the bearer token for that remote agent or MCP server. Never the token itself. |
 | `timeout` | float \| null | `null` | > 0 | Seconds to wait for the remote agent or MCP server. Unset: 900 for `a2a`, 30 for `mcp_http` and `mcp_sse`. |
 | `description` | string \| null | `null` | - | What the model is told this agent does. Unset: built from the agent's card. |
+| `call_timeout` | float \| null | `null` | > 0 | Seconds one call of an MCP tool may take before it is given up on (default 120). |
 | `permission` | allow \| ask \| deny \| null | `null` | - | `allow`, `ask` (a person says yes first; with nobody to ask, as in `ovat run`, it does not run) or `deny`. Unset: `ask` for an `a2a`, `mcp_http` or `mcp_sse` tool on another machine and for the `write_file`, `edit`, `shell`, `web_fetch` and `web_search` tools, `allow` otherwise. |
 | `provider` | searxng \| tavily \| serper \| brave \| null | `null` | - | Which search service `web_search` uses: `searxng`, `tavily`, `serper` or `brave`. `web_search` only. Unset: the tool tells the person how to set it up. |
 | `base_url` | string \| null | `null` | - | Address of your SearXNG instance, for example `http://localhost:8080`. `web_search` with `provider: searxng` only. |
@@ -130,7 +131,7 @@ One specialist per entry. `subagents:` is a LIST.
 | --- | --- | --- | --- | --- |
 | `name` | string | **required** | - | Short id: lowercase letters, digits, `-`, `_`. |
 | `description` | string | **required** | - | What it is good at. The main model reads this to choose it. |
-| `workflow` | string \| null | `null` | - | Another OVAT workflow file, run in-process with a fresh conversation per task. |
+| `workflow` | string \| null | `null` | - | Another OVAT workflow file, run in-process with a fresh conversation per task. A relative path is read from the folder of this file first, then from the folder OVAT was started in. |
 | `api` | section \| null | `null` | - | A model behind an OpenAI-compatible API, such as a cloud provider. Its data leaves this machine. |
 | `a2a` | section \| null | `null` | - | Another agent reached over A2A. |
 | `system_prompt` | string \| null | `null` | - | Instructions for an `api` subagent. |

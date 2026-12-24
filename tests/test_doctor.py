@@ -1,5 +1,6 @@
 # tests/test_doctor.py
 """Tests for `ovat doctor` environment and configuration diagnostics."""
+import pytest
 from typer.testing import CliRunner
 
 from ovat.cli import diagnostics
@@ -208,14 +209,38 @@ def test_routing_shows_the_config_alongside_the_recommendation(tmp_path):
     assert "emb→NPU" in detail
 
 
+@pytest.mark.parametrize("seen, device, url, status", [
+    (["CPU"], "GPU", "http://localhost:8000/v3", "warn"),
+    (["CPU", "GPU.0", "GPU.1"], "GPU", "http://localhost:8000/v3", "ok"),
+    (["CPU"], "CPU", "http://localhost:8000/v3", "ok"),
+    # the server is another machine: this one's devices say nothing
+    (["CPU"], "GPU", "http://10.0.0.5:8000/v3", "ok")])
+def test_a_device_this_machine_does_not_show_is_a_warning(
+        monkeypatch, seen, device, url, status):
+    """A Linux box without the GPU driver had a green row, and `ovat serve`
+    then ended in OVMS's log."""
+    from ovat.cli.diagnostics import check_device_routing
+    from ovat.config.workflow import WorkflowConfig
+    from ovat.core import device_manager
+    monkeypatch.setattr(device_manager.DeviceManager, "summary", lambda s: {
+        "available": seen, "llm": "CPU", "embeddings": "CPU",
+        "whisper": "CPU"})
+    row = check_device_routing(WorkflowConfig(model={
+        "name": "m", "device": device, "ovms_url": url}))
+    assert row.status == status
+    assert ("driver" in row.detail) == (status == "warn")
+    assert len(row.detail) <= 76
+
+
 def test_the_routing_line_fits_the_doctor_table():
     """The Detail column is 76 columns. A suffix that gets cut off is worse
     than none, because the reader cannot tell there was more."""
     from ovat.cli.diagnostics import check_device_routing
     from ovat.config.workflow import WorkflowConfig
 
-    config = WorkflowConfig(model={"name": "m", "device": "GPU"})
-    assert len(check_device_routing(config).detail) <= 76
+    for device in ("GPU", "NPU"):           # seen on this machine or not
+        config = WorkflowConfig(model={"name": "m", "device": device})
+        assert len(check_device_routing(config).detail) <= 76
 
 
 def test_doctor_warns_when_a_declared_tool_has_no_model_on_disk(tmp_path, monkeypatch):

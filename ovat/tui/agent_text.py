@@ -56,22 +56,25 @@ def trace_markdown(trace: dict) -> str:
 
 # ---- the bottom bar --------------------------------------------------------
 
-def facts_text(info: dict, totals: dict, serving: bool,
-               reading: dict) -> Text:
-    """The agent's facts for the bottom bar: device, model, engine, tokens
-    used, whether A2A is serving, and the live hardware reading."""
+def facts_text(info: dict, context: tuple[int, bool], serving: bool,
+               reading: dict, listening: bool = True) -> Text:
+    """The agent's facts for the bottom bar: device, model, engine, how big
+    the conversation is, whether A2A is serving, and the live hardware
+    reading. All the tokens used since the start are in /status: shown here,
+    they read as the size of a conversation that /compact did not shrink."""
     facts = Text(no_wrap=True, overflow="ellipsis")
     if info.get("model"):
         facts.append(info["device"], style=f"bold {ui.CYAN}")
         facts.append(f" {info['model']} · {info.get('engine')}")
         if info.get("thinking"):
             facts.append(" · thinking")
-    used = totals.get("prompt_tokens", 0) + totals.get("completion_tokens", 0)
-    if used:
-        facts.append(f" · {used:,} tokens")
+    size, counted = context
+    if size and not info.get("context_window"):     # else the gauge shows it
+        facts.append(f" · context {'' if counted else '~'}{size:,} tokens")
     if serving:
         facts.append(" · ")
-        facts.append("a2a serving", style=ui.GREEN)
+        facts.append("a2a serving" if listening else "a2a starting",
+                     style=ui.GREEN if listening else ui.YELLOW)
     if reading:
         from ovat.agentic.hardware import format_reading
         facts.append(" · " + format_reading(reading).replace("  ·  ", " · "))

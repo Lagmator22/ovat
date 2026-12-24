@@ -233,6 +233,32 @@ def _normalize(url: str) -> str:
     return raw if raw.startswith(("http://", "https://")) else "https://" + raw
 
 
+def targets_this_machine(url: str) -> bool:
+    """True when a fetch of `url` would go to a service on this machine, or
+    when that cannot be told.
+
+    The permission gate asks this about the string the model wrote, so it has
+    to read it the way the fetch does: the same strip and the same scheme
+    default (`localhost:8000`, `//localhost` and a leading no-break space all
+    reach localhost). A URL it cannot read counts as local, which asks."""
+    try:
+        host = (urlparse(_normalize(url or "")).hostname or "")
+    except ValueError:
+        return True
+    host = host.strip().rstrip(".").lower()
+    if not host:
+        return True
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or ip.is_unspecified
+
+
 def _decode(data: bytes, content_type: str) -> str:
     match = re.search(r"charset=([\w-]+)", content_type, re.I)
     for enc in ([match.group(1)] if match else []) + ["utf-8"]:

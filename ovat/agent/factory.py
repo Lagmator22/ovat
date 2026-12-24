@@ -287,18 +287,20 @@ def _make_web_search(tool_cfg=None):
             web_search_tool.web_search_impl(query, _p, _u, _k))
 
 
-def _make_mcp_caller(server, tool_name: str):
+def _make_mcp_caller(server, tool_name: str, call_timeout: float | None = None):
     """Bind one remote MCP tool into a plain callable for the loop.
 
     Default-arg binding on purpose: a lambda closing over loop variables would
     capture the LAST tool of the server, the classic late-binding trap.
     """
+    extra = {"timeout": call_timeout} if call_timeout else {}
     return lambda _server=server, _name=tool_name, **kwargs: (
-        _server.call_tool(_name, kwargs)
+        _server.call_tool(_name, kwargs, **extra)
     )
 
 
-def _make_a2a_tool(tool_cfg, servers: list | None, events: EventBus | None):
+def _make_a2a_tool(tool_cfg, servers: list | None, events: EventBus | None,
+                   runner):
     """A remote A2A agent as one {schema, function} tool.
 
     The SDK is imported here and only here on the build path, so a workflow
@@ -333,10 +335,16 @@ def _make_a2a_tool(tool_cfg, servers: list | None, events: EventBus | None):
     missing = bool(tool_cfg.token_env) and not token
     return {
         "schema": schema,
+        # Through the runner, like a subagent: a tab, a row in /agents and a
+        # cancel of its own.
         "function": lambda message, _p=peer, _c=tool_cfg, _m=missing: (
-            a2a_call.a2a_call_impl(message, _p, _c.name, _c.url, events,
-                                   _c.token_env, _m)),
+            runner.track(
+                _c.name, "a2a", message, "", _c.url,
+                lambda _id, stop: a2a_call.a2a_call_impl(
+                    message, _p, _c.name, _c.url, events, _c.token_env, _m,
+                    return_totals=True, stop=stop))),
         "kind": "a2a",
+        "runner": runner,
         "card": card,                  # None when it could not be read yet
     }
 
@@ -421,6 +429,21 @@ def build_tools(config: WorkflowConfig,
     builders.update({name: (lambda cfg, _f=fn: _f)
                      for name, fn in coding.items()})
     tools = {}
+    # One runner for everything handed to another agent, so /agents, the tabs
+    # and cancel see `subagents:` and `type: a2a` tools alike.
+    from ovat.agent.subagents import SubagentRunner
+    runner = SubagentRunner(config.subagents,
+                            events if events is not None else EventBus())
+
+    def claim(key: str, entry) -> None:
+        """A name is one tool. A second tool with it used to replace the
+        first without a word, and with it the first one's permission."""
+        if key in tools:
+            raise ValueError(
+                f"Tool name '{key}' is used twice: by '{tools[key]['_entry'].name}' "
+                f"({tools[key]['_entry'].type}) and by '{entry.name}' "
+                f"({entry.type}). Rename or remove one.")
+
     for tool_cfg in config.tools:
         if tool_cfg.type == "builtin":
             if tool_cfg.name not in BUILTIN_TOOL_SCHEMAS:
@@ -428,6 +451,7 @@ def build_tools(config: WorkflowConfig,
                     f"Unknown builtin tool '{tool_cfg.name}'. "
                     f"Available: {list(BUILTIN_TOOL_SCHEMAS)}"
                 )
+            claim(tool_cfg.name, tool_cfg)
             tools[tool_cfg.name] = {
                 "schema": BUILTIN_TOOL_SCHEMAS[tool_cfg.name],
                 "function": builders[tool_cfg.name](tool_cfg),
@@ -460,18 +484,22 @@ def build_tools(config: WorkflowConfig,
             for remote in server.tools:
                 tool_key = (f"{tool_cfg.name}__{remote.name}"
                             if remote.name in tools else remote.name)
+                claim(tool_key, tool_cfg)
                 schema = openai_schema_from_mcp_tool(remote)
                 schema["function"]["name"] = tool_key
                 tools[tool_key] = {
                     "schema": schema,
-                    "function": _make_mcp_caller(server, remote.name),
+                    "function": _make_mcp_caller(server, remote.name,
+                                                 tool_cfg.call_timeout),
                     "kind": tool_cfg.type,
                     "mcp_source": tool_cfg.name,
                     "mcp_tool_name": remote.name,
                     "_entry": tool_cfg,
                 }
         elif tool_cfg.type == "a2a":
-            tools[tool_cfg.name] = {**_make_a2a_tool(tool_cfg, servers, events),
+            claim(tool_cfg.name, tool_cfg)
+            tools[tool_cfg.name] = {**_make_a2a_tool(tool_cfg, servers, events,
+                                                     runner),
                                     "_entry": tool_cfg}
         else:
             raise ValueError(
@@ -494,8 +522,13 @@ def build_tools(config: WorkflowConfig,
         if "delegate" in tools:
             raise ValueError("a tool named 'delegate' clashes with the tool "
                              "subagents: adds; rename it.")
-        tools["delegate"] = make_delegate_tool(
-            config.subagents, events if events is not None else EventBus())
+        for sub in config.subagents:
+            if sub.workflow and not os.path.isfile(sub.workflow):
+                raise ValueError(
+                    f"subagent '{sub.name}': its workflow "
+                    f"'{sub.workflow}' does not exist (looked in "
+                    f"{os.path.abspath(sub.workflow)}).")
+        tools["delegate"] = make_delegate_tool(config.subagents, None, runner)
     return tools
 
 
@@ -582,14 +615,23 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
         if select_tools is not None:
             tools = select_tools(tools)
         tools = observe_tools(tools, events)
+        quiet = None
+        if agent_type != "native":
+            from ovat.agent.quiet import QuietFinish
+            quiet = QuietFinish(lambda: build_llm(config),
+                                config.agent.system_prompt, events.stop)
+            tools = quiet.watch(tools)
 
-        subagent_runner = tools.get("delegate", {}).get("runner")
+        subagent_runner = next((t["runner"] for t in tools.values()
+                                if t.get("runner") is not None), None)
 
         def _own(agent):
             """Hand the agent its subprocesses, retriever and its event bus."""
             agent.mcp_servers = mcp_servers
             agent.events = events
             agent.retriever = retriever
+            if quiet is not None:
+                agent.quiet = quiet
             if llm is not None and not hasattr(agent, "llm"):
                 agent.llm = llm
             if subagent_runner is not None:

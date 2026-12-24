@@ -22,7 +22,9 @@ engines own their own client construction, because each framework's client
 takes different arguments; what they share is the endpoint, model, timeout,
 and sampling configuration.
 """
+import socket
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from ovat.config.workflow import WorkflowConfig
 
@@ -89,3 +91,88 @@ class LLMBackend:
             body["chat_template_kwargs"] = {
                 "enable_thinking": self.enable_thinking}
         return body
+
+
+#: Seconds to wait for the server to pick up at all. Apart from the budget for
+#: an ANSWER (model.request_timeout, twenty minutes by default): a server that
+#: is not running does not deserve the same patience, and where a closed port
+#: is not refused (WSL2, a firewall) the wait was over two minutes.
+CONNECT_TIMEOUT = 10.0
+LOCAL_CONNECT_TIMEOUT = 5.0
+
+
+def is_local(url: str) -> bool:
+    return (urlsplit(url).hostname or "") in ("localhost", "127.0.0.1", "::1")
+
+
+def client_options(url: str, seconds: float) -> dict:
+    """`timeout` and `max_retries` for every OpenAI-shaped client.
+
+    The SDK tries three times. Against a cloud API that rides out a busy
+    moment; against OVMS on this machine it only meant half a minute before
+    someone heard that they had not started it."""
+    # The class comes from the SDK itself: which HTTP library is under it
+    # depends on its version, and the SDK refuses the other one's.
+    from openai import Timeout
+    local = is_local(url)
+    connect = LOCAL_CONNECT_TIMEOUT if local else CONNECT_TIMEOUT
+    return {"timeout": Timeout(seconds, connect=min(seconds, connect)),
+            "max_retries": 0 if local else 2}
+
+
+def _chain(exc: BaseException | None):
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def _picks_up(url: str) -> bool:
+    """Does anything accept a connection at `url` right now?"""
+    parts = urlsplit(url)
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        with socket.create_connection((parts.hostname or "", port),
+                                      timeout=2.0):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def is_unreachable(exc: BaseException, url: str) -> bool:
+    """The server did not pick up (not started, wrong port, firewall), as
+    opposed to one that did and then took too long."""
+    names = {type(e).__name__ for e in _chain(exc)}
+    if names & {"ReadTimeout", "WriteTimeout"}:
+        return False
+    if names & {"ConnectError", "ConnectTimeout", "APIConnectionError"}:
+        return True
+    # openai 3 raises a bare APITimeoutError for both, with no cause attached
+    # to tell them apart. Asking the port settles it.
+    return "APITimeoutError" in names and not _picks_up(url)
+
+
+def explain_error(exc: BaseException, url: str, model: str,
+                  timeout: float, workflow: str | None = None) -> str | None:
+    """What a failed model call means and what to do, in a sentence or two.
+    None when it is not the model server's failure."""
+    names = {type(e).__name__ for e in _chain(exc)}
+    local = is_local(url)
+    if is_unreachable(exc, url):
+        start = (f" Start it with `ovat serve {workflow or 'workflow.yml'}`, "
+                 f"then ask again." if local
+                 else " Check that machine, and model.ovms_url.")
+        return f"The model server is not answering at {url}.{start}"
+    if "APITimeoutError" in names:
+        return (f"The model server at {url} did not finish within "
+                f"{timeout:g} s. Raise model.request_timeout, or use a "
+                f"smaller model.")
+    if type(exc).__name__ == "NotFoundError":
+        # (the native provider words a wrong URL path itself, better)
+        return (f"The model server at {url} does not serve {model}. "
+                f"Check model.name, or run `ovat serve` for this workflow.")
+    if names & {"AuthenticationError", "PermissionDeniedError"}:
+        return (f"The model server at {url} refused the API key. Check the "
+                f"variable model.ovms_api_key_env names.")
+    return None

@@ -72,6 +72,7 @@ from ovat.tui.vibe.app_server.models import (
     ImageAttachment,
     MCPSourceKind,
     MentionStats,
+    OpenCallbackState,
     PathGrantScope,
     PreparedPrompt,
     PublicCallbackEntry,
@@ -560,13 +561,15 @@ def _indicator_safety(
 
 _REJECT_HINT_BUSY = "wait for the current job to finish."
 _REJECT_HINT_PAUSED = "clear the queue first or remove this input."
+# OVAT edit: both texts used to promise things OVAT subagents do not do. A
+# delegated task runs once and ends, and it can be stopped from here.
 _SUBAGENT_READ_ONLY_MESSAGE = (
-    "You can't interact with a subagent directly. Return to Main conversation and "
-    "ask the main agent to stop it."
+    "You can't type to a subagent. Press Ctrl+C to stop it while it runs, or "
+    "Esc to return to the Main conversation."
 )
 _SUBAGENT_READY_MESSAGE = (
-    "This subagent is ready for a new instruction. Return to Main conversation "
-    "and ask the main agent to give it a new goal or stop it."
+    "This subagent has finished and its answer went back to the main agent. "
+    "Each task starts a fresh subagent: send another with @name or /ask."
 )
 
 # Greeting interval in seconds (default: 24 hours)
@@ -836,7 +839,6 @@ class VibeApp(App):  # noqa: PLR0904
                 queue_item_id
             ),
             resume_turn_queue=lambda: self.app_server.resume_turn_queue(),
-            steer_turn=self._steer_queue_prompts,
             steer_queued_turn=self._steer_queued_turn,
             refresh_session_state=lambda: self.app_server.refresh_state(),
             turn_has_started=self._queued_turn_has_started,
@@ -906,24 +908,6 @@ class VibeApp(App):  # noqa: PLR0904
     ) -> PublicQueuedTurn | None:
         return await self.app_server.replace_queued_turn(
             queue_item_id, content, images=images, message_entry_id=message_entry_id
-        )
-
-    async def _steer_queue_prompts(
-        self,
-        content: str,
-        images: list[ImageAttachment] | None = None,
-        client_message_id: str | None = None,
-    ) -> None:
-        # Fail closed when the turn already ended: inject_user_context would
-        # otherwise write idle session context and steer_pending would drop the
-        # queue. Raising here re-enqueues the block as the next turn.
-        await self.app_server.inject_user_context(
-            content,
-            as_message=True,
-            inject_invoked_skill=True,
-            images=images,
-            client_message_id=client_message_id,
-            require_active_turn=True,
         )
 
     async def _steer_queued_turn(
@@ -2083,12 +2067,9 @@ class VibeApp(App):  # noqa: PLR0904
             return False
         if not self._queue.has_removable or not self.app_server.turn_active:
             return False
-        unified = self.app_server.state.session.harness == "unified"
-        expected_turn_id: str | None = None
-        if unified:
-            expected_turn_id = self.app_server.active_turn_id
-            if expected_turn_id is None:
-                return False
+        expected_turn_id = self.app_server.active_turn_id
+        if expected_turn_id is None:
+            return False
         try:
             return await self._queue.steer_pending(expected_turn_id=expected_turn_id)
         except AppServerResponseError as error:
@@ -2673,6 +2654,11 @@ class VibeApp(App):  # noqa: PLR0904
                 )
                 loading.begin_action_required(status)
             await self._wait_for_typing_pause()
+            if self._active_callback is not callback:
+                # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See
+                # NOTICE. The server closed it while the client waited for a
+                # pause in the typing: do not open a panel nobody can answer.
+                return
             self._terminal_notifier.notify(NotificationContext.ACTION_REQUIRED)
             match callback.detail:
                 case ApprovalCallbackDetail() as detail:
@@ -2711,7 +2697,14 @@ class VibeApp(App):  # noqa: PLR0904
         callback = self._active_callback
         if callback is None:
             return
-        await self.app_server.respond_to_callback(callback.callback_id, output)
+        try:
+            await self.app_server.respond_to_callback(callback.callback_id, output)
+        except AppServerResponseError as exc:
+            # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
+            # The server closed it first (a timeout, a cancelled turn). Not an
+            # error for the person; before, it went uncaught and ended the TUI.
+            if exc.error.code is not ProtocolErrorCode.CALLBACK_CLOSED:
+                raise
         if self._active_callback is callback:
             self._active_callback = None
             if self._pending_callbacks:
@@ -2721,6 +2714,32 @@ class VibeApp(App):  # noqa: PLR0904
                 self._loading_widget.end_action_required()
             self._on_busy_state_changed(self._agent_job_active())
             await self._switch_to_input_app()
+
+    async def _drop_callback_the_server_closed(
+        self, entry: PublicCallbackEntry
+    ) -> None:
+        # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
+        # The server can settle a callback on its own (an approval that timed
+        # out, a turn that ended). Without this the panel stayed on screen and
+        # an answer typed into it hit a closed callback.
+        if isinstance(entry.state, OpenCallbackState):
+            return
+        self._pending_callbacks = deque(
+            pending
+            for pending in self._pending_callbacks
+            if pending.callback_id != entry.callback_id
+        )
+        active = self._active_callback
+        if active is None or active.callback_id != entry.callback_id:
+            return
+        self._active_callback = None
+        if self._pending_callbacks:
+            await self._show_callback(self._pending_callbacks.popleft())
+            return
+        if self._loading_widget is not None:
+            self._loading_widget.end_action_required()
+        self._on_busy_state_changed(self._agent_job_active())
+        await self._switch_to_input_app()
 
     async def _handle_turn_error(self, *, cancelled: bool = False) -> None:
         if self._loading_widget and self._loading_widget.parent:
@@ -2760,6 +2779,10 @@ class VibeApp(App):  # noqa: PLR0904
             await self._queue.steering_history_added(event.entry.id)
         if isinstance(event, HistoryEntryAdded | HistoryEntryUpdated):
             self._remember_subagent_instruction(event.entry)
+        if isinstance(event, HistoryEntryUpdated) and isinstance(
+            event.entry, PublicCallbackEntry
+        ):
+            await self._drop_callback_the_server_closed(event.entry)
         self._track_narrator_event(event)
         if isinstance(
             event,
@@ -4657,7 +4680,10 @@ class VibeApp(App):  # noqa: PLR0904
             rewind_app = None
         if rewind_app is not None and rewind_app.go_back():
             return
-        self.action_rewind_prev()
+        # OVAT: Esc leaves, as it does in every other panel (the left arrow
+        # picks an older message). It used to walk back message by message,
+        # and only `q` closed the panel.
+        self.run_worker(self._exit_rewind_mode(), exclusive=False)
 
     async def on_rewind_app_rewind_confirmed(
         self, message: RewindApp.RewindConfirmed

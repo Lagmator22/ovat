@@ -25,15 +25,18 @@ ovat a2a serve examples/rag/workflow.yml --port 9100
 ```
 
 Third terminal, the agent TUI. `cloud` needs an API key (skip it and that
-subagent just says so). `team_docs` needs a token only when the A2A server runs
-from a different folder than the TUI: started from the same project folder, the
-TUI finds the server's token by itself. Otherwise copy it:
+subagent just says so).
 
 ```powershell
-$env:OVAT_A2A_TOKEN = (ovat a2a token)
 $env:MISTRAL_API_KEY = "your key"
 ovat agent examples/agent/workflow.yml
 ```
+
+`team_docs` needs no setting here: the A2A server and the TUI run from the same
+project folder, so the TUI finds the server's token by itself. For an agent
+from another folder or machine, uncomment `token_env` in `workflow.yml` and put
+the output of that agent's `ovat a2a token` in the variable it names. A named
+variable that is not set is an error, never replaced by another token.
 
 You can also start the A2A server from inside the TUI instead of the second
 terminal: type `/serve`. It offers the workflow you have open (not

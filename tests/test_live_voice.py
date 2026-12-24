@@ -739,3 +739,67 @@ def test_a_forced_cut_does_not_repeat_the_word_it_cut_through():
         assert words.count("validate") == 1, listener.final
         await manager.close()
     asyncio.run(go())
+
+
+@pytest.mark.parametrize("committed, cut, before, after", [
+    # settled past the cut: those words go with their audio
+    ("a b c d e", "a b c", "a b c", "d e"),
+    ("A, b c. D e", "a b c", "A, b c.", "D e"),
+    # the cut has words not settled yet
+    ("a b", "a b c", "a b c", ""),
+    ("", "a b", "a b", ""), ("a b", "a b", "a b", ""), ("a b", "", "a b", ""),
+    # Whisper reworded something inside
+    ("a x c d e", "a b c", "a x c", "d e")])
+def test_words_settled_past_a_cut_move_to_the_next_segment(
+        committed, cut, before, after):
+    from ovat.agentic.voice import split_at_cut
+    assert split_at_cut(committed.split(), cut.split()) == (
+        before.split(), after.split())
+
+
+def test_a_cut_behind_words_already_shown_does_not_say_them_twice():
+    """Seen with real speech and Whisper: "write a short summary for THE
+    FINANCE TEAM After that, write a short summary for the finance team"."""
+    # each word takes half a second; the first phrase ends at word 12
+    talk = [f"w{i}" for i in range(30)]
+    phrase_end = 12
+
+    async def go():
+        recorder, listener = Recorder(), Listener()
+        sizes = []
+
+        def generate(audio, **kwargs):
+            sizes.append(audio.size)
+            # The value of the samples says which second of the talk it is.
+            first = int(round(float(np.max(np.abs(audio[:800]))) * 100)) - 10
+            count = int(audio.size / 8000)
+            words = talk[first:first + count]
+            chunks = []
+            if first == 0 and count > phrase_end:
+                chunks = [SimpleNamespace(start_ts=0.0, end_ts=6.0,
+                                          text=" ".join(words[:12])),
+                          SimpleNamespace(start_ts=6.0, end_ts=count / 2,
+                                          text=" ".join(words[12:]))]
+            return SimpleNamespace(texts=[" ".join(words)], chunks=chunks)
+
+        def speak(start, stop):
+            for i in range(start, stop):
+                recorder.callback(np.full((8000, 1), (i + 10) / 100,
+                                          dtype=np.float32), 0, None, None)
+
+        manager = VoiceManager(lambda: ("m", None), recorder=recorder,
+                               interval=0.01, pipeline=lambda *a:
+                               SimpleNamespace(generate=generate))
+        manager.add_listener(listener)
+        manager.start_recording()
+        for start, stop in ((0, 17), (17, 19), (19, 22), (22, 24), (24, 26)):
+            n = len(sizes)
+            speak(start, stop)
+            await until(lambda: len(sizes) > n)
+            await asyncio.sleep(0.05)
+        await manager.stop_recording()
+        assert listener.final == [" ".join(talk[:26])]
+        shown = [p.split() for p in listener.partials]
+        assert all(len(a) <= len(b) for a, b in zip(shown, shown[1:]))
+        await manager.close()
+    asyncio.run(go())

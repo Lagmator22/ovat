@@ -3,13 +3,13 @@ name = "ovat"
 version = "1.4.0"
 description = "Agentic Toolkit for AI PC with OpenVINO: turn agent boilerplate into one YAML + one command."
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "ovat/tui/vibe/LICENSE"]
 requires-python = ">=3.10"
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: Apache Software License",
   "Operating System :: Microsoft :: Windows",
   "Operating System :: POSIX :: Linux",
   "Operating System :: MacOS",
@@ -140,7 +140,7 @@ Issues = "https://github.com/Lagmator22/ovat/issues"
 Changelog = "https://github.com/Lagmator22/ovat/releases"
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]     # the first with SPDX license strings
 build-backend = "setuptools.build_meta"
 
 # Only package the `ovat` source tree. Without this, setuptools' flat-layout

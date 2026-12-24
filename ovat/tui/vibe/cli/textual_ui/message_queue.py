@@ -36,11 +36,6 @@ if TYPE_CHECKING:
     from ovat.tui.vibe.cli.commands import Command
 
 
-# Queued prompts merged into one turn join with a blank line, matching how the
-# app server renders a restored multi-block user entry.
-_MERGE_SEPARATOR = "\n\n"
-
-
 def _queued_turn_user_entry(queued_turn: PublicQueuedTurn) -> TurnUserInputEntry | None:
     return next(
         (
@@ -95,7 +90,6 @@ class QueuePorts:
     replace_queued_turn: Callable[..., Awaitable[PublicQueuedTurn | None]]
     remove_queued_turn: Callable[[str], Awaitable[bool]]
     resume_turn_queue: Callable[[], Awaitable[PublicTurnQueue]]
-    steer_turn: Callable[..., Awaitable[None]]
     steer_queued_turn: Callable[[str, str], Awaitable[None]]
     refresh_session_state: Callable[[], Awaitable[PublicSessionState]]
     turn_has_started: Callable[[str], bool]
@@ -111,25 +105,17 @@ class _Pending:
 
 
 @dataclass(slots=True)
-class _MergedEntry:
+class _Block:
+    """One waiting prompt: its widget and its own item in the server queue.
+    ``item_id`` is ``None`` only until the enqueue returns."""
+
     prompt: _QueuedPrompt
     widget: UserMessage
-
-
-@dataclass(slots=True)
-class _MergedTurn:
-    """The single server queue item that all busy-time prompts merge into.
-
-    Each queued prompt keeps its own ``UserMessage`` widget so the queue
-    selection/edit UX can navigate, edit, and remove prompts individually, but
-    they all share one ``item_id``: the CLI folds every prompt into that item
-    with ``queue/replace`` so the server promotes them together as one turn.
-    ``item_id`` is ``None`` only until the first enqueue returns.
-    """
-
-    entries: list[_MergedEntry]
-    message_entry_id: str
     item_id: str | None = None
+
+    @property
+    def message_entry_id(self) -> str:
+        return self.prompt.message_entry_id or ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,22 +125,21 @@ class _AtomicSteer:
 
 
 class QueueController:
-    """Merge busy-time prompts into one app-server turn.
+    """The prompts typed while the agent works, one server queue item each.
 
-    The app server keeps a FIFO queue and promotes one item at a time, which the
-    desktop app relies on for turn-by-turn delivery. The CLI wants queued prompts
-    delivered together, so it keeps a single queue item and folds each new prompt
-    into it with ``queue/replace``. The server queue behaviour is unchanged: it
-    still promotes exactly one (already-merged) item, and each queued prompt keeps
-    its own widget so it stays individually editable and removable.
+    Changed by OVAT: the copied client folded every waiting prompt into a
+    single item, so two questions came back as one answer, and a waiting
+    ``@name task`` behind another prompt lost its place at the start of the
+    text and went to the main model instead of the subagent. Each prompt is
+    its own turn now, in the order typed. Steering takes the oldest one.
     """
 
     def __init__(self, ports: QueuePorts) -> None:
         self._ports = ports
         self._server_queue = PublicTurnQueue()
-        self._merged: _MergedTurn | None = None
+        self._blocks: list[_Block] = []
         # Optimistic prompts sent while idle: rendered as normal messages and
-        # promoted immediately, so they own their own queue item and never merge.
+        # promoted immediately.
         self._optimistic: dict[str, _Pending] = {}
         self._header: QueueHeaderMessage | None = None
         self._atomic_steer: _AtomicSteer | None = None
@@ -178,10 +163,8 @@ class QueueController:
 
     @property
     def has_removable(self) -> bool:
-        return (
-            self._merged is not None
-            and self._merged.item_id is not None
-            and self._atomic_steer is None
+        return self._atomic_steer is None and any(
+            block.item_id is not None for block in self._blocks
         )
 
     @property
@@ -189,11 +172,10 @@ class QueueController:
         return self._atomic_steer is not None
 
     def __bool__(self) -> bool:
-        return self._merged is not None or bool(self._optimistic)
+        return bool(self._blocks) or bool(self._optimistic)
 
     def __len__(self) -> int:
-        merged = len(self._merged.entries) if self._merged is not None else 0
-        return merged + len(self._optimistic)
+        return len(self._blocks) + len(self._optimistic)
 
     def pin_target(self, messages_area: Widget) -> Widget | None:
         target: Widget | None = self._header
@@ -237,7 +219,7 @@ class QueueController:
                 if optimistic_start and not self:
                     await self._enqueue_optimistic(prompt)
                 else:
-                    await self._enqueue_merged(prompt)
+                    await self._enqueue_waiting(prompt)
                 return
 
     async def sync_server_queue(self, queue: PublicTurnQueue) -> None:
@@ -248,8 +230,8 @@ class QueueController:
         """Resolve an uncertain atomic steer from authoritative session state."""
         async with self._lock:
             steering = self._atomic_steer
-            merged = self._merged
-            if steering is not None and merged is not None:
+            block = self._block_of(steering.queue_item_id) if steering else None
+            if steering is not None and block is not None:
                 steered = any(
                     isinstance(entry, PublicMessageEntry)
                     and entry.role == "user"
@@ -265,13 +247,13 @@ class QueueController:
                     for turn in state.turns or []
                 )
                 if steered:
-                    await self._finish_atomic_steer_locked(merged)
+                    await self._finish_atomic_steer_locked(block)
                 elif still_queued:
                     self._clear_atomic_steer()
                 elif started:
                     await self._turn_started_locked(steering.queue_item_id)
                 else:
-                    await self._discard_merged()
+                    await self._discard(block)
             elif steering is not None:
                 self._clear_atomic_steer()
 
@@ -280,23 +262,14 @@ class QueueController:
     async def clear_server_queue(self) -> None:
         """Forget queued prompts after a server-side session reset."""
         async with self._lock:
-            widgets: list[UserMessage] = []
-            if self._merged is not None:
-                widgets.extend(entry.widget for entry in self._merged.entries)
+            widgets = [block.widget for block in self._blocks]
             widgets.extend(pending.widget for pending in self._optimistic.values())
-
             self._server_queue = PublicTurnQueue()
-            self._merged = None
+            self._blocks = []
             self._optimistic.clear()
             self._clear_atomic_steer()
-
-            removed: set[int] = set()
             for widget in widgets:
-                if id(widget) in removed:
-                    continue
-                removed.add(id(widget))
                 await widget.remove()
-
             await self._remove_header_if_empty()
             self._push_loading_queue_count()
 
@@ -305,44 +278,22 @@ class QueueController:
             await self._turn_started_locked(queue_item_id)
 
     async def pop_last(self) -> bool:
-        async with self._lock:
-            merged = self._merged
-            if (
-                self._atomic_steer is not None
-                or merged is None
-                or merged.item_id is None
-                or not merged.entries
-            ):
-                return False
-            if self._ports.turn_has_started(merged.item_id):
-                return False
-            return await self._drop_entry_locked(len(merged.entries) - 1)
+        return await self.pop_at(len(self._blocks) - 1)
 
     async def steer_pending(self, *, expected_turn_id: str | None = None) -> bool:
-        """Send the queued prompts into the active turn as steering.
-
-        Unified sessions atomically transfer the existing queue item. Legacy
-        sessions keep the remove/steer/re-enqueue fallback until they support
-        that operation. Returns True when a steer request was sent and False
-        when there was nothing steerable.
-        """
-        if expected_turn_id is not None:
-            return await self._steer_pending_atomically(expected_turn_id)
-        return await self._steer_pending_legacy()
-
-    async def _steer_pending_atomically(self, expected_turn_id: str) -> bool:
+        """Hand the oldest waiting prompt to the running turn; the others keep
+        waiting. True when a steer request was sent, False when there was
+        nothing to steer."""
+        if expected_turn_id is None:
+            return False
         async with self._lock:
-            merged = self._merged
-            if (
-                self._atomic_steer is not None
-                or merged is None
-                or merged.item_id is None
-            ):
+            block = self._blocks[0] if self._blocks else None
+            if self._atomic_steer is not None or block is None or block.item_id is None:
                 return False
-            if self._ports.turn_has_started(merged.item_id):
-                await self._turn_started_locked(merged.item_id)
+            if self._ports.turn_has_started(block.item_id):
+                await self._turn_started_locked(block.item_id)
                 return False
-            steering = _AtomicSteer(merged.item_id, merged.message_entry_id)
+            steering = _AtomicSteer(block.item_id, block.message_entry_id)
             self._atomic_steer = steering
             self._atomic_steer_settled.clear()
 
@@ -400,129 +351,36 @@ class QueueController:
         await self.reconcile_snapshot(state)
 
     async def steering_history_added(self, message_entry_id: str) -> bool:
-        """Finalize widgets when their accepted steer enters public history."""
+        """Finalize the widget when its accepted steer enters public history."""
         async with self._lock:
-            merged = self._merged
-            if merged is None or merged.message_entry_id != message_entry_id:
+            block = next(
+                (b for b in self._blocks if b.message_entry_id == message_entry_id),
+                None,
+            )
+            if block is None:
                 return False
-            await self._finish_atomic_steer_locked(merged)
+            await self._finish_atomic_steer_locked(block)
             return True
-
-    async def _steer_pending_legacy(self) -> bool:
-        async with self._lock:
-            merged = self._merged
-            if merged is None or merged.item_id is None:
-                return False
-            if self._ports.turn_has_started(merged.item_id):
-                await self._turn_started_locked(merged.item_id)
-                return False
-            removed = await self._ports.remove_queued_turn(merged.item_id)
-            self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
-            if not removed or self._ports.turn_has_started(merged.item_id):
-                # Promoted or dropped between the guard and the remove: let the
-                # normal turn-start path finalize it instead of steering, so it
-                # is never delivered both as a steer and as its own turn.
-                if self._ports.turn_has_started(merged.item_id):
-                    await self._turn_started_locked(merged.item_id)
-                return False
-            entries = merged.entries
-            try:
-                await self._ports.steer_turn(
-                    self._server_text(entries),
-                    self._server_images(entries) or None,
-                    merged.message_entry_id,
-                )
-            except Exception:
-                # The item is removed but the steer failed (e.g. the turn just
-                # ended). Put the block back so it still promotes as the next
-                # turn; if re-enqueue also fails, drop it rather than leaving
-                # ghost pending widgets tied to a removed server item.
-                try:
-                    await self._reenqueue_after_failed_steer(merged)
-                except Exception:
-                    await self._discard_merged()
-                    self._push_loading_queue_count()
-                    raise
-                raise
-            for entry in entries:
-                await entry.widget.set_pending(False)
-                self._report_prompt(entry.prompt)
-            self._merged = None
-            await self._remove_header()
-            self._push_loading_queue_count()
-            return True
-
-    async def _reenqueue_after_failed_steer(self, merged: _MergedTurn) -> None:
-        # Use a fresh idempotency key: the original one (derived from
-        # ``message_entry_id``) was consumed by the now-removed item, so reusing
-        # it would be rejected. ``message_entry_id`` stays the same for rewind.
-        queued_turn = await self._ports.enqueue_turn(
-            self._server_text(merged.entries),
-            message_entry_id=merged.message_entry_id,
-            images=self._server_images(merged.entries) or None,
-            idempotency_key=str(uuid4()),
-        )
-        merged.item_id = queued_turn.id
-        self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
-
-    async def _sync_server_queue_locked(self, queue: PublicTurnQueue) -> None:
-        self._server_queue = queue.model_copy(deep=True)
-        # Incremental queue updates never remove the merged block: promotion
-        # pops the queue item immediately before ``TurnStarted``, so a missing
-        # item does not mean the prompt was discarded. ``turn_started`` clears
-        # a promoted block and ``clear_server_queue`` clears a reset one.
-        known = set(self._optimistic)
-        if self._merged is not None and self._merged.item_id is not None:
-            known.add(self._merged.item_id)
-        for item in queue.items:
-            if item.id in known:
-                continue
-            if self._ports.turn_has_started(item.id):
-                continue
-            # A queued item we do not track yet: restore it as one block.
-            # The CLI only ever creates a single item, so this is the resume
-            # path, where the merged item is one combined user entry.
-            if self._merged is None:
-                await self._restore_server_item(item)
-                known.add(item.id)
-
-        if self._header is not None:
-            self._header.set_paused(self.paused)
-        await self._remove_header_if_empty()
-        self._push_loading_queue_count()
-
-    async def _finish_atomic_steer_locked(self, merged: _MergedTurn) -> None:
-        for entry in merged.entries:
-            await entry.widget.set_pending(False)
-            self._report_prompt(entry.prompt)
-        self._merged = None
-        self._clear_atomic_steer()
-        await self._remove_header()
-        self._push_loading_queue_count()
 
     def queue_item_texts(self) -> list[tuple[int, str]]:
-        return [
-            (index, entry.prompt.content) for index, entry in enumerate(self._entries())
-        ]
+        return [(i, block.prompt.content) for i, block in enumerate(self._blocks)]
 
     @property
     def widgets(self) -> list[UserMessage]:
-        return [entry.widget for entry in self._entries()]
+        return [block.widget for block in self._blocks]
 
     async def pop_at(self, index: int) -> bool:
         async with self._lock:
-            merged = self._merged
-            if (
-                self._atomic_steer is not None
-                or merged is None
-                or merged.item_id is None
-            ):
+            block = self._editable(index)
+            if block is None or self._ports.turn_has_started(block.item_id or ""):
                 return False
-            if index < 0 or index >= len(merged.entries):
+            removed = await self._ports.remove_queued_turn(block.item_id or "")
+            self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
+            if not removed or self._ports.turn_has_started(block.item_id or ""):
                 return False
-            if self._ports.turn_has_started(merged.item_id):
-                return False
-            return await self._drop_entry_locked(index)
+            await self._discard(block)
+            self._push_loading_queue_count()
+            return True
 
     async def update_prompt(
         self,
@@ -532,28 +390,32 @@ class QueueController:
         prepared_prompt: PreparedPrompt | None = None,
     ) -> bool:
         async with self._lock:
-            merged = self._merged
-            if (
-                self._atomic_steer is not None
-                or merged is None
-                or merged.item_id is None
-            ):
+            block = self._editable(queue_index)
+            if block is None or block.item_id is None:
                 return False
-            if queue_index < 0 or queue_index >= len(merged.entries):
+            if self._ports.turn_has_started(block.item_id):
+                await self._turn_started_locked(block.item_id)
                 return False
-            if self._ports.turn_has_started(merged.item_id):
-                await self._turn_started_locked(merged.item_id)
-                return False
-            entry = merged.entries[queue_index]
-            edited = _MergedEntry(
-                replace(entry.prompt, content=content, prepared_prompt=prepared_prompt),
-                entry.widget,
+            edited = replace(
+                block.prompt, content=content, prepared_prompt=prepared_prompt
             )
-            candidate = list(merged.entries)
-            candidate[queue_index] = edited
-            if not await self._replace_entries_locked(candidate):
+            queued_turn = await self._ports.replace_queued_turn(
+                block.item_id,
+                self._server_text_of(edited),
+                message_entry_id=block.message_entry_id,
+                images=self._server_images_of(edited) or None,
+            )
+            self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
+            if queued_turn is None:
+                # not_found: it started or was removed while being edited.
+                if self._ports.turn_has_started(block.item_id):
+                    await self._turn_started_locked(block.item_id)
+                else:
+                    await self._discard(block)
+                self._push_loading_queue_count()
                 return False
-            entry.widget.update_content(content)
+            block.prompt = edited
+            block.widget.update_content(content)
             self._push_loading_queue_count()
             return True
 
@@ -566,8 +428,39 @@ class QueueController:
 
     # -- internal helpers (all run under ``self._lock``) -------------------
 
-    def _entries(self) -> list[_MergedEntry]:
-        return list(self._merged.entries) if self._merged is not None else []
+    def _block_of(self, item_id: str) -> _Block | None:
+        return next((b for b in self._blocks if b.item_id == item_id), None)
+
+    def _editable(self, index: int) -> _Block | None:
+        if self._atomic_steer is not None or not 0 <= index < len(self._blocks):
+            return None
+        block = self._blocks[index]
+        return block if block.item_id is not None else None
+
+    async def _sync_server_queue_locked(self, queue: PublicTurnQueue) -> None:
+        self._server_queue = queue.model_copy(deep=True)
+        # A missing item does not mean the prompt was discarded: promotion pops
+        # it immediately before ``TurnStarted``. ``turn_started`` clears a
+        # promoted block and ``clear_server_queue`` clears a reset one.
+        known = set(self._optimistic) | {b.item_id for b in self._blocks}
+        for item in queue.items:
+            if item.id in known or self._ports.turn_has_started(item.id):
+                continue
+            # Not tracked yet: a queue restored with its conversation.
+            await self._restore_server_item(item)
+
+        if self._header is not None:
+            self._header.set_paused(self.paused)
+        await self._remove_header_if_empty()
+        self._push_loading_queue_count()
+
+    async def _finish_atomic_steer_locked(self, block: _Block) -> None:
+        self._blocks.remove(block)
+        await block.widget.set_pending(False)
+        self._report_prompt(block.prompt)
+        self._clear_atomic_steer()
+        await self._reset_header_position()
+        self._push_loading_queue_count()
 
     async def _enqueue_optimistic(self, prompt: _QueuedPrompt) -> None:
         images = (
@@ -596,153 +489,58 @@ class QueueController:
             await self._turn_started_locked(queued_turn.id)
         self._push_loading_queue_count()
 
-    async def _enqueue_merged(self, prompt: _QueuedPrompt) -> None:
-        merged = self._merged
-        if (
-            merged is not None
-            and merged.item_id is not None
-            and self._ports.turn_has_started(merged.item_id)
-        ):
-            # The current block promoted before this prompt arrived; finalize it
-            # and start a fresh block for the next turn.
-            await self._turn_started_locked(merged.item_id)
-            merged = self._merged
-
-        if merged is None:
-            await self._create_merged(prompt)
-            return
-
-        # Later prompts stay individually editable but share the first prompt's
-        # server history entry (the merged item has one entry_id), so they get no
-        # history id of their own -- a unique id would be a dangling rewind
-        # target once the turn starts.
-        widget = self._build_widget(prompt)
-        await self._ports.mount_and_scroll(widget, after=self._last_widget())
-        # Commit the new prompt to the merged item only if the replace lands.
-        # If the item promotes or is removed during the round-trip, the new
-        # prompt is not part of that turn, so it must not be un-pended with it.
-        candidate = [*merged.entries, _MergedEntry(prompt, widget)]
-        try:
-            replaced = await self._replace_entries_locked(candidate)
-        except Exception:
-            # The widget is mounted but not committed to the merged item; drop it
-            # so a failed replace does not leave an untracked pending prompt.
-            await widget.remove()
-            raise
-        if replaced:
-            self._push_loading_queue_count()
-            return
-        await widget.remove()
-        # The previous block started or was removed mid-replace: queue this
-        # prompt as a fresh block so it is not lost.
-        await self._create_merged(prompt)
-
-    async def _create_merged(self, prompt: _QueuedPrompt) -> None:
+    async def _enqueue_waiting(self, prompt: _QueuedPrompt) -> None:
         await self._ensure_header()
-        # The first prompt owns the merged item's server history entry, so its
-        # widget keeps that id for rewind and history lookups.
-        widget = self._build_widget(prompt, history_entry_id=prompt.message_entry_id)
-        await self._ports.mount_and_scroll(widget, after=self._header)
-        merged = _MergedTurn(
-            entries=[_MergedEntry(prompt, widget)],
-            message_entry_id=prompt.message_entry_id or str(uuid4()),
+        widget = UserMessage(
+            prompt.content,
+            pending=True,
+            history_entry_id=prompt.message_entry_id,
+            images=self._server_images_of(prompt) or None,
         )
-        self._merged = merged
-        self._relink_merged()
+        after = self._blocks[-1].widget if self._blocks else self._header
+        await self._ports.mount_and_scroll(widget, after=after)
+        block = _Block(prompt, widget)
+        self._blocks.append(block)
         try:
             queued_turn = await self._ports.enqueue_turn(
-                self._server_text(merged.entries),
-                message_entry_id=merged.message_entry_id,
-                images=self._server_images(merged.entries) or None,
+                self._server_text_of(prompt),
+                message_entry_id=block.message_entry_id,
+                images=self._server_images_of(prompt) or None,
             )
         except Exception:
+            # Refused (the queue is full, say): no ghost widget stays behind.
+            self._blocks.remove(block)
             await widget.remove()
-            self._merged = None
             await self._remove_header_if_empty()
             raise
-        merged.item_id = queued_turn.id
+        block.item_id = queued_turn.id
         self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
         if self._ports.turn_has_started(queued_turn.id):
             await self._turn_started_locked(queued_turn.id)
         self._push_loading_queue_count()
 
-    async def _drop_entry_locked(self, index: int) -> bool:
-        merged = self._merged
-        if merged is None:
-            return False
-        entry = merged.entries[index]
-        if len(merged.entries) == 1:
-            return await self._remove_merged_locked()
-        candidate = [e for i, e in enumerate(merged.entries) if i != index]
-        if not await self._replace_entries_locked(candidate):
-            return False
-        await entry.widget.remove()
-        self._push_loading_queue_count()
-        return True
-
-    async def _replace_entries_locked(self, entries: list[_MergedEntry]) -> bool:
-        merged = self._merged
-        if merged is None or merged.item_id is None:
-            return False
-        queued_turn = await self._ports.replace_queued_turn(
-            merged.item_id,
-            self._server_text(entries),
-            message_entry_id=merged.message_entry_id,
-            images=self._server_images(entries) or None,
-        )
-        self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
-        if queued_turn is not None:
-            merged.entries = entries
-            self._relink_merged()
-            return True
-        # not_found: the item started or was removed.
-        if self._ports.turn_has_started(merged.item_id):
-            await self._turn_started_locked(merged.item_id)
-        else:
-            await self._discard_merged()
-        self._push_loading_queue_count()
-        return False
-
-    async def _remove_merged_locked(self) -> bool:
-        merged = self._merged
-        if merged is None or merged.item_id is None:
-            return False
-        removed = await self._ports.remove_queued_turn(merged.item_id)
-        self._server_queue = self._ports.current_turn_queue().model_copy(deep=True)
-        if not removed or self._ports.turn_has_started(merged.item_id):
-            return False
-        await self._discard_merged()
-        self._push_loading_queue_count()
-        return True
-
-    async def _discard_merged(self) -> None:
-        merged = self._merged
-        if merged is None:
-            return
-        self._merged = None
+    async def _discard(self, block: _Block) -> None:
+        if block in self._blocks:
+            self._blocks.remove(block)
         self._clear_atomic_steer()
-        for entry in merged.entries:
-            await entry.widget.remove()
+        await block.widget.remove()
         await self._remove_header_if_empty()
 
     async def _turn_started_locked(self, queue_item_id: str | None) -> None:
         if queue_item_id is None:
             return
         pending = self._optimistic.pop(queue_item_id, None)
-        if pending is not None:
-            await pending.widget.set_pending(False)
-            self._report_prompt(pending.prompt)
-            await self._reset_header_position()
-            self._push_loading_queue_count()
-            return
-        merged = self._merged
-        if merged is None or merged.item_id != queue_item_id:
-            return
-        for entry in merged.entries:
-            await entry.widget.set_pending(False)
-            self._report_prompt(entry.prompt)
-        self._merged = None
-        self._clear_atomic_steer()
+        if pending is None:
+            block = self._block_of(queue_item_id)
+            if block is None:
+                return
+            self._blocks.remove(block)
+            pending = _Pending(block.prompt, block.widget)
+            steering = self._atomic_steer
+            if steering is not None and steering.queue_item_id == queue_item_id:
+                self._clear_atomic_steer()
+        await pending.widget.set_pending(False)
+        self._report_prompt(pending.prompt)
         await self._reset_header_position()
         self._push_loading_queue_count()
 
@@ -750,7 +548,7 @@ class QueueController:
         user_entry = _queued_turn_user_entry(queued_turn)
         if user_entry is None:
             return
-        content = _MERGE_SEPARATOR.join(
+        content = "\n\n".join(
             block.text
             for block in user_entry.content
             if isinstance(block, SessionTextContentBlock)
@@ -760,56 +558,20 @@ class QueueController:
             for block in user_entry.content
             if isinstance(block, SessionImageContentBlock)
         ]
-        prompt = _QueuedPrompt(content, message_entry_id=user_entry.entry_id)
+        entry_id = user_entry.entry_id or str(uuid4())
         widget = UserMessage(
-            content,
-            pending=True,
-            history_entry_id=user_entry.entry_id,
-            images=images or None,
+            content, pending=True, history_entry_id=entry_id, images=images or None
         )
-        self._merged = _MergedTurn(
-            entries=[_MergedEntry(prompt, widget)],
-            message_entry_id=user_entry.entry_id or str(uuid4()),
-            item_id=queued_turn.id,
-        )
-        self._relink_merged()
         await self._ensure_header()
-        await self._ports.mount_and_scroll(widget, after=self._header)
-
-    def _build_widget(
-        self, prompt: _QueuedPrompt, *, history_entry_id: str | None = None
-    ) -> UserMessage:
-        images = (
-            prompt.prepared_prompt.images if prompt.prepared_prompt is not None else []
+        after = self._blocks[-1].widget if self._blocks else self._header
+        await self._ports.mount_and_scroll(widget, after=after)
+        self._blocks.append(
+            _Block(
+                _QueuedPrompt(content, message_entry_id=entry_id),
+                widget,
+                item_id=queued_turn.id,
+            )
         )
-        return UserMessage(
-            prompt.content,
-            pending=True,
-            history_entry_id=history_entry_id,
-            images=images or None,
-        )
-
-    def _relink_merged(self) -> None:
-        """Render the merged prompts as one visual block.
-
-        Each queued prompt keeps its own widget, but consecutive prompts in the
-        same merged turn hide the separator between them and mark themselves as
-        continuations, so they read as a single grouped message (matching the
-        legacy queued-prompt rendering) even though they stay individually
-        selectable, editable, and removable.
-        """
-        if self._merged is None:
-            return
-        widgets = [entry.widget for entry in self._merged.entries]
-        last = len(widgets) - 1
-        # The merged turn has one server history entry. Only the first widget
-        # is rewindable; re-assign so popping the oldest prompt does not lose
-        # the id (later widgets are mounted with history_entry_id=None).
-        rewind_id = self._merged.message_entry_id
-        for index, widget in enumerate(widgets):
-            widget.set_follows_previous(index > 0)
-            widget.set_show_separator(index == last)
-            widget.history_entry_id = rewind_id if index == 0 else None
 
     def _report_prompt(self, prompt: _QueuedPrompt) -> None:
         prepared = prompt.prepared_prompt
@@ -829,25 +591,9 @@ class QueueController:
         prepared = prompt.prepared_prompt
         return list(prepared.images) if prepared is not None else []
 
-    def _server_text(self, entries: list[_MergedEntry]) -> str:
-        return _MERGE_SEPARATOR.join(
-            self._server_text_of(entry.prompt) for entry in entries
-        )
-
-    def _server_images(self, entries: list[_MergedEntry]) -> list[ImageAttachment]:
-        images: list[ImageAttachment] = []
-        for entry in entries:
-            images.extend(self._server_images_of(entry.prompt))
-        return images
-
-    def _last_widget(self) -> UserMessage | QueueHeaderMessage | None:
-        if self._merged is not None and self._merged.entries:
-            return self._merged.entries[-1].widget
-        return self._header
-
     def _first_pending_widget(self) -> UserMessage | None:
-        if self._merged is not None and self._merged.entries:
-            return self._merged.entries[0].widget
+        if self._blocks:
+            return self._blocks[0].widget
         if self._optimistic:
             return next(iter(self._optimistic.values())).widget
         return None
@@ -861,12 +607,11 @@ class QueueController:
 
     async def _reset_header_position(self) -> None:
         await self._remove_header()
-        first_pending = self._first_pending_widget()
-        if first_pending is None:
+        if not self._blocks:
             return
         header = QueueHeaderMessage(paused=self.paused)
         self._header = header
-        await self._ports.mount_and_scroll(header, before=first_pending)
+        await self._ports.mount_and_scroll(header, before=self._blocks[0].widget)
 
     async def _remove_header_if_empty(self) -> None:
         if self or self._header is None:

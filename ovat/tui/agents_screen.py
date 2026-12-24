@@ -67,7 +67,11 @@ class AgentsScreen(Screen):
         serving = getattr(self.session, "serving", False) if self.session else False
         t = Text()
         t.append("A2A Server: ", style="bold")
-        if serving:
+        listening = getattr(self.session, "listening", True)
+        if serving and not listening:
+            t.append("● starting", style=f"bold {ui.YELLOW}")
+            t.append(" (the port is not open yet)")
+        elif serving:
             t.append("● serving", style=f"bold {ui.GREEN}")
             t.append(" (run `/serve stop` to end)")
         else:
@@ -112,6 +116,11 @@ class AgentsScreen(Screen):
     def action_refresh_view(self) -> None:
         if self._table is None:
             return
+        # The two panels above the table were drawn once, so `/serve` and a
+        # rebuilt agent never showed up here: redraw them with the table.
+        self.query_one("#agents-serving", Static).update(self._serving_text())
+        self.query_one("#agents-subagents", Static).update(
+            self._subagents_text())
         cursor = self._table.cursor_row
         self._table.clear()
         getter = getattr(self.session, "get_child_runs", None)

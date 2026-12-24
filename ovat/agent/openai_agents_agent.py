@@ -22,7 +22,8 @@ import time
 from ovat.text import strip_code_fence
 from ovat.agent.arg_models import json_schema_for_tool
 from ovat.agent.usage import framework_trace
-from ovat.providers.backend import LLMBackend
+from ovat.providers.backend import LLMBackend, client_options
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -76,7 +77,8 @@ def _build_model(config: WorkflowConfig):
     # One shared description of the connection, so this engine cannot drift
     # from the other three. See ovat/providers/backend.py.
     b = LLMBackend.from_config(config)
-    client = AsyncOpenAI(base_url=b.url, api_key=b.api_key, timeout=b.timeout)
+    client = AsyncOpenAI(base_url=b.url, api_key=b.api_key,
+                         **client_options(b.url, b.timeout))
     return OpenAIChatCompletionsModel(model=b.model, openai_client=client)
 
 
@@ -129,6 +131,8 @@ def _trace_parts(run) -> tuple[list, int]:
 class OpenAIAgentsAgent:
     """Adapter presenting an OpenAI Agents SDK agent behind the ``AgentLoop`` interface."""
 
+    quiet = None            # agent/quiet.py, set by the factory
+
     def __init__(self, agent, tools: dict, max_iterations: int,
                  system_prompt: str | None,
                  engine_name: str = "openai-agents"):
@@ -154,11 +158,9 @@ class OpenAIAgentsAgent:
         return self._loop.run_until_complete(coro)
 
     def close(self) -> None:
-        if self._loop is not None and not self._loop.is_closed():
-            try:
-                self._loop.close()
-            except Exception:
-                pass
+        from ovat.agent.own_loop import close_loop
+        close_loop(self._loop, getattr(getattr(self._agent, "model", None),
+                                       "_client", None))
 
     def run(self, user_message: str) -> str:
         """Run for one message and return the final text.
@@ -181,6 +183,8 @@ class OpenAIAgentsAgent:
 
         from agents.exceptions import MaxTurnsExceeded, ModelBehaviorError
 
+        if self.quiet is not None:
+            self.quiet.start()
         self.last_failed = False
         started = time.monotonic()
         try:
@@ -213,9 +217,21 @@ class OpenAIAgentsAgent:
                     f"the run stopped: {exc}. Tools available: {available}. "
                     f"Naming them in agent.system_prompt usually helps; the "
                     f"native engine also recovers near-miss names itself.")
+        answer = str(getattr(result, "final_output", result) or "").strip()
+        finished = (self.quiet.answer(user_message)
+                    if says_nothing(answer) and self.quiet is not None
+                    else None)
+        # A blank answer is a failed run, and leaves the history as it was.
+        self.last_failed = says_nothing(finished or answer)
         self._record(result, started)
+        if self.last_failed:
+            return NO_ANSWER
         self._input_items = result.to_input_list()
-        return str(getattr(result, "final_output", result) or "").strip()
+        if finished is not None:
+            self._input_items.append({"role": "assistant",
+                                      "content": finished})
+            return finished
+        return answer
 
     def _record(self, outcome, started: float) -> None:
         """Fill last_trace from a RunResult, or from a failure's run_data.

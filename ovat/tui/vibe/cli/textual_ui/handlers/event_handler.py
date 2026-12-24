@@ -526,11 +526,17 @@ class EventHandler:
         self.current_tool_group = None
 
     async def _ensure_tool_group(self) -> ToolGroup:
-        if self.current_tool_group is None:
+        # Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
+        # Returns the group it holds, not `self.current_tool_group` read again
+        # after the mount: Esc ends the open group while the mount is awaited,
+        # and the field was then None ("'NoneType' has no attribute
+        # 'add_call_kind'", the Windows CI failure of test_esc_stops_a_running_answer).
+        group = self.current_tool_group
+        if group is None:
             group = ToolGroup()
             self.current_tool_group = group
             await self.mount_callback(group)
-        return self.current_tool_group
+        return group
 
     async def _mount_in_group(self, group: ToolGroup, widget: Widget) -> None:
         children = list(group.content_container.children)

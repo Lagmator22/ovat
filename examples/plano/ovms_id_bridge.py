@@ -5,9 +5,10 @@ Plano (planoai) strictly requires a top-level `"id"` field in chat.completion
 responses. OVMS omits this field. This bridge listens on port 8001, forwards
 requests to OVMS on port 8002, and injects `"id": "chatcmpl-ovms-bridge"` if missing.
 """
-import json
-import urllib.request
 import argparse
+import json
+import urllib.error
+import urllib.request
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 
@@ -18,6 +19,21 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 #: takes 8000 as the client-facing listener and OVMS moves out of its way
 #: (model.ovms_port in the workflow).
 OVMS_PORT = 8002
+
+
+#: Like model.request_timeout: a long answer on a slow device is not an error.
+TIMEOUT_S = 1200
+
+
+def with_id(raw: bytes) -> bytes:
+    """The JSON object with an "id" when it has none; anything else as it is."""
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return raw
+    if not isinstance(data, dict) or "id" in data:
+        return raw
+    return json.dumps({"id": "chatcmpl-ovms-bridge", **data}).encode("utf-8")
 
 
 class OVMSBridgeHandler(BaseHTTPRequestHandler):
@@ -36,6 +52,16 @@ class OVMSBridgeHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def do_POST(self):
+        self._forward(self._body())
+
+    def do_GET(self):
+        # The model list: the check in the README, and what plano may ask. A
+        # body on a GET is odd but legal, and one left unread on a kept
+        # connection would be taken for the next request.
+        self._body()
+        self._forward(None)
+
+    def _body(self):
         # Handle both Content-Length and Transfer-Encoding: chunked from Plano
         transfer_encoding = self.headers.get("Transfer-Encoding", "").lower()
         if "chunked" in transfer_encoding:
@@ -53,52 +79,53 @@ class OVMSBridgeHandler(BaseHTTPRequestHandler):
                     break
                 chunks.append(self.rfile.read(chunk_len))
                 self.rfile.readline()
-            body = b"".join(chunks)
-        else:
-            content_len = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(content_len)
-        
-        # Forward request to OVMS on target port
-        target_url = f"http://127.0.0.1:{self.target_port}{self.path}"
-        headers = {
-            "Content-Type": "application/json",
-            "User-Agent": "OpenAI/Python 2.51.0",
-            "Accept": "application/json",
-        }
-        req = urllib.request.Request(target_url, data=body, headers=headers, method="POST")
-        
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                resp_bytes = resp.read()
-                try:
-                    data = json.loads(resp_bytes.decode("utf-8"))
-                    if isinstance(data, dict) and "id" not in data:
-                        data["id"] = "chatcmpl-ovms-bridge"
-                    out_bytes = json.dumps(data).encode("utf-8")
-                except Exception:
-                    out_bytes = resp_bytes
+            return b"".join(chunks)
+        return self.rfile.read(int(self.headers.get("Content-Length", 0)))
 
-                self.send_response(resp.status)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(out_bytes)))
-                self.end_headers()
-                self.wfile.write(out_bytes)
+    def _forward(self, body):
+        """Send the request on to OVMS and its reply back, with an "id"."""
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.target_port}{self.path}", data=body,
+            headers={"Content-Type": "application/json",
+                     "Accept": self.headers.get("Accept", "*/*")},
+            method=self.command)
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
+                if "event-stream" in resp.headers.get("Content-Type", ""):
+                    self._stream(resp)
+                    return
+                status, out = resp.status, with_id(resp.read())
         except urllib.error.HTTPError as exc:
-            err_body = exc.read()
-            print(f"[Bridge Error] OVMS HTTP {exc.code}: {err_body.decode('utf-8', errors='ignore')}")
-            self.send_response(exc.code)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(err_body)))
-            self.end_headers()
-            self.wfile.write(err_body)
-        except Exception as exc:
+            status, out = exc.code, exc.read()
+            print(f"[Bridge Error] OVMS HTTP {exc.code}: "
+                  f"{out.decode('utf-8', errors='ignore')}")
+        except OSError as exc:
             print(f"[Bridge Error] {exc}")
-            err_body = json.dumps({"error": str(exc)}).encode("utf-8")
-            self.send_response(500)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(err_body)))
-            self.end_headers()
-            self.wfile.write(err_body)
+            status, out = 502, json.dumps({"error": str(exc)}).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def _stream(self, resp):
+        """A streamed answer, line by line as it comes. Every chunk needs the
+        id. Reading it to the end first would turn a stream into a wait."""
+        self.send_response(resp.status)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Transfer-Encoding", "chunked")
+        self.end_headers()
+        try:
+            for line in resp:
+                if line.startswith(b"data: {"):
+                    line = b"data: " + with_id(line[6:].strip()) + b"\n"
+                self.wfile.write(b"%x\r\n%s\r\n" % (len(line), line))
+                self.wfile.flush()
+            self.wfile.write(b"0\r\n\r\n")
+        except OSError:
+            # Either side hung up. The status line is out, so the only honest
+            # end is an early one; closing OVMS's side stops the generation.
+            self.close_connection = True
 
     def log_message(self, format, *args):
         pass  # Quiet logging

@@ -116,12 +116,35 @@ MANIFEST_SUFFIX = ".sources.json"
 from ovat.agentic.atomic import write_text
 
 
-def record_index(db_path: str, indexed: dict) -> None:
-    """Merge this run's {source: {path, mtime}} into the index's manifest."""
-    if not db_path or db_path == ":memory:" or not indexed:
+def removed_sources(db_path: str, folder: str, indexed: dict) -> list[str]:
+    """Sources an earlier run stored from under `folder` that this run did not
+    find any text in: the file was deleted, or emptied. Their chunks were
+    never removed, so the index kept answering from files that were gone."""
+    if not db_path or db_path == ":memory:":
+        return []
+    root = os.path.abspath(folder)
+    gone = []
+    for source, entry in _read_manifest(db_path).items():
+        try:
+            path = os.path.abspath(entry["path"])
+        except (KeyError, TypeError):
+            continue
+        inside = path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+        if inside and source not in indexed:
+            gone.append(source)
+    return sorted(gone)
+
+
+def record_index(db_path: str, indexed: dict,
+                 removed: list[str] | tuple = ()) -> None:
+    """Merge this run's {source: {path, mtime}} into the index's manifest, and
+    take out the sources that were removed from the index."""
+    if not db_path or db_path == ":memory:" or not (indexed or removed):
         return
     import json
     manifest = _read_manifest(db_path)
+    for source in removed:
+        manifest.pop(source, None)
     manifest.update(indexed)
     write_text(db_path + MANIFEST_SUFFIX,
                json.dumps(manifest, indent=1, sort_keys=True))

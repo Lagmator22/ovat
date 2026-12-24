@@ -32,7 +32,12 @@ def _decode(data: bytes) -> str:
     """UTF-8 if it is, else the console's own code page (Windows)."""
     try:
         return data.decode("utf-8")
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as exc:
+        if exc.reason == "unexpected end of data":
+            # Cut in the middle of a character by the size cap. Reading the
+            # whole text as another code page over that turned every accent
+            # in it to noise on Windows.
+            return data[:exc.start].decode("utf-8")
         return data.decode(locale.getpreferredencoding(False),
                            errors="replace")
 

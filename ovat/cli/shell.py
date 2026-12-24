@@ -5,18 +5,32 @@ Prepends the active Python environment's ``bin``/``Scripts`` directory to
 ``PATH`` and sets ``FORCE_COLOR=1`` so child CLI commands resolve consistently
 and emit ANSI formatting cleanly without requiring Textual in unit tests.
 """
+import codecs
 import os
+import re
 import subprocess
 import sys
 import time
 
 
-def venv_env(columns: int | None = None) -> dict:
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
+
+
+def strip_ansi(text: str) -> str:
+    """Text without colour and cursor codes, for a place that cannot draw them."""
+    return _ANSI.sub("", text)
+
+
+def venv_env(columns: int | None = None, color: bool = True) -> dict:
     """An environment that resolves venv tools and keeps colour on."""
     env = dict(os.environ)
     bin_dir = os.path.dirname(sys.executable)
     env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
-    env.setdefault("FORCE_COLOR", "1")        # ovat/pytest keep their colours
+    if color:
+        env.setdefault("FORCE_COLOR", "1")    # ovat/pytest keep their colours
+    else:
+        env.pop("FORCE_COLOR", None)
+        env["NO_COLOR"] = "1"
     env["PYTHONUNBUFFERED"] = "1"             # stream output line by line
     # Mark every child as "inside the TUI" (like tmux's $TMUX): a bare `ovat`
     # typed in here must NOT open a second TUI in a piped subprocess.
@@ -103,6 +117,8 @@ def iter_display_lines(stream, progress_interval: float = 0.5,
     so append-only logs do not flood with transient progress updates.
     """
     fd = stream.fileno()
+    # Keeps the bytes of a character that a read cut in two for the next one.
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     buf = ""
     last_progress = 0.0
     while True:
@@ -112,7 +128,7 @@ def iter_display_lines(stream, progress_interval: float = 0.5,
             break
         if not chunk:
             break
-        buf += chunk.decode("utf-8", errors="replace")
+        buf += decoder.decode(chunk)
         # Normalise Windows line ends, then treat bare \r as its own boundary.
         buf = buf.replace("\r\n", "\n")
         while True:

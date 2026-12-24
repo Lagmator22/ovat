@@ -7,6 +7,7 @@ subagents, and A2A serving options into a typed ``WorkflowConfig`` instance.
 import os
 import re
 from typing import Literal
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import (BaseModel, ConfigDict, Field, field_validator,
@@ -273,14 +274,17 @@ class ModelConfig(StrictModel):
     # OVMS 2026.2.1's own demos start a model with (agentic_ai and
     # code_local_assistant READMEs), matched no wider than the model named
     # there: OVMS documents phi4 for Phi-4-mini, not for every Phi-4.
-    # mistral, lfm2 and gemma4 are parsers OVMS accepts but pairs with no
-    # model in its docs, so they are left to the fallback rather than guessed.
+    # Gemma 4 is measured too (E4B on OVMS 2026.4.1, 2026-12-23: search,
+    # files, shell, todo and delegate all decoded with gemma4).
+    # mistral and lfm2 are parsers OVMS accepts but pairs with no model in
+    # its docs, so they are left to the fallback rather than guessed.
     _PARSER_BY_FAMILY = (("qwen3.5", "qwen3coder"),
                          ("qwen3_5", "qwen3coder"),
                          ("qwen3.6", "qwen3coder"),
                          ("qwen3-coder", "qwen3coder"),
                          ("qwen3", "hermes3"),
                          ("qwen2", "hermes3"),
+                         ("gemma-4", "gemma4"),
                          ("phi-4-mini", "phi4"),
                          ("gpt-oss", "gptoss"),
                          ("llama-3.2", "llama3"),
@@ -332,6 +336,28 @@ class ModelConfig(StrictModel):
         neither, and would silently mean whatever the server decides."""
         if self.top_k == 0:
             raise ValueError("top_k must be -1 (all tokens) or at least 1")
+        return self
+
+    @model_validator(mode="after")
+    def _url_and_port_agree(self):
+        """One of ovms_url and ovms_port, on this machine, says the other.
+
+        `ovms_url: http://localhost:8001/v3` alone made `ovat serve` start on
+        8000 while every other command talked to 8001. Both written down stay
+        as they are: a gateway in front of OVMS needs them to differ
+        (examples/plano)."""
+        given = self.model_fields_set
+        parts = urlsplit(self.ovms_url)
+        try:
+            port, host = parts.port, (parts.hostname or "").lower()
+        except ValueError:
+            return self             # not a usable port; the URL check says so
+        if host not in ("localhost", "127.0.0.1", "::1"):
+            return self
+        if "ovms_url" in given and "ovms_port" not in given and port:
+            self.ovms_port = port
+        elif "ovms_port" in given and "ovms_url" not in given:
+            self.ovms_url = f"http://localhost:{self.ovms_port}/v3"
         return self
 
     @model_validator(mode="after")
@@ -425,6 +451,8 @@ class ToolConfig(StrictModel):
     token_env: str | None = None
     timeout: float | None = Field(default=None, gt=0)   # unset: 900 s (a2a) / 30 s (mcp)
     description: str | None = None  # replaces the card's text in the menu
+    # type: mcp_stdio, mcp_http, mcp_sse: how long ONE tool call may take.
+    call_timeout: float | None = Field(default=None, gt=0)   # unset: 120 s
 
     # Whether the tool may run: allow, ask (a person says yes first; with
     # nobody to ask, as in `ovat run`, that means no), or deny. Unset: ask
@@ -453,6 +481,13 @@ class ToolConfig(StrictModel):
                              f"web_search tool")
         if self.api_key_env is not None:
             _check_env_name(self.api_key_env, "api_key_env")
+        return self
+
+    @model_validator(mode="after")
+    def _call_timeout_is_for_mcp(self):
+        if self.call_timeout is not None and not self.type.startswith("mcp_"):
+            raise ValueError("call_timeout only applies to type: mcp_stdio, "
+                             "mcp_http and mcp_sse tools")
         return self
 
     @model_validator(mode="after")
@@ -766,6 +801,20 @@ class WorkflowConfig(StrictModel):
     subagents: list[SubagentConfig] = Field(default_factory=list)
 
     @model_validator(mode="after")
+    def _tool_names_are_unique(self):
+        # A repeated name used to overwrite the first entry silently, so a
+        # `permission: deny` line followed by the same tool again came out as
+        # an ordinary, asking tool.
+        names = [t.name for t in self.tools]
+        dupes = sorted({n for n in names if names.count(n) > 1})
+        if dupes:
+            raise ValueError(
+                f"tool names must be unique, and these are listed more than "
+                f"once: {', '.join(dupes)}. Keep one entry for each, with "
+                f"the permission you want.")
+        return self
+
+    @model_validator(mode="after")
     def _subagent_names_are_unique(self):
         names = [s.name for s in self.subagents]
         dupes = sorted({n for n in names if names.count(n) > 1})
@@ -803,4 +852,22 @@ def load_workflow(path: str) -> WorkflowConfig:
             f"a workflow must be a YAML mapping of key: value pairs, but "
             f"{path} parses as a {type(data).__name__}. A leading '- ' makes "
             f"a list; remove it, or check the indentation of the first line.")
-    return WorkflowConfig(**data)
+    config = WorkflowConfig(**data)
+    _rebase_subagent_workflows(config, path)
+    return config
+
+
+def _rebase_subagent_workflows(config: WorkflowConfig, path: str) -> None:
+    """A subagent's `workflow:` that is relative means "next to this file".
+
+    It used to be read from the folder OVAT was started in, so a setup that
+    worked from one folder failed from another, or from the TUI started
+    elsewhere. A file that is not next to the parent but is in the current
+    folder is still found there, so an older config keeps working."""
+    base = os.path.dirname(os.path.abspath(path))
+    for sub in config.subagents:
+        if not sub.workflow or os.path.isabs(sub.workflow):
+            continue
+        beside = os.path.join(base, sub.workflow)
+        if os.path.isfile(beside):
+            sub.workflow = beside

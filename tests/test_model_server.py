@@ -878,3 +878,36 @@ def test_wait_until_ready_deletes_the_api_key_file_once_ready(monkeypatch, tmp_p
 ])
 def test_is_loopback(address, expected):
     assert model_server.is_loopback(address) is expected
+
+
+@pytest.mark.parametrize("bind, host", [
+    ("127.0.0.1", "localhost"), ("localhost", "localhost"),
+    ("0.0.0.0", "localhost"), ("::", "localhost"),
+    ("192.168.1.5", "192.168.1.5"), ("fd00::5", "[fd00::5]")])
+def test_the_server_is_probed_where_it_listens(bind, host):
+    """--host 192.168.1.5 made OVMS listen on that address only, and the
+    readiness check asked localhost, which never answered."""
+    server = model_server.ModelServer("m", bind_address=bind)
+    assert server.health_url == f"http://{host}:8000/v2/health/ready"
+    assert server.models_url == f"http://{host}:8000/v3/models"
+    assert server.base_url == f"http://{host}:8000/v3"
+
+
+def test_why_ovms_ended_is_its_first_error_not_its_last_line(tmp_path):
+    """The last line of a failed start is "C-APIModule shutdown"."""
+    server = model_server.ModelServer("m")
+    assert server.why_it_ended() == ""               # never started
+    log = tmp_path / "ovms.log"
+    server.log_path = str(log)
+    log.write_text("one\nlibx.so: not found\n\n")
+    assert server.why_it_ended() == "libx.so: not found"
+    log.write_text(
+        "[2026-12-23 13:28:16.05][2667][serving][info][a.cpp:1] starting\n"
+        "[2026-12-23 13:28:16.05][2667][serving][error][b.cpp:284] Error "
+        "during llm node initialization exception: Exception from core.cpp:\n"
+        "Device with \"GPU\" name is not registered in the OpenVINO Runtime\n"
+        "[2026-12-23 13:28:16.05][2664][serving][error][c.cpp:58] failed\n"
+        "[2026-12-23 13:28:16.06][2664][serving][info][d.cpp:52] shutdown\n")
+    why = server.why_it_ended()
+    assert why.startswith("Error during llm node") and "not registered" in why
+    assert "shutdown" not in why

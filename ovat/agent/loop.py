@@ -12,6 +12,7 @@ because some backends (including OVMS on NPU) report ``finish_reason="stop"``
 even when returning decoded tool calls. Bounded by ``max_iterations``.
 """
 import inspect
+import contextvars
 import json
 import re
 import threading
@@ -20,10 +21,10 @@ import time
 from ovat.agent.events import (ANSWER_DELTA, CANCELLED_TEXT, REASONING_DELTA,
                                STEER_TAKEN, EventBus)
 from ovat.agent.session import Session
-from ovat.agent.usage import sum_known
-from ovat.text import (THINK_CLOSE, THINK_OPEN, looks_like_undecoded_tool_call,
-                       says_nothing, split_thinking, strip_code_fence)
-from ovat.providers.base import LLMProvider
+from ovat.agent.usage import context_after, sum_known
+from ovat.text import (ANSWER_NOW, THINK_CLOSE, THINK_OPEN,
+                       looks_like_undecoded_tool_call, says_nothing, split_thinking, strip_code_fence)
+from ovat.providers.base import MAX_CALLS_PER_REPLY, LLMProvider
 
 # A trailing '<', '</', '<th', '</tool_call' etc. at the end of a token chunk
 # may be the start of a <think> or <tool_call> tag split across tokens. Hold it
@@ -92,6 +93,7 @@ class AgentLoop:
         self.max_iterations = max_iterations
         self.engine_name = engine_name
         self.events = events
+        self._left_behind: threading.Thread | None = None
         # Set from another thread to cancel the run in progress (the TUI's
         # Esc, an A2A CancelTask). Checked before every model call; the
         # request already in flight still finishes, because a cancelled OVMS
@@ -141,12 +143,12 @@ class AgentLoop:
         menu = [tool["schema"] for tool in self.tools.values()]
         return menu or None
 
-    def _ask_llm(self) -> dict:
+    def _ask_llm(self, nudge: str | None = None) -> dict:
         """Ask the provider for one turn, streaming deltas onto `self.events`
         when both the bus and the provider's `on_token` parameter are there."""
         bus = self.events
         if bus is None or not _accepts_on_token(self.llm.chat):
-            return self.llm.chat(self.session.messages, tools=self._menu())
+            return self._chat(None, nudge)
         parts: list[str] = []
         sent_reasoning = ""
         sent_answer = ""
@@ -181,8 +183,69 @@ class AgentLoop:
                 sent_answer = answer
             return False
 
-        return self.llm.chat(self.session.messages, tools=self._menu(),
-                             on_token=on_token)
+        return self._chat(on_token, nudge)
+
+    def wait_model_idle(self) -> None:
+        """Wait until a call that a stop left behind has really ended.
+
+        For whoever rations the model: run() returns at once on a stop, and
+        the server is still busy with that request until it hears back."""
+        left = self._left_behind
+        if left is not None:
+            left.join()
+            self._left_behind = None
+
+    def _chat(self, on_token, nudge: str | None = None) -> dict:
+        """One model call that a stop ends at once.
+
+        The stop flag used to be read when a token arrived. None arrives while
+        the server reads a long prompt, nor while a tool call is being
+        written, nor at all without streaming, so Esc took nine seconds on an
+        8B model (measured) and could take minutes on a slow one. The call
+        runs on a helper thread; on a stop this returns and the helper closes
+        its connection at the first thing it hears.
+        """
+        messages = list(self.session.messages)
+        if nudge:
+            messages.append({"role": "user", "content": nudge})
+        return self.call_model(messages, self._menu(), on_token)
+
+    def call_model(self, messages: list[dict], tools, on_token) -> dict:
+        """`_chat` for any messages: /compact asks for its summary here."""
+        if self.stop is None:
+            return (self.llm.chat(messages, tools=tools) if on_token is None
+                    else self.llm.chat(messages, tools=tools,
+                                       on_token=on_token))
+        abandoned = threading.Event()
+        box: dict = {}
+
+        def heard(piece: str) -> bool:
+            # Its own flag, not self.stop: that one is cleared for the next
+            # question, and a call left behind must not write into it.
+            return True if abandoned.is_set() else on_token(piece)
+
+        def call() -> None:
+            try:
+                box["reply"] = (
+                    self.llm.chat(messages, tools=tools) if on_token is None
+                    else self.llm.chat(messages, tools=tools, on_token=heard))
+            except BaseException as exc:
+                box["error"] = exc
+
+        worker = threading.Thread(
+            target=contextvars.copy_context().run, args=(call,), daemon=True,
+            name="ovat-model-call")
+        worker.start()
+        while worker.is_alive():
+            worker.join(0.05)
+            if self.stop.is_set() and worker.is_alive():
+                abandoned.set()
+                self._left_behind = worker
+                return {"finish_reason": "stop", "content": None,
+                        "tool_calls": None, "usage": None}
+        if "error" in box:
+            raise box["error"]
+        return box["reply"]
 
     @staticmethod
     def _sources_in(result) -> list[str]:
@@ -252,6 +315,8 @@ class AgentLoop:
             with self._steering_lock:
                 self._steering_open = False
                 self._steering.clear()
+            self.last_trace["context_tokens"] = context_after(
+                (t["prompt_tokens"], t["completion_tokens"]) for t in turns)
             self.last_trace["totals"] = {
                 "turns": len(turns),
                 "latency_s": round(time.monotonic() - run_started, 3),
@@ -282,6 +347,9 @@ class AgentLoop:
             }
             return answer
 
+        nudge: str | None = None
+        # How often the same call has failed the same way in this run.
+        failures: dict[tuple, int] = {}
         for _ in range(self.max_iterations):
             if self.stop is not None and self.stop.is_set():
                 # Recorded as the assistant's turn so the history still
@@ -293,7 +361,7 @@ class AgentLoop:
             # BEAT 1, ASK: timed, and the token usage OVMS reports per
             # response is kept instead of dropped.
             ask_started = time.monotonic()
-            reply = self._ask_llm()
+            reply = self._ask_llm(nudge)
             usage = reply.get("usage") or {}
             turn = {
                 "latency_s": round(time.monotonic() - ask_started, 3),
@@ -334,6 +402,16 @@ class AgentLoop:
                 if self.stop is not None and self.stop.is_set():
                     self.session.add_assistant(content=CANCELLED_TEXT)
                     return _finish(CANCELLED_TEXT)
+                if (nudge is None and reply["finish_reason"] != "length"
+                        and any(t["tool_calls"] for t in turns)
+                        and says_nothing(reply["content"] or "")):
+                    # Small models now and then go quiet right after a tool
+                    # result (seen live with Gemma 4 E4B). At temperature 0
+                    # the same messages give the same silence, so it is asked
+                    # once more with one line added. Neither the line nor the
+                    # empty reply is kept in the conversation.
+                    nudge = ANSWER_NOW
+                    continue
                 self.session.add_assistant(content=reply["content"])
                 # Guidance that arrived while the model was writing its
                 # answer is not dropped: ask again, now with it. Checked and
@@ -427,10 +505,11 @@ class AgentLoop:
                             "enable_thinking: false on an api subagent) or "
                             "raise max_tokens. This is NOT a tool_parser "
                             "problem.")
-                    hint = (" This is usually a tool_parser that does not "
-                            "match the model (Qwen3.5 needs qwen3coder, "
-                            "Qwen3 needs hermes3), which can swallow the "
-                            "reply rather than pass it on." if self.tools
+                    hint = (" Ask again. If it keeps happening, the model "
+                            "may be too small to use tools (Qwen3.5-0.8B "
+                            "does this; a 4B one does not), or model."
+                            "tool_parser does not match it (Qwen3.5 needs "
+                            "qwen3coder, Qwen3 needs hermes3)." if self.tools
                             else "")
                     return _finish(
                         "Error: the model returned no answer. Its reply "
@@ -445,9 +524,30 @@ class AgentLoop:
 
             # ACT and REPORT: execute each requested tool and append its output
             # before starting the next model turn.
-            for call in tool_calls:
+            in_this_reply: set[tuple[str, str]] = set()
+            for position, call in enumerate(tool_calls):
                 name = call.function.name
                 args = _parse_args(call.function.arguments)
+                same = (name, json.dumps(args, sort_keys=True, default=str))
+                # Several calls in one reply are made blind: the model has
+                # seen none of their results yet. A 4B model working on code
+                # sent 112 in one go, most of them the same failing read
+                # (seen live), and the turn never came back.
+                held = None
+                if args is not None and same in in_this_reply:
+                    held = ("Error: not run again: this is the same call as "
+                            "one above in this reply. Use that result.")
+                elif position >= MAX_CALLS_PER_REPLY:
+                    held = (f"Error: not run: more than {MAX_CALLS_PER_REPLY} "
+                            f"calls in one reply. Read the results above, "
+                            f"then decide on the next step.")
+                if held is not None:
+                    turn["tool_calls"].append({
+                        "name": name, "arguments": args, "duration_s": 0.0,
+                        "result_chars": len(held), "sources": []})
+                    self.session.add_tool_result(call.id, held)
+                    continue
+                in_this_reply.add(same)
                 tool_started = time.monotonic()
                 # Cleared per CALL. _execute only sets it on paths where a
                 # tool actually ran, so a call that never did -- broken JSON,
@@ -462,6 +562,14 @@ class AgentLoop:
                               f"valid JSON: {call.function.arguments!r}")
                 else:
                     result = self._execute(name, args)
+                    if result.startswith("Error:"):
+                        failures[same, result] = failures.get(
+                            (same, result), 0) + 1
+                        if failures[same, result] >= 3:
+                            result += (" You have now made this exact call "
+                                       f"{failures[same, result]} times with "
+                                       "this result. Do something different, "
+                                       "or tell the user what is in the way.")
                 entry = {
                     "name": name,
                     "arguments": args,

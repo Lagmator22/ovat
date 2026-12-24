@@ -266,16 +266,27 @@ class ModelServer:
         self.process: subprocess.Popen | None = None
 
     @property
+    def _host(self) -> str:
+        """Where this server answers, as a client reaches it. A server bound
+        to one address (--host 192.168.1.5) does not answer on localhost, so
+        probing localhost never saw it ready."""
+        address = (self.bind_address or "").strip()
+        if address in ("", "0.0.0.0", "::", "[::]") or is_loopback(address):
+            return "localhost"
+        return f"[{address}]" if ":" in address and not address.startswith(
+            "[") else address
+
+    @property
     def base_url(self) -> str:
-        return f"http://localhost:{self.port}/v3"
+        return f"http://{self._host}:{self.port}/v3"
 
     @property
     def health_url(self) -> str:
-        return f"http://localhost:{self.port}/v2/health/ready"
+        return f"http://{self._host}:{self.port}/v2/health/ready"
 
     @property
     def models_url(self) -> str:
-        return f"http://localhost:{self.port}/v3/models"
+        return f"http://{self._host}:{self.port}/v3/models"
 
     def already_serving(self) -> str | None:
         """Which model is already answering on this port, or None.
@@ -317,6 +328,28 @@ class ModelServer:
         names = [item.get("id") for item in payload.get("data", [])
                  if item.get("id")]
         return ", ".join(names) if names else "an unidentified server"
+
+    def why_it_ended(self) -> str:
+        """The line of the log that says why OVMS ended, "" when none does.
+
+        The FIRST error, with the line after it: OVMS reports the cause once
+        and then every layer above it reports that something failed. Without
+        any error line, the last thing written (the loader's complaint about
+        a missing library is not in OVMS's own format)."""
+        try:
+            with open(self.log_path, encoding="utf-8",
+                      errors="replace") as handle:
+                lines = [x.strip() for x in handle if x.strip()]
+        except (OSError, AttributeError):
+            return ""
+        for i, line in enumerate(lines):
+            if "[error]" in line:
+                # "[time][thread][module][error][file:line] what happened"
+                what = re.sub(r"^(\[[^\]]*\])+\s*", "", line)
+                after = [x for x in lines[i + 1:i + 4]
+                         if not x.startswith("[")]
+                return " ".join([what, *after])[:600]
+        return lines[-1][:400] if lines else ""
 
     def start(self, log_path: str = "ovms.log",
               pid_path: str = DEFAULT_PID_PATH) -> None:

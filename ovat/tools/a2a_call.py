@@ -18,7 +18,8 @@ import math
 import re
 
 from ovat.a2a.protocol import PeerError, RemoteCard, TaskState
-from ovat.agent.events import CURRENT_CALL_ID, REMOTE_STATUS
+from ovat.agent.events import (CURRENT_CALL_ID, REMOTE_STATUS, SUBAGENT_EVENT,
+                               TOOL_ENDED, TOOL_STARTED)
 from ovat.agent.permissions import is_loopback
 
 SCHEMA = {
@@ -42,6 +43,8 @@ SCHEMA = {
     },
 }
 
+# What a remote tool may be called on a card here.
+_TOOL_NAME = re.compile(r"[\w.:/-]{1,64}")
 # Every schema is resent on every turn, so the card's text is capped.
 MAX_DESCRIPTION = 600
 # A reply longer than this is cut, so one remote agent cannot fill the
@@ -109,6 +112,29 @@ def _confirmation(reply) -> tuple[str, str, dict] | None:
             args if isinstance(args, dict) else {})
 
 
+def remote_tool_event(meta) -> dict | None:
+    """The tool event another OVAT sends beside a progress line, checked: it
+    comes from a machine this one does not control, and ends up on a card.
+    None for anything else (another kind of agent sends only text)."""
+    event = meta.get("ovat") if isinstance(meta, dict) else None
+    if not isinstance(event, dict) or event.get("type") not in (
+            TOOL_STARTED, TOOL_ENDED):
+        return None
+    call_id, name = event.get("call_id"), event.get("name")
+    if not (isinstance(call_id, str) and 0 < len(call_id) <= 64
+            and isinstance(name, str) and _TOOL_NAME.fullmatch(name)):
+        return None
+    out = {"type": event["type"], "call_id": call_id, "name": name}
+    if event["type"] == TOOL_STARTED:
+        return {**out, "kind": "builtin", "arguments": {}}
+    status = event.get("status")
+    out["status"] = status if status in ("ok", "error", "denied") else "error"
+    seconds = event.get("duration_s")
+    out["duration_s"] = (float(seconds) if isinstance(seconds, (int, float))
+                         and math.isfinite(seconds) and seconds >= 0 else 0.0)
+    return out
+
+
 def a2a_call_impl(message: str, peer, name: str, url: str, bus=None,
                   token_env: str | None = None,
                   token_missing: bool = False,
@@ -145,6 +171,11 @@ def a2a_call_impl(message: str, peer, name: str, url: str, bus=None,
             kwargs = {"call_id": call_id} if call_id else {}
             bus.emit(REMOTE_STATUS, agent=name, state="working", text=text,
                      metadata=meta or {}, **kwargs)
+            event = remote_tool_event(meta) if call_id else None
+            if event is not None:
+                # A card in the remote agent's tab, like a local child's.
+                bus.emit(SUBAGENT_EVENT, call_id=call_id, agent=name,
+                         event=event)
 
     try:
         reply = peer.send(message, metadata, on_status, stop=stop)

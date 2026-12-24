@@ -36,6 +36,7 @@ from textual.css.query import NoMatches
 from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import Static
+from textual.widgets.markdown import MarkdownBlock
 
 from ovat.agentic import session as s
 from ovat.cli.theme import OVAT_THEME
@@ -43,6 +44,7 @@ from ovat.tui import agent_completion, agent_text
 from ovat.tui.agent_commands import OvatCommandRegistry
 from ovat.tui.server import OvatServerHandle, start_ovat_app_server
 from ovat.tui.vibe.app_server import AppServerSession
+from ovat.tui.vibe.app_server.models import PublicMessageEntry
 from ovat.tui.vibe.app_server.protocol import AppServerResponseError
 from ovat.tui.vibe.app_server.events import (AppServerEvent, ServerError,
                                              ServerWarning)
@@ -54,13 +56,18 @@ from ovat.tui.vibe.cli.textual_ui.app import (BottomApp, StartupOptions,
                                               _run_app_with_cleanup)
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input import ChatInputContainer
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.completion_popup import CompletionPopup
+from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.text_area import ChatTextArea
 from ovat.tui.vibe.cli.textual_ui.count_format import format_count_markdown
 from ovat.tui.vibe.cli.textual_ui.widgets.messages import (
-    ErrorMessage, SlashCommandMessage, UserCommandMessage, WarningMessage)
+    AssistantMessage, ErrorMessage, SlashCommandMessage, UserCommandMessage,
+    UserMessage, WarningMessage)
+from ovat.tui.vibe.cli.textual_ui.widgets.tools import (ToolCallMessage,
+                                                        ToolGroup)
 from ovat.tui.vibe.cli.textual_ui.word_selection import WordSelectScreen
 from ovat.tui.vibe.cli.textual_ui.widgets.theme_picker import (
     ThemePickerApp, sorted_theme_names)
 from ovat.tui.vibe.config_values import AUTO_THEME
+from ovat.tui.waiting import WaitingInputs
 from ovat.tui.widgets.banner import Banner as OvatBanner
 
 VIBE_APP_FILE = vibe_app.__file__
@@ -123,7 +130,7 @@ class HardwareReading(Message):
         self.reading = reading
 
 
-class OvatAgentApp(VibeApp):
+class OvatAgentApp(WaitingInputs, VibeApp):
     TITLE = "OVAT agent"
 
     def copy_to_clipboard(self, text: str) -> None:
@@ -144,6 +151,8 @@ class OvatAgentApp(VibeApp):
         width: 1fr; height: auto; margin: 0 1 0 1; text-align: right;
         background: transparent; color: $text-muted;
     }
+    #messages .found { background: $primary 30%; }
+    #waiting-line { height: 1; padding: 0 1; color: $text-muted; }
     """
 
     # Shift+Up/Down scroll the transcript, but not as priority bindings
@@ -155,6 +164,14 @@ class OvatAgentApp(VibeApp):
         # but some terminal apps swallow it over SSH, so the same action also
         # lives on Ctrl+T, a key nothing here uses.
         Binding("ctrl+t", "toggle_tool", "Toggle Tool", show=False),
+        # Paging the conversation from the prompt. Priority, because the
+        # prompt has cursor keys of the same names; check_action hands them
+        # back to every picker, page, search box and open completion list.
+        Binding("pageup", "page_chat(-1)", show=False, priority=True),
+        Binding("pagedown", "page_chat(1)", show=False, priority=True),
+        Binding("ctrl+home", "chat_edge(-1)", show=False, priority=True),
+        Binding("ctrl+end", "chat_edge(1)", show=False, priority=True),
+        Binding("ctrl+f", "find_text", show=False, priority=True),
     ]
 
     def __init__(self, session: AppServerSession, handle: OvatServerHandle, *,
@@ -181,6 +198,9 @@ class OvatAgentApp(VibeApp):
         self._hw_sampling = False
         self._reading: dict = {}
         self._unsubscribe = None
+        self._history_turn = asyncio.Lock()
+        self._drawn = asyncio.Event()      # clear: a turn is being drawn
+        self._drawn.set()
 
     # ---- the pieces the copied app asks its subclass for ----------------------
 
@@ -204,6 +224,9 @@ class OvatAgentApp(VibeApp):
 
     # ---- start, hardware, the bottom bar --------------------------------------
 
+    # /btw: (the conversation it belongs to, its questions and answers)
+    _btw_thread: tuple[str | None, list[tuple[str, str]]] = (None, [])
+
     def on_mount(self) -> None:
         bar = self.query_one("#bottom-bar")
         bar.mount(Static("", id="agent-facts"),
@@ -216,9 +239,55 @@ class OvatAgentApp(VibeApp):
             self._hardware = self._hardware_choice
         if self._hardware is not None:
             self.set_interval(HARDWARE_EVERY_S, self._sample_hardware)
+        self._start_waiting()
         self._update_bar()
         agent_completion.offer_subagents(
             self.query_one(ChatInputContainer), self._subagent_names)
+
+    # ---- stopping a subagent ---------------------------------------------------
+    # The copied client could not stop one: Ctrl+C in a subagent's view showed a
+    # read-only notice, and a second press quit the whole TUI. A delegated child
+    # runs under the parent's call, so it is stopped through the session.
+
+    def _stop_child(self, session_id: str) -> bool:
+        stopper = getattr(self._agent, "cancel_subagent", None)
+        call_id = session_id.removeprefix("child-")
+        if callable(stopper) and stopper(call_id):
+            self.notify("Stopping the subagent.", severity="information")
+            return True
+        return False
+
+    def on_subagent_list_stop_requested(self, event: Message) -> None:
+        event.stop()
+        if not self._stop_child(event.session_id):
+            self.notify("That subagent is not running.", severity="warning")
+
+    def action_interrupt_or_quit(self) -> None:
+        viewed = self._viewed_subagent_id
+        if viewed is not None:
+            # Stop the child being viewed, or, when it has ended, go back.
+            if not self._stop_child(viewed):
+                self._show_main_chat()
+            return
+        typed = self._get_chat_input()
+        if typed is not None and not typed.value and self._drop_last_waiting():
+            return
+        super().action_interrupt_or_quit()
+
+    def _compacting(self) -> bool:
+        return (self.event_handler is not None
+                and self.event_handler.current_compact is not None)
+
+    async def _interrupt_turn(self) -> None:
+        """Esc during /compact. The copied app only stops listening: it says
+        "interrupted" while the server goes on and rewrites the memory. Here
+        the summary is really stopped, and its own line says how it ended."""
+        task = self._agent_task
+        if self._compacting() and task is not None:
+            self._hold_waiting()
+            self._agent.cancel()
+            await asyncio.wait({task}, timeout=5)
+        await super()._interrupt_turn()
 
     def _subagent_names(self) -> list[tuple[str, str]]:
         return [(x["name"], x.get("description") or "subagent")
@@ -259,8 +328,12 @@ class OvatAgentApp(VibeApp):
             return
         agent = self._agent
         bar.update(agent_text.facts_text(
-            agent.info or {}, agent.totals, bool(agent.serving),
-            self._reading))
+            agent.info or {}, agent.context, bool(agent.serving),
+            self._reading, listening=bool(agent.listening)))
+
+    def _refresh_context_progress(self) -> None:
+        super()._refresh_context_progress()      # after /compact, /resume ...
+        self._update_bar()
 
     def _on_agent_report(self, event: object) -> None:
         """A report from the agent session, heard through the server's
@@ -268,6 +341,8 @@ class OvatAgentApp(VibeApp):
         if not self.is_running:
             return
         name = type(event).__name__
+        if name == "TurnDone" and event.cancelled:
+            self._hold_waiting()
         if name in ("Ready", "BuildFailed"):
             self._refresh_banner()
         if name in ("Ready", "BuildFailed", "TurnDone", "Notice"):
@@ -305,7 +380,40 @@ class OvatAgentApp(VibeApp):
             await self._note(f"No command `{word}`.{hint} `/help` lists them.",
                              "warn")
             return
+        await self._wait_until_drawn()
+        if self._wait_in_line(value):
+            return
         await super()._dispatch_submitted_value(raw_value)
+
+    # ---- the next question goes under the last answer --------------------------
+    # The client knows a turn is over as soon as the server says so; the answer
+    # is drawn a moment later, by the task that handles the events. A question
+    # sent in between went on screen first, and the answer landed under it.
+
+    async def _begin_unsolicited_turn(self) -> None:
+        self._drawn.clear()
+        await super()._begin_unsolicited_turn()
+
+    async def _complete_unsolicited_turn(self, event) -> None:
+        try:
+            await super()._complete_unsolicited_turn(event)
+        finally:
+            self._drawn.set()
+
+    def _reset_ui_state(self) -> None:
+        self._drawn.set()                  # another conversation
+        super()._reset_ui_state()
+
+    def _is_busy(self) -> bool:
+        return super()._is_busy() or not self._drawn.is_set()
+
+    async def _wait_until_drawn(self) -> None:
+        if super()._is_busy() or self._drawn.is_set():
+            return                         # it queues, or there is no answer
+        try:
+            await asyncio.wait_for(self._drawn.wait(), timeout=5)
+        except (TimeoutError, asyncio.TimeoutError):
+            self._drawn.set()              # never lose what was typed
 
     # ---- what the server says: in the transcript, not in toasts ---------------
 
@@ -376,7 +484,172 @@ class OvatAgentApp(VibeApp):
         it and leave the page on screen."""
         if action == "interrupt" and len(self.screen_stack) > 1:
             return False
+        if action == "find_text":
+            return len(self.screen_stack) == 1
+        if action in ("page_chat", "chat_edge"):
+            return self._prompt_has_the_keys()
         return super().check_action(action, parameters)
+
+    def _prompt_has_the_keys(self) -> bool:
+        return (len(self.screen_stack) == 1
+                and isinstance(self.focused, ChatTextArea)
+                and not any(p.display for p in self.query(CompletionPopup)))
+
+    def action_page_chat(self, direction: int) -> None:
+        chat = self._chat_widget
+        # Two lines of overlap, so the eye finds its place again.
+        step = max(1, chat.scrollable_content_region.height - 2)
+        target = chat.scroll_target_y + direction * step
+        if target >= chat.max_scroll_y:
+            chat.anchor()             # back at the bottom: follow new text
+        else:
+            chat.scroll_to(y=max(0, target), animate=False)
+
+    def action_chat_edge(self, direction: int) -> None:
+        if direction > 0:
+            self._chat_widget.anchor()
+        else:
+            self._chat_widget.scroll_to(y=0, animate=False)
+
+    # ---- the start of a long conversation --------------------------------------
+    # The screen keeps the newest messages mounted and drops the rest. The
+    # copied client offered "load more" only for a conversation it had
+    # resumed: in a live one the beginning was simply gone. It also counted
+    # widgets to guess where the mounted part starts; a user message knows
+    # its entry, so here that is looked up.
+    #
+    # The three methods below change the mounted part and the list of what is
+    # missing, with awaits in between, and run from different tasks. Mixed
+    # together they mounted a page twice, or mounted it next to a "load more"
+    # row the prune had just taken away. So they take turns. None of them
+    # calls another.
+
+    async def _try_prune(self) -> None:
+        async with self._history_turn:
+            before = len(self._messages_area.children)
+            await super()._try_prune()
+            if len(self._messages_area.children) < before:
+                await self._offer_what_was_dropped()
+
+    async def _refresh_windowing_from_history(self) -> None:
+        async with self._history_turn:
+            if self._load_more.widget is None:
+                return
+            if (self._picker.previewing
+                    or not await self._offer_what_was_dropped()):
+                await super()._refresh_windowing_from_history()
+
+    async def on_history_load_more_requested(self, event) -> None:
+        async with self._history_turn:
+            await super().on_history_load_more_requested(event)
+
+    async def _offer_what_was_dropped(self) -> bool:
+        """Only with `_history_turn` held."""
+        area = self._messages_area
+        history = self.app_server.history
+        place = {entry.id: i for i, entry in enumerate(history)}
+        children = list(area.children)
+        first = next((i for i, w in enumerate(children)
+                      if isinstance(w, UserMessage)
+                      and w.history_entry_id in place), None)
+        if first is None:
+            return False
+        # The rest of a turn whose question is gone goes with it, so the
+        # mounted part starts at a question.
+        rest = [w for w in children[:first] if w is not self._load_more.widget
+                and w.id != "load-more"]
+        if rest:
+            await area.remove_children(rest)
+        start = place[children[first].history_entry_id]
+        self._windowing.set_backfill(history[:start])
+        await self._load_more.set_visible(
+            area, visible=self._has_older_history,
+            remaining=self._history_backfill_remaining)
+        return True
+
+    # ---- /find -----------------------------------------------------------------
+
+    def action_find_text(self) -> None:
+        self._open_find("")
+
+    async def _cmd_find(self, cmd_args: str = "", **kwargs: Any) -> None:
+        self._open_find(cmd_args.strip())
+
+    def _open_find(self, needle: str) -> None:
+        from ovat.tui.find_screen import FindScreen
+
+        def chosen(result) -> None:
+            if result is not None:
+                self.run_worker(self._jump_to(*result), exclusive=True,
+                                group="find")
+        self.push_screen(FindScreen(self._handle.history, needle), chosen)
+
+    async def _jump_to(self, entry, needle: str) -> None:
+        """Bring the entry on screen, loading older pages until it is there."""
+        if self._viewed_subagent_id is not None:
+            self._show_main_chat()
+        widget = self._widget_of(entry)
+        for _ in range(500):
+            if widget is not None or not self._has_older_history:
+                break
+            await self.on_history_load_more_requested(None)
+            widget = self._widget_of(entry)
+        if widget is None:
+            await self._note("That part of the conversation is not on screen "
+                             "any more.", "warn")
+            return
+        group = next((a for a in widget.ancestors
+                      if isinstance(a, ToolGroup)), None)
+        if group is not None:
+            group.set_collapsed(False)
+        # The block with the words, not the top of a long answer.
+        wanted = needle.casefold()
+        target = next((b for b in widget.query(MarkdownBlock)
+                       if wanted in str(b.render()).casefold()), widget)
+        self._chat_widget.release_anchor()
+        self.call_after_refresh(self._chat_widget.scroll_to_widget, target,
+                                animate=False, top=True)
+        target.add_class("found")
+        self.set_timer(2.0, lambda: target.remove_class("found"))
+
+    def _widget_of(self, entry):
+        """The mounted widget of a history entry, or None."""
+        if isinstance(entry, PublicMessageEntry) and entry.role != "user":
+            # A streamed answer's widget does not know its entry. The same
+            # words can be there twice ("ok"), so it is counted from the end.
+            text = entry.text.strip()
+            history = self._handle.history
+            ids = [e.id for e in history]
+            later = history[ids.index(entry.id) + 1:] if entry.id in ids else []
+            after = sum(1 for e in later if isinstance(e, PublicMessageEntry)
+                        and e.role == entry.role and e.text.strip() == text)
+            same = [w for w in self._messages_area.query(AssistantMessage)
+                    if w.get_content().strip() == text]
+            return same[-1 - after] if len(same) > after else None
+        for widget in self._messages_area.query(UserMessage):
+            if widget.history_entry_id == entry.id:
+                return widget
+        for widget in self._messages_area.query(ToolCallMessage):
+            if widget._entry.id == entry.id:
+                return widget
+        return None
+
+    # ---- /btw ------------------------------------------------------------------
+
+    async def _cmd_btw(self, cmd_args: str = "", **kwargs: Any) -> None:
+        from ovat.tui.btw_screen import BtwScreen
+        from ovat.tui.find_screen import text_of
+
+        def said() -> list[tuple[str, str]]:
+            return [text_of(entry) for entry in self._handle.history]
+        # The thread is kept for this conversation: /btw again goes on.
+        session_id = self.app_server.session_id
+        if self._btw_thread[0] != session_id:
+            self._btw_thread = (session_id, [])
+        self.push_screen(BtwScreen(
+            said, self._btw_thread[1],
+            lambda *args: self._agent.ask_aside(*args), cmd_args.strip()),
+            lambda _: self._update_bar())
 
     # ---- keys of the copied app whose server side OVAT does not have ---------
     #
@@ -410,13 +683,16 @@ class OvatAgentApp(VibeApp):
         if info.get("model"):
             lines.append(f"- **Model**: {info['model']} on "
                          f"{info.get('device')}, {info.get('engine')} engine")
+        size, counted = self._agent.context
         lines += [
+            "- **Context (this conversation)**: "
+            f"{'' if counted else 'about '}{format_count_markdown(size)}",
             f"- **Turns**: {format_count_markdown(stats.steps)}",
-            "- **Session Prompt Tokens**: "
+            "- **Prompt Tokens Used** (since OVAT started): "
             f"{format_count_markdown(stats.session_prompt_tokens)}",
-            "- **Session Completion Tokens**: "
+            "- **Completion Tokens Used**: "
             f"{format_count_markdown(stats.session_completion_tokens)}",
-            "- **Session Total Tokens**: "
+            "- **Total Tokens Used**: "
             f"{format_count_markdown(stats.session_total_llm_tokens)}",
             "- **Last Turn Tokens**: "
             f"{format_count_markdown(stats.last_turn_total_tokens)}"]
@@ -456,11 +732,20 @@ class OvatAgentApp(VibeApp):
         await self._handle_user_message(f"@{name} {task}")
 
     async def _cmd_serve(self, cmd_args: str = "", **kwargs: Any) -> None:
-        if cmd_args.strip() == "stop":
-            self._agent.stop_server()
-            await self._note("Stopping the A2A server.")
-        else:
+        word = cmd_args.strip().lower()
+        if word == "stop":
+            if self._agent.serving:
+                self._agent.stop_server()
+                await self._note("Stopping the A2A server.")
+            else:
+                await self._note("The A2A server is not running.")
+        elif word in ("", "start"):
             self._agent.start_server()
+        else:
+            await self._note(
+                f"`/serve {cmd_args.strip()}` is not a command. Use `/serve` "
+                f"to start the A2A server and `/serve stop` to stop it.",
+                "warn")
         self.set_timer(1.0, self._update_bar)
 
     async def _cmd_engine(self, cmd_args: str = "", **kwargs: Any) -> None:

@@ -309,6 +309,58 @@ def test_call_tool_surfaces_is_error_with_error_prefix(server, monkeypatch):
     assert out == "Error: rate limit exceeded"
 
 
+def test_a_tool_call_that_takes_too_long_says_so_and_is_given_up_on(
+        server, monkeypatch):
+    """It returned "Error: MCP tool 'x' failed: " with nothing after the
+    colon, and the call kept running on the server's thread."""
+    import asyncio
+
+    cancelled = []
+
+    async def slow_call(name, args):
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.append(name)
+            raise
+
+    monkeypatch.setattr(server._session, "call_tool", slow_call)
+    out = server.call_tool("search_docs", {"query": "x"}, timeout=0.3)
+    assert out.startswith("Error: MCP tool 'search_docs' did not answer "
+                          "within 0.3 s")
+    assert "call_timeout" in out
+    deadline = time.monotonic() + 5
+    while not cancelled and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert cancelled == ["search_docs"]
+
+
+def test_the_workflows_call_timeout_reaches_the_tool_call():
+    from ovat.agent.factory import _make_mcp_caller
+
+    seen = []
+
+    class Fake:
+        def call_tool(self, name, args, **kw):
+            seen.append(kw)
+            return "ok"
+
+    _make_mcp_caller(Fake(), "t")()
+    _make_mcp_caller(Fake(), "t", 600.0)()
+    assert seen == [{}, {"timeout": 600.0}]
+
+
+def test_call_timeout_belongs_to_mcp_tools_only():
+    import pytest
+    from ovat.config.workflow import WorkflowConfig
+    WorkflowConfig(model={"name": "m"}, tools=[
+        {"name": "x", "type": "mcp_stdio", "command": ["c"],
+         "call_timeout": 600}])
+    with pytest.raises(ValueError, match="call_timeout only applies"):
+        WorkflowConfig(model={"name": "m"}, tools=[
+            {"name": "search_docs", "call_timeout": 5}])
+
+
 _CRASH_ONCE_SERVER = '''
 import os, pathlib, sys
 from fastmcp import FastMCP

@@ -19,6 +19,14 @@ def sum_known(values):
     return sum(known) if known else None
 
 
+def context_after(calls) -> int | None:
+    """How big the conversation is after a run: what the LAST model call read
+    plus what it wrote. Not the sum over the calls: each one reads the whole
+    conversation again. None when no call reported its prompt."""
+    known = [(p, c) for p, c in calls if p is not None]
+    return known[-1][0] + (known[-1][1] or 0) if known else None
+
+
 def framework_trace(engine: str, calls: list | None, tool_calls: int | None,
                     failed: bool, started: float) -> dict:
     """A last_trace in the native loop's shape, from what a framework kept.
@@ -32,7 +40,8 @@ def framework_trace(engine: str, calls: list | None, tool_calls: int | None,
         calls, turns = [], None
     else:
         turns = len(calls)
-    return {"engine": engine, "totals": {
+    return {"engine": engine, "context_tokens": context_after(calls),
+            "totals": {
         "turns": turns,
         "latency_s": round(time.monotonic() - started, 3),
         "prompt_tokens": sum_known(p for p, _ in calls),

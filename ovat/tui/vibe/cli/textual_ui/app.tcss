@@ -170,7 +170,8 @@ TextArea > .text-area--cursor {
     display: none;
     width: 100%;
     height: auto;
-    max-height: 7;
+    /* OVAT: small at rest, so finished children do not take the screen */
+    max-height: 4;
     padding: 0 1;
     color: $foreground;
     border: none;
@@ -197,6 +198,7 @@ TextArea > .text-area--cursor {
 
 #subagent-list:focus {
     border: none;
+    max-height: 12;
 }
 
 #subagent-list.subagent-view:focus {
@@ -404,18 +406,6 @@ Markdown {
         .user-message-separator {
             display: none;
         }
-        .user-message-wrapper {
-            margin-top: 0;
-        }
-    }
-
-    &.no-separator .user-message-separator {
-        display: none;
-    }
-
-    &.follows-user {
-        margin-top: 0;
-
         .user-message-wrapper {
             margin-top: 0;
         }

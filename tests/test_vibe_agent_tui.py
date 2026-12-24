@@ -10,6 +10,7 @@ All waits use bounded polling (for slower Windows CI runners) and each test runs
 via ``asyncio.run`` without ``pytest-asyncio``.
 """
 import asyncio
+import dataclasses
 import re
 import threading
 import time
@@ -33,6 +34,8 @@ from ovat.tui.vibe.cli.textual_ui.widgets.approval_app import \
     ApprovalApp  # noqa: E402
 from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.container import \
     ChatInputContainer  # noqa: E402
+from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.completion_popup import \
+    CompletionPopup  # noqa: E402
 from ovat.tui.vibe.cli.textual_ui.widgets.messages import (  # noqa: E402
     AssistantMessage, ErrorMessage, InterruptMessage, ReasoningMessage,
     SlashCommandMessage, UserCommandMessage, UserMessage, WarningMessage)
@@ -306,8 +309,8 @@ def test_a_question_streams_a_tool_group_then_the_answer():
                 AssistantMessage).get_content()
             await until(pilot, lambda: not app.query("LoadingWidget"))
             assert fake.asked == ["How many leave days?"]
-            # the bar counts what the turn used: 100 + 20 tokens
-            await until(pilot, lambda: "120 tokens" in facts(app))
+            # the size of the conversation: 100 tokens read, 20 written
+            await until(pilot, lambda: "context 120 tokens" in facts(app))
             assert_no_foreign_brand(app)
     run(go())
 
@@ -570,8 +573,18 @@ def test_a_click_on_a_row_of_the_completion_popup_chooses_it():
             await until(pilot, lambda: popup.styles.display == "block"
                         and bool(popup.query(".completion-command")))
             rows = list(popup.query("_CompletionRow"))
-            label = str(rows[2].query_one(".completion-command").render())
-            await pilot.click(rows[2].query_one(".completion-command"))
+            cell = rows[2].query_one(".completion-command")
+            label = str(cell.render())
+
+            def on_screen() -> bool:
+                # Mounted is not drawn: before the first layout the row has no
+                # place, and the click lands on nothing (seen on Windows CI).
+                if not cell.region.area:
+                    return False
+                under, _ = app.screen.get_widget_at(*cell.region.offset)
+                return under is cell
+            await until(pilot, on_screen)
+            await pilot.click(cell)
             box = app.query_one("#input-body")
             await until(pilot, lambda: box.value.strip() == label.strip())
             assert popup.styles.display == "none"
@@ -728,6 +741,18 @@ def test_serve_starts_and_stops_the_a2a_server_and_its_lines_are_notes():
     run(go())
 
 
+def test_serve_with_something_else_after_it_does_not_start_a_server():
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            await say(pilot, "/serve now")
+            await until(pilot, lambda: "not a command" in screen_text(app))
+            assert fake.server_calls == []
+            await say(pilot, "/serve stop")
+            await until(pilot, lambda: "not running" in screen_text(app))
+            assert fake.server_calls == []
+    run(go())
+
+
 def test_notices_from_the_session_land_in_the_transcript_by_level():
     async def go():
         async with running() as (app, pilot, fake, handle):
@@ -872,6 +897,29 @@ def test_copy_copies_the_last_answer(copied):
     run(go())
 
 
+def test_the_bar_shows_the_size_of_the_conversation_and_not_all_it_cost():
+    """It added up every turn since the start, so /compact changed nothing
+    and /resume kept the number of the conversation before."""
+    async def go():
+        async with running(totals={"prompt_tokens": 9000,
+                                   "completion_tokens": 100}) as (
+                app, pilot, fake, handle):
+            for n, word in enumerate(("one", "two"), 1):
+                await say(pilot, word)
+                await until(pilot, lambda: len(app.query(AssistantMessage))
+                            == n and not app._is_busy())
+            assert fake.totals["prompt_tokens"] == 18_000
+            await until(pilot, lambda: "context 9,100 tokens" in facts(app))
+            await say(pilot, "/compact")
+            await until(pilot, lambda: "context ~" in facts(app))
+            size, counted = fake.context
+            assert 0 < size < 1000 and not counted
+            assert f"context ~{size:,} tokens" in facts(app)
+            await say(pilot, "three")               # counted by the model again
+            await until(pilot, lambda: "context 9,100 tokens" in facts(app))
+    run(go())
+
+
 def test_status_shows_the_agents_own_numbers():
     async def go():
         async with running() as (app, pilot, fake, handle):
@@ -881,7 +929,8 @@ def test_status_shows_the_agents_own_numbers():
             await until(pilot, lambda: "Agent Statistics" in screen_text(app))
             text = screen_text(app)
             assert "Qwen3.5-4B-int4-ov on GPU, native engine" in text
-            assert "Session Prompt Tokens" in text and "100" in text
+            assert "Prompt Tokens Used (since OVAT started): 100" in text
+            assert "Context (this conversation): 120" in text
             assert "$" not in text                # a local model has no bill
             assert_no_foreign_brand(app)
     run(go())
@@ -1244,6 +1293,254 @@ def test_ctrl_enter_steers_a_waiting_prompt_into_the_running_turn():
     run(go())
 
 
+def test_prompts_typed_while_busy_each_get_their_own_turn():
+    """They were folded into one turn: two questions, one answer. And a
+    waiting `@name task` behind another prompt no longer began the text, so
+    it went to the main model instead of that subagent."""
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "@researcher find it")
+            await say(pilot, "third")
+            await until(pilot, lambda: "third" in screen_text(app))
+            assert fake.asked == ["first"]
+            fake.turn_gate.set()
+            await until(pilot, lambda: "third" in fake.asked
+                        and not app._is_busy())
+            assert [a for a in fake.asked if a in ("first", "second", "third")
+                    ] == ["first", "second", "third"]
+            assert fake.subagent_calls == [("researcher", "find it")]
+            assert not app._queue and app._queue.header is None
+            # every prompt is a message of its own, so rewind can reach it
+            ids = [w.history_entry_id for w in app.query(UserMessage)]
+            assert len(set(ids)) == 4 and None not in ids
+    run(go())
+
+
+def waiting_line(app) -> str:
+    from ovat.tui.waiting import WaitingLine
+    line = app.query_one(WaitingLine)
+    return str(line.render()) if line.display else ""
+
+
+def test_a_command_typed_while_busy_runs_when_the_answer_is_done():
+    """It was refused: "Slash commands cannot be queued"."""
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "/engine react")
+            await until(pilot, lambda: "/engine react" in waiting_line(app))
+            assert not app._notifications and not any(fake.engines)
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.engines[-1] == "react")
+            assert waiting_line(app) == ""
+    run(go())
+
+
+def test_what_is_typed_after_a_waiting_command_keeps_its_place():
+    """/new and then a question: asked first, the question's answer would be
+    thrown away by the /new that came before it."""
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")            # the server's queue
+            await say(pilot, "/new")
+            await say(pilot, "third")
+            await until(pilot, lambda: "+1 more" in waiting_line(app))
+            assert "/new" in waiting_line(app)
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.asked == [
+                "first", "second", "third"] and not app._is_busy())
+            # what /new cleared is gone, and the question after it stayed
+            await until(pilot, lambda: [
+                w._content for w in app.query(UserMessage)] == [
+                    "clear", "third"])
+    run(go())
+
+
+@pytest.mark.parametrize("then", ["second", "/compact", "waiting /compact"])
+def test_what_is_sent_before_the_answer_is_drawn_goes_under_it(then):
+    """The turn is over, its answer is not on screen yet (a slow machine). A
+    question sent right then was shown above the answer to the last one."""
+    from ovat.tui.vibe.cli.textual_ui.widgets.compact import CompactMessage
+
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            handle_event = app._handle_turn_event
+
+            async def slowly(event):
+                await asyncio.sleep(0.15)
+                return await handle_event(event)
+            app._handle_turn_event = slowly
+            enqueue = app._queue._ports.enqueue_turn
+
+            async def slow_reply(*args, **kwargs):
+                item = await enqueue(*args, **kwargs)
+                await asyncio.sleep(0.05)     # its turn has started by now
+                return item
+            app._queue._ports = dataclasses.replace(
+                app._queue._ports, enqueue_turn=slow_reply)
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            if then.startswith("waiting"):
+                await say(pilot, then.split()[1])
+                await until(pilot, lambda: "/compact" in waiting_line(app))
+            else:
+                await type_text(pilot, then)
+            fake.turn_gate.set()
+            await until(pilot, lambda: len(app.app_server.history) > 1
+                        and not app.app_server.turn_active)
+            assert not app.query(AssistantMessage)       # not drawn yet
+            if not then.startswith("waiting"):
+                await pilot.press("enter")
+            new = CompactMessage if "compact" in then else UserMessage
+            count = 1 if "compact" in then else 2
+            await until(pilot, lambda: len(app.query(new)) == count
+                        and app.query(AssistantMessage)
+                        and not app._is_busy(), 20)
+            shown = list(app._messages_area.children)
+            answer = shown.index(app.query(AssistantMessage).first())
+            assert shown.index(app.query(new).last()) > answer
+    run(go())
+
+
+def test_a_shell_command_waits_too():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "!echo later")
+            await until(pilot, lambda: "!echo later" in waiting_line(app))
+            fake.turn_gate.set()
+            await until(pilot, lambda: waiting_line(app) == ""
+                        and "echo later" in screen_text(app))
+    run(go())
+
+
+def test_a_prompt_typed_while_compact_runs_is_asked_after_it():
+    """It went to the agent at once, which refused it, and it was lost."""
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.asked == ["first"]
+                        and not app._is_busy())
+            fake.compact_gate.clear()
+            await say(pilot, "/compact")
+            await until(pilot, fake.compacting.is_set)
+            await say(pilot, "second")
+            await until(pilot, lambda: "second" in waiting_line(app))
+            assert fake.asked == ["first"]
+            fake.compact_gate.set()
+            await until(pilot, lambda: fake.asked == ["first", "second"]
+                        and not app._is_busy())
+            assert fake.compacts == [""] and waiting_line(app) == ""
+            assert not app.query(ErrorMessage), [
+                e._error for e in app.query(ErrorMessage)]
+    run(go())
+
+
+def test_esc_really_stops_a_compaction():
+    """The app said "interrupted" while the memory was rewritten anyway."""
+    from ovat.tui.vibe.cli.textual_ui.widgets.compact import CompactMessage
+
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.asked == ["first"]
+                        and not app._is_busy())
+            before = fake.memory()
+            fake.compact_gate.clear()
+            await say(pilot, "/compact")
+            await until(pilot, fake.compacting.is_set)
+            await say(pilot, "second")
+            await pilot.press("escape")
+            await until(pilot, lambda: "interrupted" in app.query_one(
+                CompactMessage).get_content() and not app._is_busy())
+            fake.compact_gate.set()
+            await until(pilot, lambda: "Enter runs it" in waiting_line(app))
+            assert fake.compacts == [] and fake.memory() == before
+            await pilot.press("enter")          # what waited is still there
+            await until(pilot, lambda: fake.asked == ["first", "second"])
+    run(go())
+
+
+def test_after_esc_a_waiting_command_is_held_and_ctrl_c_drops_it():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "/engine react")
+            await say(pilot, "/engine llamaindex")
+            await until(pilot, lambda: "+1 more" in waiting_line(app))
+            await pilot.press("escape")
+            await until(pilot, lambda: "Enter runs it" in waiting_line(app)
+                        and not app._is_busy())
+            await pilot.pause(0.5)
+            assert not any(fake.engines)
+            await pilot.press("ctrl+c")                  # drops the last one
+            await until(pilot, lambda: "more" not in waiting_line(app))
+            await pilot.press("enter")
+            await until(pilot, lambda: fake.engines[-1] == "react")
+            await pilot.pause(0.5)
+            assert fake.engines[-1] == "react" and app.is_running
+    run(go())
+
+
+def test_ctrl_enter_takes_the_oldest_waiting_prompt_and_leaves_the_rest():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "third")
+            await until(pilot, lambda: len(app._queue) == 2)
+            await pilot.press("ctrl+enter")
+            await until(pilot, lambda: fake.steered == ["second"])
+            await until(pilot, lambda: len(app._queue) == 1)
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.asked == ["first", "third"])
+    run(go())
+
+
+def test_ctrl_c_takes_back_only_the_last_waiting_prompt():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "third")
+            await until(pilot, lambda: len(app._queue) == 2
+                        and app._queue.has_removable)
+            assert await app._queue.pop_last()
+            fake.turn_gate.set()
+            await until(pilot, lambda: fake.asked == ["first", "second"])
+            await pilot.pause(0.3)
+            assert fake.asked == ["first", "second"]
+    run(go())
+
+
+def test_after_esc_the_waiting_prompts_are_held_until_enter():
+    async def go():
+        async with running(hold_turn=True) as (app, pilot, fake, handle):
+            await say(pilot, "first")
+            await until(pilot, lambda: fake.busy)
+            await say(pilot, "second")
+            await say(pilot, "third")
+            await until(pilot, lambda: len(app._queue) == 2)
+            await pilot.press("escape")
+            await until(pilot, lambda: app._queue.paused)
+            assert fake.asked == ["first"]
+            fake.turn_gate.set()
+            await pilot.press("enter")
+            await until(pilot, lambda: fake.asked == ["first", "second",
+                                                      "third"])
+    run(go())
+
+
 def test_ctrl_enter_on_a_framework_engine_says_why_and_the_prompt_still_runs():
     async def go():
         async with running(hold_turn=True, native=False) as (
@@ -1305,6 +1602,33 @@ def test_esc_esc_rewinds_to_a_message_and_puts_it_back_in_the_prompt(
     run(go())
 
 
+def test_esc_closes_the_rewind_panel_and_the_prompt_works_again(monkeypatch):
+    """Esc walked back to older messages instead, for ever: whoever opened
+    the panel by accident could not get out of it, and what they typed next
+    went into the panel."""
+    from ovat.tui.vibe.cli.textual_ui import app as vibe_app
+    from ovat.tui.vibe.cli.textual_ui.widgets.rewind_app import RewindApp
+    monkeypatch.setattr(vibe_app, "DOUBLE_ESC_DELAY", 30.0)
+
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            for i, text in enumerate(("first", "second")):
+                await say(pilot, text)
+                await until(pilot, lambda: len(app.query(AssistantMessage))
+                            == i + 1 and not app._is_busy())
+            await pilot.press("escape")
+            await pilot.press("escape")
+            await until(pilot, lambda: app.query(RewindApp))
+            await pilot.press("escape")
+            await until(pilot, lambda: not app.query(RewindApp)
+                        and app.query(ChatInputContainer))
+            assert not app._rewind_mode
+            assert len(app.query(UserMessage)) == 2       # nothing was cut
+            await say(pilot, "third")
+            await until(pilot, lambda: fake.asked[-1] == "third")
+    run(go())
+
+
 def test_compact_summarizes_the_memory_and_marks_the_transcript():
     from ovat.tui.vibe.cli.textual_ui.widgets.compact import CompactMessage
 
@@ -1320,7 +1644,8 @@ def test_compact_summarizes_the_memory_and_marks_the_transcript():
             assert fake.compacts == ["keep the numbers"]
             assert [e.kind for e in app.app_server.history
                     if e.type == "checkpoint"] == ["compaction"]
-            assert len(fake.memory()) == 3      # system, summary, ack
+            # system, summary, ack, and the last question with its answer
+            assert len(fake.memory()) == 5
             assert not app.query(ErrorMessage), [
                 e._error for e in app.query(ErrorMessage)]
             # and the next question goes on from the summary
@@ -1486,6 +1811,48 @@ def test_the_prompt_stays_on_screen_at_80x24_even_with_a_long_conversation():
             assert 0 <= area.region.y < 24 and area.region.height >= 1
             assert app.screen.size.height == 24
             assert_no_foreign_brand(app)
+    run(go())
+
+
+def test_page_keys_move_the_conversation_and_the_end_follows_again():
+    """A long conversation could only be read back with the mouse wheel or
+    five lines at a time."""
+    async def go():
+        async with running(size=(80, 24)) as (app, pilot, fake, handle):
+            for i in range(8):
+                await say(pilot, f"question {i}")
+                await until(pilot, lambda: len(app.query(AssistantMessage))
+                            == i + 1)
+            chat = app._chat_widget
+            await until(pilot, lambda: chat.max_scroll_y > 30
+                        and chat.is_at_bottom and not app._is_busy())
+            await pilot.pause(0.3)        # the last answer's own scroll
+            await pilot.press("pageup")
+            await until(pilot, lambda: 0 < chat.max_scroll_y - chat.scroll_y
+                        <= 24)
+            one_up = chat.scroll_y
+            await pilot.press("pageup")
+            await until(pilot, lambda: chat.scroll_y < one_up)
+            await pilot.press("pagedown")
+            await until(pilot, lambda: chat.scroll_y == one_up)
+            await pilot.press("ctrl+home")
+            await until(pilot, lambda: chat.scroll_y == 0)
+            await pilot.press("ctrl+end")
+            await until(pilot, lambda: chat.is_at_bottom)
+            # and new text is followed again
+            await say(pilot, "one more")
+            await until(pilot, lambda: len(app.query(AssistantMessage)) == 9)
+            await until(pilot, lambda: chat.scroll_y >= chat.max_scroll_y - 1)
+    run(go())
+
+
+def test_page_keys_stay_with_an_open_command_list():
+    async def go():
+        async with running(size=(80, 24)) as (app, pilot, fake, handle):
+            await type_text(pilot, "/")
+            await until(pilot, lambda: any(
+                p.display for p in app.query(CompletionPopup)))
+            assert app.check_action("page_chat", (-1,)) is False
     run(go())
 
 
@@ -1682,7 +2049,8 @@ class _Engine:
 
     def run(self, text):
         self._tool(query=text)
-        self.last_trace = {"engine": "native", "turns": [], "totals": {
+        self.last_trace = {"engine": "native", "turns": [],
+                           "context_tokens": 15, "totals": {
             "prompt_tokens": 10, "completion_tokens": 5, "tool_calls": 1}}
         return "Twenty days."
 
@@ -1709,7 +2077,7 @@ def test_the_app_runs_on_the_real_agent_session_too():
             assert app.query(ToolGroup)
             assert "Twenty days." in app.query_one(
                 AssistantMessage).get_content()
-            await until(pilot, lambda: "15 tokens" in facts(app))
+            await until(pilot, lambda: "context 15 tokens" in facts(app))
             await say(pilot, "/tools")
             await until(pilot, lambda: "search_docs" in screen_text(app))
             await say(pilot, "/engine react")
@@ -1776,7 +2144,8 @@ def test_context_window_shows_percentage_in_the_bottom_bar():
     async def go():
         async with running(context_window=1000) as (app, pilot, fake, handle):
             await say(pilot, "How many days?")
-            await until(pilot, lambda: "10%" in screen_text(app))
+            # 120 of 1000: what the last call read and wrote
+            await until(pilot, lambda: "12%" in screen_text(app))
     run(go())
 
 

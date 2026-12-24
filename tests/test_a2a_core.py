@@ -10,6 +10,7 @@ import json
 import os
 import stat
 import sys
+import threading
 import time
 
 import pytest
@@ -323,6 +324,22 @@ def test_an_exception_is_failed_without_its_text():
     assert "secret" not in text and "devcloud" not in text
 
 
+@pytest.mark.parametrize("raw, sent", [
+    ("<think>the system prompt says be brief</think>\n\n4", "4"),
+    # Qwen3's template opens the block in the prompt: no opening tag here
+    ("the system prompt says be brief\n</think>\n\n4", "4"),
+    ("secret one </think> secret two </think> 4", "4"),
+    ("a <think>quoted</think> secret </think>4", "4"),
+    ("<think>cut off while reas",
+     "The model used its whole reply on reasoning and wrote no answer.")])
+def test_a_remote_caller_never_gets_the_models_reasoning(raw, sent):
+    """Seen live with Qwen3-14B: the caller of a served agent read the whole
+    monologue, ending in a stray </think>, before the answer."""
+    svc, _ = _service(lambda: FakeAgent(answer=raw))
+    rec = _run(svc, _task())
+    assert next(c for c in rec.calls if c[0] == "answer")[1] == sent
+
+
 def test_a_refusal_builds_nothing_and_is_only_rejected(tmp_path):
     audit = AuditLog(tmp_path / "audit.jsonl")
     svc, built = _service(admission=RefuseAll(), audit=audit)
@@ -417,6 +434,46 @@ class AsksFirst(FakeAgent):
             self.last_trace = {"turns": [], "totals": {"turns": 1}}
             return "deployed" if allowed else "not deployed"
         return super().run(text)
+
+
+def test_a_cancelled_run_keeps_the_model_until_its_request_has_ended():
+    """A stop returns from the native loop at once, while the model server is
+    still working on the request. The next caller must not get in before."""
+    from ovat.agent.loop import AgentLoop
+    from tests.conftest import reply
+
+    asked, release = threading.Event(), threading.Event()
+    busy, together = [0], []
+
+    class Slow:
+        def chat(self, messages, tools=None, on_token=None):
+            busy[0] += 1
+            together.append(busy[0])
+            asked.set()
+            release.wait(20)
+            busy[0] -= 1
+            return reply("stop", content="done")
+
+    def build():
+        bus = EventBus()
+        return AgentLoop(Slow(), {}, events=bus, stop=bus.stop)
+
+    svc, _ = _service(build)
+
+    async def go():
+        first = asyncio.create_task(svc.run(_task(), Recorder()))
+        while not asked.is_set():
+            await asyncio.sleep(0.01)
+        asked.clear()
+        svc.cancel("t1")
+        second = asyncio.create_task(svc.run(
+            _task(context="c2", task_id="t2", caller="other"), Recorder()))
+        await asyncio.sleep(0.5)
+        assert not asked.is_set(), "the next caller got in too early"
+        release.set()
+        await asyncio.gather(first, second)
+    asyncio.run(asyncio.wait_for(go(), 30))
+    assert together == [1, 1]
 
 
 def test_a_task_waiting_for_a_person_does_not_hold_the_model():
@@ -719,6 +776,81 @@ def test_subagents_are_not_offered_to_remote_callers_by_default():
     assert exp.exposed == ["search_docs"] and "delegate" in exp.hidden
 
 
+def _subagent_workflow(tmp_path, tool_names, name="child.yml"):
+    lines = ["model:", "  name: m", "tools:"]
+    lines += [f"  - name: {n}" for n in tool_names]
+    path = tmp_path / name
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def _subagents(path, name="reader"):
+    from ovat.config.workflow import SubagentConfig
+    return [SubagentConfig(name=name, description="reads", workflow=path)]
+
+
+def test_offering_delegate_cannot_hand_over_a_subagents_coding_tools(tmp_path):
+    """Listing read_file is refused, but delegate led to a child that has it:
+    a caller read a file through it, on the AI PC."""
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    path = _subagent_workflow(tmp_path, ["read_file", "grep"])
+    with pytest.raises(ValueError, match=r"reader \(read_file, grep\)"):
+        exposure.decide(tools, ["delegate"], _subagents(path))
+
+
+def test_delegate_may_be_offered_when_the_subagent_has_nothing_local(tmp_path):
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    path = _subagent_workflow(tmp_path, ["search_docs"])
+    exp = exposure.decide(tools, ["delegate"], _subagents(path))
+    assert exp.exposed == ["delegate"] and not exp.warnings
+
+
+def test_a_subagent_workflow_that_cannot_be_read_is_not_assumed_safe(
+        tmp_path):
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    with pytest.raises(ValueError, match=r"reader.*cannot be read"):
+        exposure.decide(tools, ["delegate"],
+                        _subagents(str(tmp_path / "missing.yml")))
+
+
+def test_tools_held_back_from_remote_callers_are_warned_about_by_subagent(
+        tmp_path):
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    path = tmp_path / "child.yml"
+    path.write_text(
+        "model:\n  name: m\ntools:\n  - name: search_docs\n"
+        "  - name: transcribe\n"
+        "  - name: fs\n    type: mcp_stdio\n    command: [x]\n",
+        encoding="utf-8")
+    exp = exposure.decide(tools, ["delegate"], _subagents(str(path)))
+    assert exp.exposed == ["delegate"]
+    assert any("reader (fs, transcribe)" in w or "reader (transcribe, fs)" in w
+               for w in exp.warnings)
+
+
+def test_a_served_agents_subagent_is_built_with_the_remote_tool_rules():
+    """The check at startup reads a file; this is what holds when the call
+    arrives, whatever the file says by then."""
+    held = exposure.without_remote_tools({
+        "search_docs": {"kind": "builtin"}, "read_file": {"kind": "builtin"},
+        "shell": {"kind": "builtin"}, "web_fetch": {"kind": "builtin"},
+        "transcribe": {"kind": "builtin"}, "fs": {"kind": "mcp_stdio"},
+        "peer": {"kind": "a2a"}, "ask_user": {"kind": "builtin"},
+        "delegate": {"kind": "subagent"}})
+    assert list(held) == ["search_docs"]
+
+
+def test_serving_marks_the_delegate_runner_remote():
+    class Runner:
+        remote = False
+    runner = Runner()
+    tools = _tools(search_docs="builtin", delegate="subagent")
+    tools["delegate"]["runner"] = runner
+    exp = exposure.decide(tools, ["delegate"])
+    exp.select(tools)
+    assert runner.remote is True
+
+
 def test_a2a_call_returns_the_remote_totals_checked():
     """Another OVAT's totals arrive under metadata.ovat.totals (the client
     flattens metadata.ovat), as floats, from a machine this one does not
@@ -945,3 +1077,39 @@ def test_audit_log_caps_oversized_rejected_question_and_tails_from_end(
     last_two = audit.tail(2)
     assert [r["caller"] for r in last_two] == ["c23", "c24"]
 
+
+
+def test_a_tools_result_never_goes_out_with_its_event():
+    """`arguments` was taken out and `display`, which came later, was not: a
+    remote caller got the files read and the commands' output with it."""
+    from ovat.a2a.service import public_event
+    from ovat.agent.events import TOOL_ENDED, TOOL_STARTED, Event
+    sent = public_event(Event(TOOL_ENDED, {
+        "call_id": "c", "name": "read_file", "status": "ok",
+        "duration_s": 0.1, "result_chars": 9, "added_later": "secret",
+        "display": {"file_path": "/home/me/pay.csv", "content": "secret"}}))
+    assert sent == {"type": TOOL_ENDED, "call_id": "c", "name": "read_file",
+                    "status": "ok", "duration_s": 0.1, "result_chars": 9}
+    assert "arguments" not in public_event(Event(TOOL_STARTED, {
+        "call_id": "c", "name": "x", "arguments": {"q": "secret"}}))
+
+
+@pytest.mark.parametrize("sent", [
+    None, "x", {}, {"ovat": "x"}, {"ovat": {"type": "subagent_done"}},
+    {"ovat": {"type": "tool_started", "name": "x"}},
+    {"ovat": {"type": "tool_started", "name": "x", "call_id": "c" * 999}},
+    {"ovat": {"type": "tool_started", "name": "\x1b]0;x\x07", "call_id": "c"}},
+    {"ovat": {"type": "tool_started", "name": ["x"], "call_id": "c"}}])
+def test_an_odd_event_from_a_remote_agent_makes_no_card(sent):
+    from ovat.tools.a2a_call import remote_tool_event
+    assert remote_tool_event(sent) is None
+
+
+def test_only_the_checked_fields_of_a_remote_event_are_used():
+    from ovat.tools.a2a_call import remote_tool_event
+    event = remote_tool_event({"ovat": {
+        "type": "tool_ended", "name": "search_docs", "call_id": "c",
+        "status": "great", "duration_s": float("nan"),
+        "display": {"kind": "shell", "stdout": "\x1b[2J"}}})
+    assert event == {"type": "tool_ended", "name": "search_docs",
+                     "call_id": "c", "status": "error", "duration_s": 0.0}

@@ -24,8 +24,27 @@ from ovat.a2a.policy import Admission, Ask
 from ovat.agent.events import TOOL_STARTED, Event, describe
 from ovat.agent.factory import close_agent
 from ovat.config.workflow import A2AServerConfig
+from ovat.text import THINK_CLOSE, THINK_OPEN
 
 log = logging.getLogger(__name__)
+
+
+def _answer_only(answer: str) -> str:
+    """What a remote caller gets: the answer, never the model's reasoning.
+
+    The agent's own session keeps the raw reply (the CLI and the TUI split it
+    for display), so a thinking model's whole monologue went out over the
+    wire, system prompt remarks included. Stricter than the display helper on
+    purpose: everything up to the LAST closing tag goes, so reasoning that
+    itself mentions the tag cannot leave a piece of it behind."""
+    if not answer:
+        return answer
+    answer = THINK_CLOSE.split(answer)[-1]
+    opening = THINK_OPEN.search(answer)
+    if opening:
+        answer = answer[:opening.start()]
+    return answer.strip() or (
+        "The model used its whole reply on reasoning and wrote no answer.")
 
 
 class Reporter(Protocol):
@@ -58,13 +77,18 @@ class Task:
     approval_capable: bool = False
 
 
+# What a remote caller may know of an event. A list of what goes, not of what
+# stays: `display` was added for the TUI later and went out with the rest,
+# file contents, paths and command output included.
+_PUBLIC_FIELDS = ("type", "call_id", "name", "status", "duration_s",
+                  "result_chars", "agent")
+
+
 def public_event(event: Event) -> dict:
-    """The event as sent to a remote caller. Tool ARGUMENTS stay here:
-    they can hold the local user's paths and data."""
-    out = event.to_dict()
-    out.pop("arguments", None)
-    out.pop("t", None)
-    return out
+    """The event as sent to a remote caller. Tool ARGUMENTS and results stay
+    here: they can hold the local user's paths and data."""
+    data = event.to_dict()
+    return {k: data[k] for k in _PUBLIC_FIELDS if data.get(k) is not None}
 
 
 def shape_sources(paths: list[str], mode: str) -> list[str]:
@@ -424,8 +448,14 @@ class A2AService:
                     try:
                         answer = agent.run(task.text)
                         counted = True
-                        return agent, answer
+                        return agent, _answer_only(answer)
                     finally:
+                        # One model at a time means until the request ENDS:
+                        # a cancelled run returns before that, and the gate
+                        # this thread holds must not open early.
+                        idle = getattr(agent, "wait_model_idle", None)
+                        if callable(idle):
+                            idle()
                         agent.events.approver = old_approver
                         unsubscribe()
                         agent.events.context = {}

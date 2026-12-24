@@ -16,7 +16,8 @@ ovat agent workflow.yml          # the agent TUI
 
 The banner says which model runs on which device, how many tools and
 subagents the workflow has, and which engine drives it. The bar at the bottom
-shows live CPU, GPU, NPU and RAM, the tokens used, and `a2a serving` when this
+shows live CPU, GPU, NPU and RAM, how big the conversation is in tokens (`~`
+means an estimate, after `/compact` or `/resume`), and `a2a serving` when this
 agent is offered to others. Type `/` to open the command menu.
 
 <div align="center">
@@ -54,8 +55,10 @@ another OVAT workflow (here `researcher`), an agent reached over A2A (here
 <img src="assets/screens/agent-tui/agent-subagent-answers.png" width="860px" alt="Two answers in the agent TUI. The team_docs subagent, reached over A2A, answers that OVAT targets a peak resident set of under 8 GB. The researcher subagent, a workflow, gives the same answer with its source file ovat-facts.md. The list under the prompt shows each subagent and its token count.">
 </div>
 
-Each subagent keeps its own conversation. The list under the prompt names
-them, and one can be opened read-only to see what it did:
+Each task starts a fresh subagent: it sees the task, not this chat and not
+its earlier tasks. The list under the prompt shows them, newest first. Press
+`Down` on an empty prompt to move into it, `Enter` to open one read-only and
+watch it work, and `s` to stop one. A `type: a2a` tool is listed the same way.
 
 <div align="center">
 <img src="assets/screens/agent-tui/agent-researcher-window.png" width="860px" alt="The read-only view of the researcher subagent: its question, the searched files, its cited answer and the note that it is ready for a new instruction. The title line says Viewing Researcher, read-only, Esc to return.">
@@ -68,6 +71,25 @@ on, and `r` refreshes.
 <div align="center">
 <img src="assets/screens/agent-tui/hero-agent-agents-table.png" width="860px" alt="The /agents screen: the A2A server is serving, four configured subagents, and a table with the team_docs call finished ok in 12.51 seconds with 1663 tokens.">
 </div>
+
+## While it works
+
+- What you type while the agent works waits in line. Each prompt gets its own
+  turn, in order. `Ctrl+Enter` hands the oldest one to the running answer
+  (native engine).
+- Slash commands and `!` commands wait in line too, and what you type after
+  one runs after it. `/tools`, `/status` and other read-only ones run at once.
+- `Esc` stops the answer at once. The prompts still waiting are held until you
+  press `Enter`.
+- `PageUp` and `PageDown` page the conversation; `Ctrl+Home` and `Ctrl+End` go
+  to its top and bottom.
+- `/btw <question>` asks something on the side, even while the agent works. It
+  knows the conversation, the agent never sees it, and it is not saved. `/btw`
+  alone opens the panel again.
+- `Ctrl+F` or `/find <text>` searches the whole conversation, also what is no
+  longer on screen. The arrows pick a match and `Enter` jumps to it.
+- `Esc Esc` on an empty prompt opens rewind. The left arrow picks an older
+  message, `Esc` closes it.
 
 ## Agent2Agent (A2A)
 
@@ -128,7 +150,7 @@ red); press it again to go back.
 
 ## See what happened
 
-`/tools` lists the tools and their permission, `/status` the token totals, and
+`/tools` lists the tools and their permission, `/status` all tokens used since the start, and
 `/trace` the turns of the last answer: how long each took, how many tokens went
 in and out, and which tool ran. In this run the model searched the notes twice
 and then handed the question to a subagent, which took 53 of the 82 seconds.

@@ -131,9 +131,9 @@ class RewindApp(VimNavigationMixin, Container):
                 f"{shortcut('q')} quit"
             )
         return shortcut_hint(
-            f"{shortcut('←/Esc')} previous  {shortcut('→')} next  "
+            f"{shortcut('←')} previous  {shortcut('→')} next  "
             f"{shortcut('↑↓/jk')} pick option  "
-            f"{shortcut('Enter')} confirm  {shortcut('q')} quit"
+            f"{shortcut('Enter')} confirm  {shortcut('Esc')} close"
         )
 
     def compose(self) -> ComposeResult:

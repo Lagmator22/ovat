@@ -130,6 +130,26 @@ def test_a_turn_reports_activity_then_the_answer_and_sources():
     assert not session.busy
 
 
+def test_a_subagents_tokens_stay_in_the_session_total():
+    from ovat.agent.events import SUBAGENT_DONE
+
+    class Delegator(Agent):
+        def run(self, text):
+            self.events.emit(SUBAGENT_DONE, call_id="c", agent="r",
+                             answer="x", status="ok", duration_s=1.0,
+                             totals={"prompt_tokens": 7,
+                                     "completion_tokens": 3})
+            return super().run(text)
+
+    session, sink, _ = _session(Delegator)
+    session.start()
+    sink.wait_for(s.Ready)
+    session.ask("q")
+    sink.wait_for(s.TurnDone)
+    assert session.totals == {"turns": 1, "prompt_tokens": 17,
+                              "completion_tokens": 8}
+
+
 def test_a_second_question_while_busy_is_refused_not_lost():
     session, sink, _ = _session(lambda: Agent(delay=1.0))
     session.start()
@@ -436,6 +456,39 @@ def _serve_notices(monkeypatch, stop):
     session.stop_server()
     return [e for e in sink.events if isinstance(e, s.Notice)
             and "stopped" in e.text]
+
+
+def test_the_served_agents_lines_are_plain_and_listening_waits_for_the_port(
+        monkeypatch):
+    """/serve printed raw colour codes, and the bar said "serving" at once."""
+    from ovat.cli import shell
+    real_spawn = shell.spawn
+    seen_env = {}
+
+    def spawn(line, cwd, env=None):
+        seen_env.update(env or {})
+        code = ("import time;"
+                "print('starting', flush=True);"
+                "time.sleep(0.6);"
+                "print(chr(27)+'[1;32mA2A agent x is listening on "
+                "http://127.0.0.1:1'+chr(27)+'[0m', flush=True);"
+                "time.sleep(60)")
+        return real_spawn(py_command(code), cwd, env)
+
+    monkeypatch.setattr(shell, "spawn", spawn)
+    session, sink, _ = _session()
+    session.start_server()
+    sink.wait_for(s.Notice, 1)                 # "starting"
+    assert session.serving and not session.listening
+    sink.wait_for(s.Notice, 2)
+    try:
+        assert session.listening
+        notices = [e.text for e in sink.events if isinstance(e, s.Notice)]
+        assert all("\x1b" not in t for t in notices)
+        assert notices[1].endswith("listening on http://127.0.0.1:1")
+        assert "FORCE_COLOR" not in seen_env and seen_env["NO_COLOR"] == "1"
+    finally:
+        session.stop_server()
 
 
 def test_stopping_the_a2a_server_on_purpose_is_not_reported_as_a_failure(

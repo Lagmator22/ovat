@@ -311,6 +311,9 @@ def test_compact_asks_for_a_summary_without_tools_and_keeps_only_that(tmp_path):
     # the tool call and its result travel as text, never cut apart
     assert "[calls search_docs" in sent and "20 days" in sent
     memory = agent_session.memory()
+    assert memory[3:] == [{"role": "user", "content": "q1"},
+                          {"role": "assistant", "content": "20 days"}]
+    memory = memory[:3]
     assert [m["role"] for m in memory] == ["system", "user", "assistant"]
     assert memory[0]["content"] == "new prompt"
     assert "They asked about leave." in memory[1]["content"]
@@ -333,6 +336,67 @@ def test_a_second_compaction_does_not_nest_the_first_envelope(tmp_path):
     assert envelope.count("You are continuing a trajectory") == 1
     assert "<previous_user_message>\nq2\n" in envelope
     assert "second" in envelope
+
+
+def test_the_context_is_the_last_call_and_shrinks_with_the_memory(tmp_path):
+    """A turn of several model calls reads the conversation once per call.
+    Adding them up made a turn with tools look several times its size."""
+    from ovat.agent.events import EventBus
+    from ovat.agent.usage import context_after
+    from tests.conftest import reply
+    assert context_after([(100, 10), (150, 20)]) == 170
+    assert context_after([(100, 10), (None, None)]) == 110
+    assert context_after([]) is None and context_after([(5, None)]) == 5
+
+    def spent(prompt, completion, *args):
+        return {**reply(*args), "usage": {"prompt_tokens": prompt,
+                                          "completion_tokens": completion}}
+    agent_session = native_session(tmp_path)
+    agent_session.agent.events = EventBus()
+    agent_session.agent.stop = agent_session.agent.events.stop
+
+    class Streaming(FakeLLMProvider):
+        def chat(self, messages, tools=None, on_token=None):
+            return super().chat(messages, tools)
+    agent_session.agent.llm = Streaming([
+        spent(9000, 50, "stop", "long answer " * 400),
+        spent(9100, 30, "stop", "<summary>short</summary>")])
+    agent_session._turn("q " * 2000)
+    assert agent_session.context == (9050, True)
+    agent_session.compact()
+    size, counted = agent_session.context
+    assert 0 < size < 2500 and not counted
+    # what the summary cost is counted
+    assert agent_session.totals["prompt_tokens"] == 18_100
+    assert agent_session.totals["completion_tokens"] == 80
+    agent_session.new_conversation()
+    assert agent_session.context[0] == 0
+
+
+def test_compacting_keeps_the_last_question_and_its_answer():
+    """With only the summary, a model that had answered "Say mango" was told
+    it "has been instructed to respond with mango", and said so again when
+    asked for another word (Gemma 4 E4B, two /compact in a row)."""
+    from ovat.agent.compaction import (LAST_EXCHANGE_MAX_CHARS,
+                                       compacted_memory)
+    say = {"role": "user", "content": "Say mango"}
+    said = {"role": "assistant", "content": "mango"}
+    call = {"role": "assistant", "content": None, "tool_calls": [{
+        "id": "c1", "type": "function",
+        "function": {"name": "t", "arguments": "{}"}}]}
+    result = {"role": "tool", "tool_call_id": "c1", "content": "r"}
+
+    def kept(*memory):
+        return compacted_memory(list(memory), "summary")[2:]
+    assert kept(say, said) == [say, said]
+    assert kept(say, call, result, said) == [say, said]   # no half tool call
+    again = compacted_memory([say, said], "summary")
+    assert kept(*again) == [say, said]                    # /compact twice
+    # nothing to keep: no answer yet, or no turn since the last summary
+    assert kept(say) == kept(say, call, result) == kept(*again[:2]) == []
+    # a long answer is what /compact is there to drop
+    long = {"role": "assistant", "content": "x" * LAST_EXCHANGE_MAX_CHARS}
+    assert kept(say, long) == []
 
 
 def test_a_summary_without_tags_is_still_taken(tmp_path):
@@ -365,7 +429,7 @@ def test_a_model_error_leaves_the_memory_alone(tmp_path):
     from ovat.agent.compaction import CompactionFailed
 
     class Down(FakeLLMProvider):
-        def chat(self, messages, tools=None):
+        def chat(self, messages, tools=None, on_token=None):
             raise ConnectionError("OVMS is not running")
 
     agent_session = native_session(tmp_path)
@@ -374,6 +438,41 @@ def test_a_model_error_leaves_the_memory_alone(tmp_path):
     before = agent_session.memory()
     with pytest.raises(CompactionFailed, match="OVMS is not running"):
         agent_session.compact()
+    assert agent_session.memory() == before and agent_session.busy is False
+
+
+def test_esc_ends_a_compaction_and_leaves_the_memory_alone(tmp_path):
+    """The model says nothing for a long time: the stop must not wait for it,
+    and a summary that arrives later must not be used."""
+    import threading
+    import time
+    from ovat.agent.compaction import CompactionFailed
+    from ovat.agent.events import EventBus
+    from tests.conftest import reply
+    asked, answer = threading.Event(), threading.Event()
+
+    class Slow(FakeLLMProvider):
+        def chat(self, messages, tools=None, on_token=None):
+            asked.set()
+            answer.wait(20)
+            return reply("stop", "<summary>too late</summary>")
+
+    agent_session = native_session(tmp_path)
+    agent_session.agent.llm = Slow([])
+    agent_session.agent.events = EventBus()
+    agent_session.agent.stop = agent_session.agent.events.stop
+    _talked(agent_session)
+    before = agent_session.memory()
+    threading.Thread(target=lambda: (asked.wait(20), agent_session.cancel()),
+                     daemon=True).start()
+    started = time.monotonic()
+    try:
+        with pytest.raises(CompactionFailed, match="interrupted"):
+            agent_session.compact()
+        assert time.monotonic() - started < 10
+    finally:
+        answer.set()
+    agent_session.agent.wait_model_idle()
     assert agent_session.memory() == before and agent_session.busy is False
 
 

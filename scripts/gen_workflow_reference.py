@@ -42,7 +42,8 @@ PURPOSE = {
                          "INT4 export; see the README.",
     ("model", "ovms_url"): "OpenAI-compatible endpoint. Ends in `/v3` unless "
                            "a gateway sits in front.",
-    ("model", "ovms_port"): "Port `ovat serve` binds OVMS to.",
+    ("model", "ovms_port"): "Port `ovat serve` binds OVMS to. Unset: the "
+                            "port in a local `ovms_url`.",
     ("model", "tool_parser"): "How OVMS decodes tool calls. `qwen3coder` for "
                               "Qwen3.5, Qwen3.6 and Qwen3-Coder, `hermes3` "
                               "for Qwen3, `phi4` for Phi-4-mini, `gptoss`, "
@@ -137,6 +138,8 @@ PURPOSE = {
     ("tools", "token_env"): "NAME of the environment variable holding the "
                             "bearer token for that remote agent or MCP "
                             "server. Never the token itself.",
+    ("tools", "call_timeout"): "Seconds one call of an MCP tool may take "
+                               "before it is given up on (default 120).",
     ("tools", "timeout"): "Seconds to wait for the remote agent or MCP "
                           "server. Unset: 900 for `a2a`, 30 for `mcp_http` "
                           "and `mcp_sse`.",
@@ -261,7 +264,9 @@ PURPOSE = {
                                   "reads this to choose it.",
     ("subagents", "workflow"): "Another OVAT workflow file, run "
                                "in-process with a fresh conversation per "
-                               "task.",
+                               "task. A relative path is read from the "
+                               "folder of this file first, then from the "
+                               "folder OVAT was started in.",
     ("subagents", "api"): "A model behind an OpenAI-compatible API, such as "
                           "a cloud provider. Its data leaves this machine.",
     ("subagents", "a2a"): "Another agent reached over A2A.",

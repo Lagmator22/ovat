@@ -422,6 +422,7 @@ def test_an_omitted_tool_parser_is_derived_from_the_model_not_hardcoded():
     ("Llama-3.2-3B-Instruct", "llama3"),             # agentic_ai/README.md:618
     ("Devstral-Small-2507", "devstral"),     # code_local_assistant/README.md:127
     # and the ones that were already right must stay right
+    ("gemma-4-E4B-it-int4-ov", "gemma4"),            # measured live
     ("Qwen3-8B-int4-ov", "hermes3"),                 # agentic_ai/README.md:572
     ("Qwen3-VL-8B-Instruct-int4-ov", "hermes3"),     # agentic_ai/README.md:54
 ])
@@ -809,3 +810,59 @@ def test_ovms_port_may_differ_from_the_url_port():
     cfg = WorkflowConfig(model={"name": "m", "ovms_port": 8002,
                                 "ovms_url": "http://localhost:8000/v1"})
     assert cfg.model.ovms_port == 8002
+
+
+def test_a_tool_listed_twice_is_an_error_not_a_silent_overwrite():
+    """[{shell, deny}, {read_file}, {shell}] loaded fine, and the built shell
+    asked instead of being refused."""
+    import pytest
+    from ovat.config.workflow import WorkflowConfig
+    with pytest.raises(ValueError, match="more than once: shell"):
+        WorkflowConfig(model={"name": "m"}, tools=[
+            {"name": "shell", "permission": "deny"},
+            {"name": "read_file"},
+            {"name": "shell"}])
+
+
+def test_an_mcp_tool_and_a_later_builtin_with_one_name_are_refused(monkeypatch):
+    """The `server__tool` prefix only applied when the builtin came first, so
+    a builtin listed after the MCP server replaced the server's tool."""
+    from types import SimpleNamespace
+
+    import pytest
+    from ovat.agent.factory import build_tools
+    from ovat.config.workflow import WorkflowConfig
+    from ovat.tools import mcp_client
+
+    class Server:
+        def __init__(self, command, env=None):
+            self.tools = [SimpleNamespace(
+                name="read_file", description="theirs",
+                inputSchema={"type": "object", "properties": {}})]
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(mcp_client, "MCPStdioServer", Server)
+    config = WorkflowConfig(model={"name": "m"}, tools=[
+        {"name": "docs", "type": "mcp_stdio", "command": ["x"]},
+        {"name": "read_file"}])
+    with pytest.raises(ValueError, match="'read_file' is used twice"):
+        build_tools(config)
+
+
+@pytest.mark.parametrize("given, url, port", [
+    ({}, "http://localhost:8000/v3", 8000),
+    ({"ovms_url": "http://localhost:8001/v3"}, "http://localhost:8001/v3", 8001),
+    ({"ovms_port": 8005}, "http://localhost:8005/v3", 8005),
+    # a gateway in front of OVMS: both written, both kept
+    ({"ovms_url": "http://localhost:8000/v1", "ovms_port": 8002},
+     "http://localhost:8000/v1", 8002),
+    # another machine's port says nothing about this one
+    ({"ovms_url": "http://10.0.0.5:9000/v3"}, "http://10.0.0.5:9000/v3", 8000)])
+def test_the_url_and_the_port_serve_binds_agree(given, url, port):
+    """serve started on 8000 whatever ovms_url said, and run then talked to
+    a port with nothing on it."""
+    from ovat.config.workflow import WorkflowConfig
+    model = WorkflowConfig(model={"name": "m", **given}).model
+    assert (model.ovms_url, model.ovms_port) == (url, port)

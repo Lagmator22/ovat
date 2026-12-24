@@ -6,6 +6,11 @@ from ovat.core import ovms_locator
 from ovat.core.ovms_locator import find_ovms
 
 
+def _trust(monkeypatch, answer):
+    from ovat.agentic import trust
+    monkeypatch.setattr(trust, "status", lambda cwd: answer)
+
+
 def _fake_binary(tmp_path, name=None):
     exe = tmp_path / (name or ovms_locator._EXE)
     exe.write_text("#!/bin/sh\n")
@@ -77,6 +82,8 @@ def test_ovms_is_found_where_the_readme_tells_users_to_put_it(monkeypatch, tmp_p
     """
     monkeypatch.delenv("OVAT_OVMS", raising=False)
     monkeypatch.setattr(ovms_locator.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ovms_locator, "_KNOWN_DIRS", [])
+    _trust(monkeypatch, "trusted")
     project = tmp_path / "ovat"
     (project / "ovms").mkdir(parents=True)
     exe = _fake_binary(project / "ovms")
@@ -151,20 +158,36 @@ def test_managed_install_is_found(tmp_path, monkeypatch):
     assert "known location" in how
 
 
-def test_local_ovms_still_beats_the_managed_one(tmp_path, monkeypatch):
-    """./ovms keeps winning, so no existing manual unpack changes meaning."""
+def test_the_managed_install_beats_a_local_ovms_even_in_a_trusted_folder(
+        tmp_path, monkeypatch):
     monkeypatch.delenv("OVAT_OVMS", raising=False)
     monkeypatch.setattr(ovms_locator.shutil, "which", lambda name: None)
+    _trust(monkeypatch, "trusted")
     monkeypatch.chdir(tmp_path)
-
     local = tmp_path / "ovms"
     local.mkdir()
-    local_exe = _fake_binary(local)
-
+    _fake_binary(local)
     managed = tmp_path / "managed"
     managed.mkdir()
-    _fake_binary(managed)
+    managed_exe = _fake_binary(managed)
     monkeypatch.setattr(ovms_locator, "_KNOWN_DIRS", [str(managed)])
 
     path, _how = find_ovms()
-    assert path == local_exe
+    assert path == managed_exe
+
+
+def test_a_local_ovms_in_an_untrusted_folder_is_never_picked_and_says_why(
+        tmp_path, monkeypatch):
+    """`ovat doctor` ran a cloned repo's own ovms (and a jinja2 next to it)."""
+    monkeypatch.delenv("OVAT_OVMS", raising=False)
+    monkeypatch.setattr(ovms_locator.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ovms_locator, "_KNOWN_DIRS", [])
+    _trust(monkeypatch, "untrusted")
+    monkeypatch.chdir(tmp_path)
+    local = tmp_path / "ovms"
+    local.mkdir()
+    _fake_binary(local)
+
+    path, how = find_ovms()
+    assert path is None
+    assert "not trusted" in how and "OVAT_OVMS" in how

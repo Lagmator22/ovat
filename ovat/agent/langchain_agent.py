@@ -10,7 +10,8 @@ import time
 
 from ovat.agent.arg_models import args_model_from_schema
 from ovat.agent.usage import framework_trace
-from ovat.providers.backend import LLMBackend
+from ovat.providers.backend import LLMBackend, client_options
+from ovat.text import NO_ANSWER, says_nothing
 from ovat.config.workflow import WorkflowConfig
 
 
@@ -59,13 +60,16 @@ def _build_chat_model(config: WorkflowConfig):
     # other two, for a whole release.
     b = LLMBackend.from_config(config)
     return ChatOpenAI(base_url=b.url, api_key=b.api_key, model=b.model,
-                      temperature=b.temperature, timeout=b.timeout,
+                      temperature=b.temperature,
+                      **client_options(b.url, b.timeout),
                       max_tokens=b.max_tokens, **b.openai_kwargs(),
                       extra_body=b.extra_body() or None)
 
 
 class LangChainAgent:
     """Adapter presenting a LangChain agent behind the ``AgentLoop`` interface."""
+
+    quiet = None            # agent/quiet.py, set by the factory
 
     def __init__(self, graph, tools: dict, max_iterations: int,
                  system_prompt: str | None, engine_name: str = "react"):
@@ -94,6 +98,8 @@ class LangChainAgent:
         from langgraph.errors import GraphRecursionError
 
         self.last_failed = False
+        if self.quiet is not None:
+            self.quiet.start()
         started = time.monotonic()
         try:
             result = self._graph.invoke(
@@ -115,15 +121,29 @@ class LangChainAgent:
         # added: one AIMessage per model call, one ToolMessage per tool that
         # actually ran.
         new = result["messages"][len(self._messages) + 1:]
+        messages, calls = result["messages"], _usage_per_call(new)
+        answer = getattr(messages[-1], "content", str(messages[-1]))
+        if (isinstance(answer, str) and says_nothing(answer)
+                and self.quiet is not None):
+            finished = self.quiet.answer(user_message)
+            if finished is not None:
+                answer = finished
+                messages = [*messages[:-1], ("assistant", finished)]
+                calls.append(self.quiet.usage)
         self.last_trace = framework_trace(
-            self.engine_name, _usage_per_call(new),
+            self.engine_name, calls,
             sum(1 for m in new if getattr(m, "type", None) == "tool"),
             False, started)
+        if isinstance(answer, str) and says_nothing(answer):
+            # A blank answer was shown as one. History stays as it was, as
+            # for any failed run.
+            self.last_failed = True
+            self.last_trace["totals"]["failed"] = True
+            return NO_ANSWER
         # The graph returns the FULL message list (input plus everything new),
         # so storing it back is the whole memory update.
-        self._messages = result["messages"]
-        final = result["messages"][-1]
-        return getattr(final, "content", str(final))
+        self._messages = messages
+        return answer
 
 
 def build_react_agent(config: WorkflowConfig, tools: dict,

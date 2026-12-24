@@ -111,6 +111,9 @@ class FakeSession:
         self.workflow, self.sink = workflow, sink
         self.compact_error = compact_error      # a model that cannot summarize
         self.compacts = []                      # the instructions it was given
+        self.compact_gate = threading.Event()   # clear() makes it take long
+        self.compact_gate.set()
+        self.compacting = threading.Event()
         self.cwd = cwd or os.getcwd()
         self.broker = ApprovalBroker(
             on_request=lambda r: sink(s.ApprovalNeeded(r)))
@@ -157,9 +160,12 @@ class FakeSession:
         self.agent = None
         self.info = {}
         self.serving = False
+        self.listening = False
+        self.asides, self.aside_pause = [], 0.0  # /btw
         self.server_calls = []                  # "start" / "stop" for /serve
         self.last_trace, self.last_answer = {}, ""
         self.totals = {"turns": 0, "prompt_tokens": 0, "completion_tokens": 0}
+        self.context = (0, True)
         self.asked, self.subagent_calls = [], []
         self.steered = []
         self.engines = []
@@ -304,6 +310,7 @@ class FakeSession:
         self.remembered = Session(system_prompt="be brief")
         self.remembered.messages.extend(
             m for m in messages if m.get("role") != "system")
+        self.context = (s.estimate_tokens(self.remembered.messages), False)
         if getattr(self.agent, "session", None) is not None:
             self.agent.session = self.remembered
         return True
@@ -333,6 +340,17 @@ class FakeSession:
             raise CompactionFailed("Compacting needs the native engine")
         if self.compact_error:
             raise CompactionFailed(self.compact_error)
+        self.busy = True
+        self.stop.clear()
+        self.compacting.set()
+        try:
+            while not self.compact_gate.wait(0.02):
+                if self.stop.is_set():
+                    raise CompactionFailed("Compaction interrupted, so "
+                                           "nothing was compacted.")
+        finally:
+            self.busy = False
+            self.compacting.clear()
         self.compacts.append(instructions)
         memory = self.remembered.snapshot()
         summary = "they asked: " + ", ".join(
@@ -404,6 +422,8 @@ class FakeSession:
             # a subagent turn (`/ask`) leaves the main model's memory alone
             self.remembered.add_assistant(self.answer)
         self.totals["turns"] += 1
+        self.context = (sum(self.totals_per_turn.get(k) or 0 for k in (
+            "prompt_tokens", "completion_tokens")), True)
         self.totals["prompt_tokens"] += self.totals_per_turn.get(
             "prompt_tokens") or 0
         self.totals["completion_tokens"] += self.totals_per_turn.get(
@@ -414,14 +434,24 @@ class FakeSession:
             0.5, dict(self.totals_per_turn), [], self.failed, cancelled,
             self.reasoning))
 
+    def ask_aside(self, messages, on_token, stop):
+        self.asides.append(messages)
+        for piece in ("On ", "the ", "side."):
+            if stop.wait(self.aside_pause):
+                return ""
+            on_token(piece)
+        return "On the side."
+
     def start_server(self):
         self.server_calls.append("start")
         self.serving = True
+        self.listening = True
         self.sink(s.Notice("info", "a2a: serving on 127.0.0.1:9999"))
 
     def stop_server(self):
         self.server_calls.append("stop")
         self.serving = False
+        self.listening = False
 
     def cancel_shell(self):
         if self.shell_busy:
@@ -929,7 +959,7 @@ def test_stats_follow_the_turns():
             assert stats.steps == 2
             assert stats.session_prompt_tokens == 200
             assert stats.session_completion_tokens == 40
-            assert stats.context_tokens == 100         # the last prompt
+            assert stats.context_tokens == 120    # the last call, in and out
             assert stats.tool_calls_succeeded == 2
             assert stats.last_turn_duration == 0.5
     run(go())
@@ -2416,7 +2446,7 @@ def test_context_window_is_published_in_runtime_and_stats_updates():
             seen = await events_until(session, is_completed)
             stats_ev = next(e for e in seen if isinstance(e, StatsUpdated))
             assert stats_ev.params.context_window == 32768
-            assert stats_ev.params.stats.context_tokens == 100
+            assert stats_ev.params.stats.context_tokens == 120
             stats = await session._connection.current.request(
                 "stats/read", {"sessionId": session.session_id})
             assert stats["contextWindow"] == 32768
@@ -2589,7 +2619,9 @@ def test_compact_replaces_the_memory_and_leaves_a_checkpoint(saved_sessions):
             # the model remembers a summary now, not the two questions
             assert _remembered_questions(fake)[0].startswith(
                 "You are continuing a trajectory")
-            assert len(fake.memory()) == 3      # system, summary, ack
+            # system, summary, ack, and the last question with its answer
+            assert len(fake.memory()) == 5
+            assert _remembered_questions(fake)[1:] == ["two"]
             # the person's transcript is untouched, with a checkpoint added
             assert _texts(session.history) == texts
             (mark,) = _checkpoints(session)
@@ -2602,6 +2634,34 @@ def test_compact_replaces_the_memory_and_leaves_a_checkpoint(saved_sessions):
             assert [e["type"] for e in rec["history"]].count("checkpoint") == 1
             await _ask(session, "three")        # the conversation goes on
             assert _remembered_questions(fake)[-1] == "three"
+    run(go())
+
+
+def test_a_prompt_sent_during_a_compaction_waits_for_it():
+    """The agent refused it ("could not start this turn") and it was lost,
+    and so was the prompt of a /loop that came due."""
+    async def go():
+        async with served() as (session, handle, fake):
+            await session.resources.runtime.wait_until_ready()
+            await _ask(session, "one")
+            fake.compact_gate.clear()
+            compacting = asyncio.create_task(session.compact())
+            await asyncio.to_thread(fake.compacting.wait, T)
+            turns = handle._ctx.turns
+            with pytest.raises(AppServerResponseError) as err:
+                await session.compact()
+            assert err.value.error.code is ProtocolErrorCode.CONFLICT
+            turns._submit_scheduled_prompt("from a loop")
+            await session.enqueue("two")
+            assert fake.asked == ["one"] and turns.active is None
+            fake.compact_gate.set()
+            await compacting
+            for _ in range(2):
+                done = (await events_until(session, is_completed))[-1]
+                assert done.turn.error is None
+            assert fake.asked == ["one", "from a loop", "two"]
+            assert _remembered_questions(fake)[0].startswith(
+                "You are continuing a trajectory")
     run(go())
 
 
@@ -2664,8 +2724,8 @@ def test_rewind_after_a_compaction_works_and_before_it_is_refused():
                           and e.text == "three")
             await session.resources.sessions.rewind(
                 target.id, restore_files=False, inplace=True)
-            # back to the summary and "two"
-            assert _remembered_questions(fake)[1:] == ["two"]
+            # back to the summary, the exchange kept with it, and "two"
+            assert _remembered_questions(fake)[1:] == ["one", "two"]
             assert _remembered_questions(fake)[0].startswith(
                 "You are continuing")
     run(go())
@@ -3787,3 +3847,27 @@ def test_image_only_turn_pasted_file_and_queued_image(tmp_path, monkeypatch):
         run(go())
     finally:
         pasted_img.unlink(missing_ok=True)
+
+
+def test_the_folder_of_the_workflow_that_is_running_is_not_called_ignored(
+        tmp_path, monkeypatch):
+    """`ovat agent workflow.yml` in a new folder loaded the file and then
+    warned that the folder was "being ignored"."""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "workflow.yml").write_text("model: {name: m}\n")
+
+    monkeypatch.chdir(project)
+
+    async def dirs(workflow):
+        async with served(workflow=workflow) as (
+                session, handle, fake):
+            r = session.resources.workspace
+            return (await r.untrusted_config_dirs()).dirs
+
+    assert asyncio.run(dirs(str(project / "workflow.yml"))) == []
+    assert asyncio.run(dirs("workflow.yml")) == []
+    # nothing loaded from here: the warning is right
+    assert asyncio.run(dirs("other.yml")) == [str(project.resolve())]

@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from textual import events
+from textual.binding import Binding
 from textual.content import Content
 from textual.message import Message
 from textual.widgets import OptionList
@@ -46,7 +47,9 @@ def _status(session: PublicChildSession) -> tuple[str, str]:
         case ArchivedSessionStatus():
             return "stopped", "$text-muted"
         case IdleSessionStatus():
-            return "ready", "$text-muted"
+            # OVAT edit: each delegated task runs once and ends, so the child
+            # is finished ("ready" promised it could take another).
+            return "done", "$text-muted"
         case _:
             return "unknown", "$text-muted"
 
@@ -73,6 +76,21 @@ class SubagentList(NavigableOptionList):
 
     class FocusInputRequested(Message):
         pass
+
+    class StopRequested(Message):
+        """OVAT: the person asked to stop the highlighted running child."""
+
+        def __init__(self, session_id: str) -> None:
+            self.session_id = session_id
+            super().__init__()
+
+    BINDINGS = [Binding("s", "stop_child", "Stop", show=False)]
+
+    def action_stop_child(self) -> None:
+        session_id = self._highlighted_id()
+        session = next((x for x in self._sessions if x.id == session_id), None)
+        if session is not None and _is_active(session):
+            self.post_message(self.StopRequested(session.id))
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
@@ -170,7 +188,9 @@ class SubagentList(NavigableOptionList):
         )
         self.set_class(selected is not None, "subagent-view")
         self.border_title = (
-            f" Viewing {_display_name(selected.name)} · read-only · Esc to return "
+            f" Viewing {_display_name(selected.name)} · read-only · "
+            f"{'Ctrl+C stops it · ' if _is_active(selected) else ''}"
+            "Esc to return "
             if selected is not None
             else None
         )
@@ -249,12 +269,21 @@ class SubagentList(NavigableOptionList):
         elif selected_session_id not in self._batch_session_ids:
             self._batch_session_ids.clear()
 
-        return tuple(
+        # OVAT edit: a failed or stopped child stays in the list (it used to
+        # vanish the moment it ended). Running ones come first, then the
+        # newest: after a few delegations the one that just answered was
+        # below the fold.
+        kept = [
             session
-            for session in sessions
+            for session in reversed(sessions)
             if session.id in self._batch_session_ids
-            or isinstance(session.status, IdleSessionStatus)
-        )
+            or isinstance(
+                session.status,
+                (IdleSessionStatus, FailedSessionStatus, ArchivedSessionStatus),
+            )
+        ]
+        kept.sort(key=lambda session: 0 if _is_active(session) else 1)
+        return tuple(kept)
 
     def _main_row(self) -> Content:
         return self._row(
@@ -320,3 +349,7 @@ class SubagentList(NavigableOptionList):
         session_id = None if option_id == _MAIN_SESSION_ID else option_id
         if session_id != self._selected_session_id:
             self.post_message(self.Selected(session_id))
+        elif session_id is None:
+            # OVAT edit: Enter on "Main conversation" while on it did
+            # nothing; it now hands the keyboard back to the input.
+            self.post_message(self.FocusInputRequested())

@@ -604,6 +604,50 @@ def test_sensitive_files_require_explicit_approval_even_when_tool_is_allowed(
     assert len(prompts) == 4
 
 
+def test_a_service_on_this_machine_asks_every_time_even_when_web_fetch_is_granted():
+    """A page the model read could send it to OVMS or a dev server under the
+    grant a person gave for web pages. Loopback is a question of its own."""
+    from ovat.agent.permissions import ApprovalBroker, ONCE, SESSION
+
+    bus = EventBus()
+    prompts = []
+
+    def on_req(req):
+        prompts.append((req.arguments["url"], req.reason))
+        broker.resolve(req.id, SESSION if len(prompts) == 1 else ONCE)
+
+    broker = ApprovalBroker(on_request=on_req, always=["web_fetch"])
+    bus.approver = broker
+    fetch = observed("web_fetch", lambda url: f"got {url}", bus,
+                     permission="allow")
+
+    assert fetch(url="https://example.com/a") == "got https://example.com/a"
+    assert prompts == []                           # the grant covers the web
+    for url in ("http://localhost:8000/v3/models", "http://127.0.0.1:9/x",
+                "http://[::1]:5/y",
+                # the ways the fetch itself still reaches localhost
+                "localhost:8000/v1/config", "//localhost:8000/x",
+                "///localhost/x", "\u00a0http://localhost:8000/",
+                "  http://LOCALHOST:8000/", "http://user@localhost:8/",
+                "http://[::ffff:127.0.0.1]:8/", "http://localhost./x",
+                "http://app.localhost:3000/"):
+        assert fetch(url=url) == f"got {url}"
+    assert len(prompts) == 12                      # a SESSION answer kept nothing
+    assert all(r.startswith("fetching from this machine") for _, r in prompts)
+    assert "localhost.example.com" not in "".join(u for u, _ in prompts)
+    fetch(url="http://localhost.example.com/")     # not this machine
+    assert len(prompts) == 12
+
+
+def test_a_local_fetch_with_nobody_to_ask_is_refused():
+    bus = EventBus()
+    fetch = observed("web_fetch", lambda url: "got it", bus,
+                     permission="allow")
+    assert fetch(url="https://example.com") == "got it"
+    refused = fetch(url="http://localhost:8000/v1/config")
+    assert refused.startswith("Error:") and "approval" in refused
+
+
 def test_ripgrep_command_passes_no_config_and_no_follow(root, monkeypatch):
     import io
     seen_cmd = []
@@ -717,3 +761,33 @@ def test_windows_trailing_dots_and_spaces_do_not_hide_a_secret_file():
     for p in (".env ", ".env.", ".git./config", ".ovat /x.json", "workflow.yml.",
               ".env::$DATA", "sub/.env:stream"):
         assert is_sensitive_path(p) is True, p
+
+
+def test_output_cut_inside_a_character_keeps_the_rest_readable(monkeypatch):
+    """The cap can fall inside a character. The whole text was then read as
+    the console's code page, which on Windows made every accent noise."""
+    from ovat.tools import shell
+    monkeypatch.setattr(shell.locale, "getpreferredencoding",
+                        lambda *a: "cp1252")
+    data = "déjà vu, café".encode()
+    assert shell._decode(data[:-1]) == "déjà vu, caf"
+    assert shell._decode(b"caf\xe9 ok") == "café ok"      # really cp1252
+
+
+def test_live_output_does_not_split_a_character_between_two_reads():
+    import os
+    import threading
+
+    from ovat.cli.shell import iter_display_lines
+    read, write = os.pipe()
+
+    def feed():
+        data = "prix: 5 €\n".encode()
+        for byte in data:                  # one byte per read, the worst case
+            os.write(write, bytes([byte]))
+            time.sleep(0.005)
+        os.close(write)
+
+    threading.Thread(target=feed, daemon=True).start()
+    with os.fdopen(read, "rb", buffering=0) as stream:
+        assert list(iter_display_lines(stream)) == ["prix: 5 €"]

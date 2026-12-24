@@ -810,3 +810,25 @@ def test_an_absolute_hardlink_is_refused(tmp_path, monkeypatch):
     ])
     with pytest.raises(RuntimeError, match="outside the install folder"):
         installer._extract(archive, str(tmp_path / "root"))
+
+
+def test_an_ovms_the_system_cannot_load_says_what_is_missing(monkeypatch):
+    """On Ubuntu 26.04 the ubuntu24 build ends in the loader, and doctor
+    showed the row green because a path was found."""
+    import subprocess
+
+    from ovat.cli import diagnostics
+    from ovat.core import ovms_installer, ovms_locator
+    done = subprocess.CompletedProcess([], 127, "", (
+        "/x/ovms: error while loading shared libraries: libpython3.12.so.1.0:"
+        " cannot open shared object file: No such file or directory\n"))
+    monkeypatch.setattr(ovms_installer.sys, "platform", "linux")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: done)
+    monkeypatch.setattr(ovms_locator, "find_ovms", lambda b=None: ("/x/ovms",
+                                                                   "PATH"))
+    assert "libpython3.12.so.1.0" in ovms_installer.cannot_start("/x/ovms")
+    row = diagnostics.check_ovms_serving()
+    assert row.status == "fail" and "libpython3.12.so.1.0" in row.detail
+    assert "24.04" in row.detail
+    done.stderr = "OpenVINO Model Server 2026.4.1\n"
+    assert ovms_installer.cannot_start("/x/ovms") is None

@@ -64,6 +64,12 @@ class OvatServerHandle:
         """Why there is no agent, when the build failed."""
         return self._ctx.build_error
 
+    @property
+    def history(self) -> list:
+        """The whole conversation, including what the screen has let go of."""
+        projector = self._ctx.projector
+        return list(projector.history) if projector is not None else []
+
     def subscribe(self, listener: Callable[[object], None]
                   ) -> Callable[[], None]:
         """Hear every report the AgentSession makes (Ready, BuildFailed,

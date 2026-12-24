@@ -75,7 +75,8 @@ class StatsBook:
     tool_calls: dict = field(default_factory=lambda: {
         "succeeded": 0, "failed": 0, "rejected": 0, "agreed": 0})
 
-    def snapshot(self) -> AgentStatsSnapshot:
+    def snapshot(self, context: int) -> AgentStatsSnapshot:
+        """`context` is the size of the conversation (AgentSession.context)."""
         completion = self.last_completion or 0
         return AgentStatsSnapshot(
             steps=self.turns,
@@ -85,9 +86,7 @@ class StatsBook:
             tool_calls_rejected=self.tool_calls["rejected"],
             tool_calls_failed=self.tool_calls["failed"],
             tool_calls_succeeded=self.tool_calls["succeeded"],
-            # The prompt of the last model call is the best picture of how
-            # full the context is that OVAT has (it has no window size).
-            context_tokens=self.last_prompt or 0,
+            context_tokens=context,
             last_turn_prompt_tokens=self.last_prompt or 0,
             last_turn_completion_tokens=completion,
             last_turn_duration=self.last_seconds,

@@ -25,6 +25,7 @@ manager to stop (an event once connected, its own cancel scope while still
 connecting) and WAITS for it to unwind before stopping the loop.
 """
 import asyncio
+import concurrent.futures
 import atexit
 import os
 import re
@@ -64,6 +65,10 @@ def _is_transport_error(exc: BaseException) -> bool:
                         BrokenPipeError, ConnectionError, EOFError)):
         return True
     return "connection closed" in str(exc).lower()
+
+
+# concurrent.futures.TimeoutError is its own class before Python 3.11.
+_TIMEOUTS = (TimeoutError, concurrent.futures.TimeoutError)
 
 
 class _MCPClientBase:
@@ -185,6 +190,15 @@ class _MCPClientBase:
             session.call_tool(name, args), self._loop)
         try:
             result = future.result(timeout=timeout)
+        except _TIMEOUTS:
+            # The server is still working on it. Say so, and stop waiting
+            # for it: the message used to be empty ("failed: ") and the call
+            # kept running on the server thread.
+            future.cancel()
+            return (f"Error: MCP tool '{name}' did not answer within "
+                    f"{timeout:g} s and was given up on. If this tool is "
+                    f"meant to take longer, raise call_timeout on its entry "
+                    f"in the workflow.")
         except Exception as exc:
             if _is_transport_error(exc) and self._reconnect():
                 session = self._session
@@ -192,6 +206,12 @@ class _MCPClientBase:
                     retry = asyncio.run_coroutine_threadsafe(
                         session.call_tool(name, args), self._loop)
                     result = retry.result(timeout=timeout)
+                except _TIMEOUTS:
+                    retry.cancel()
+                    return (f"Error: MCP tool '{name}' did not answer within "
+                            f"{timeout:g} s and was given up on. If this tool "
+                            f"is meant to take longer, raise call_timeout on "
+                            f"its entry in the workflow.")
                 except Exception as retry_exc:
                     self._error = retry_exc
                     return f"Error: MCP tool '{name}' failed: {retry_exc}"

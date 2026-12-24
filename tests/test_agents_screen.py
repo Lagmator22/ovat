@@ -148,3 +148,47 @@ def test_the_card_shown_is_the_one_the_factory_read():
     text = AgentsScreen(session)._subagents_text().plain
     assert "math-agent v1.0.0: add, mul" in text
     assert "card" not in info["tools"][1]
+
+
+def _shown(app, selector):
+    from textual.widgets import Static
+    widget = app.screen.query_one(selector, Static)
+    content = getattr(widget, "content", None)
+    if content is None:
+        content = widget.renderable
+    return getattr(content, "plain", str(content))
+
+
+def test_the_server_and_peer_panels_follow_the_session_not_the_first_draw():
+    """They were drawn once: /serve, /serve stop and a rebuilt agent never
+    showed up, even on r or the one second timer."""
+    async def scenario():
+        session = FakeSession()
+        session.serving = False
+
+        class Harness(App):
+            def on_mount(self):
+                self.push_screen(AgentsScreen(session))
+
+        app = Harness()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert "not serving" in _shown(app, "#agents-serving")
+            session.serving = True
+            session.listening = False
+            await pilot.press("r")
+            await pilot.pause()
+            assert "starting" in _shown(app, "#agents-serving")
+            session.listening = True
+            await pilot.press("r")
+            await pilot.pause()
+            assert "● serving" in _shown(app, "#agents-serving")
+            session.info = {"subagents": [{"name": "newcomer",
+                                           "where": "workflow",
+                                           "description": "just built"}],
+                            "tools": []}
+            await pilot.press("r")
+            await pilot.pause()
+            assert "newcomer" in _shown(app, "#agents-subagents")
+
+    asyncio.run(scenario())

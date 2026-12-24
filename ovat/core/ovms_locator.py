@@ -10,7 +10,8 @@ messages can say exactly where it came from:
   1. an explicit path (the `model.ovms_binary` YAML field): file or folder
   2. the OVAT_OVMS environment variable: same semantics
   3. PATH (shutil.which): the classic case
-  4. well-known install folders per OS
+  4. well-known install folders per OS (the managed ~/.ovat/ovms first),
+     then ./ovms, but only in a folder the person has trusted
 
 Launching by full path works without setupvars.bat for the common case:
 Windows searches an exe's own directory for its DLLs first, and start()
@@ -48,26 +49,45 @@ _KNOWN_DIRS = (
 )
 
 
-def _search_dirs() -> list[str]:
-    """Every folder worth checking, resolved at CALL time.
+def _local_dirs() -> list[str]:
+    """./ovms and ./ovms/bin, which depend on the working directory and so
+    cannot sit in _KNOWN_DIRS.
 
-    ./ovms comes first and is not in _KNOWN_DIRS because it depends on the
-    working directory, which a module-level constant cannot see. It is here
-    because the README's own instructions put OVMS there: the install steps
-    say to run `curl -L ...ovms.zip -o ovms.zip` and `tar -xf ovms.zip` from
-    inside the clone, which unpacks to <repo>/ovms.
-
-    That folder was in none of the searched locations, so a user who followed
-    the documentation exactly was told "not found ... known folders all empty"
-    and had to set OVAT_OVMS by hand. It went unnoticed because every machine
-    that tested it already had OVMS installed somewhere else.
-
-    Everything else, including the managed ~/.ovat/ovms, is in _KNOWN_DIRS.
+    Only in a folder the person has trusted. `ovat doctor` and `ovat serve`
+    RUN the binary they find, and a Linux probe also puts <root>/lib/python on
+    the import path, so a cloned repo that ships its own ovms folder would run
+    its own code the moment a first diagnostic was typed in it. Trust is the
+    same per-user decision that guards a repo's workflow.yml (`ovat init`,
+    `ovat agent --trust` and `/trust` record it).
     """
+    from ovat.agentic import trust
+    here = os.getcwd()
+    if trust.status(here) != "trusted":
+        return []
     local = [os.path.abspath("ovms")]
     if sys.platform != "win32":
         local.append(os.path.abspath(os.path.join("ovms", "bin")))
-    return local + _KNOWN_DIRS
+    return local
+
+
+def _untrusted_local() -> str | None:
+    """The ./ovms folder that was NOT used because the folder is untrusted."""
+    for folder in (os.path.abspath("ovms"),
+                   os.path.abspath(os.path.join("ovms", "bin"))):
+        if _as_binary(folder) and not _local_dirs():
+            return folder
+    return None
+
+
+def _search_dirs() -> list[str]:
+    """Every folder worth checking, resolved at CALL time.
+
+    The managed ~/.ovat/ovms comes first: it is the copy `ovat setup` put
+    there itself. ./ovms (where a manual unzip inside a project lands) comes
+    after the fixed folders and only in a trusted working directory, see
+    _local_dirs().
+    """
+    return _KNOWN_DIRS + _local_dirs()
 
 
 def _as_binary(path: str) -> str | None:
@@ -111,4 +131,9 @@ def find_ovms(explicit: str | None = None) -> tuple[str | None, str]:
         if found:
             return found, f"known location ({folder})"
 
+    skipped = _untrusted_local()
+    if skipped:
+        return None, (f"{skipped} was not used: this folder is not trusted, "
+                      f"and ovat would run that program. Set OVAT_OVMS to "
+                      f"it, or trust the folder (`ovat agent --trust`)")
     return None, "not found (config, OVAT_OVMS, PATH, known folders all empty)"

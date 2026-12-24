@@ -336,8 +336,13 @@ def run(
         import openai
 
         if isinstance(exc, openai.APIError):
+            from ovat.providers.backend import explain_error
             rprint(f"[red]Error talking to OVMS at "
                    f"{esc(cfg.model.ovms_url)}[/red]: {esc(exc)}")
+            hint = explain_error(exc, cfg.model.ovms_url, cfg.model.name,
+                                 cfg.model.request_timeout, config)
+            if hint:
+                rprint(esc(hint))
         else:
             rprint(f"[red]The run failed[/red] "
                    f"({esc(type(exc).__name__)}): {esc(exc)}")
@@ -350,7 +355,10 @@ def run(
         # budget that is too small. On a GPU the same run never comes close,
         # which is why this had to be found on the slowest machine, not the
         # fastest.
-        if "timed out" in str(exc).lower() or "timeout" in type(exc).__name__.lower():
+        from ovat.providers.backend import is_unreachable
+        if not is_unreachable(exc, cfg.model.ovms_url) and (
+                "timed out" in str(exc).lower()
+                or "timeout" in type(exc).__name__.lower()):
             rprint("")
             rprint("[yellow]That was a timeout, not a crash.[/yellow] The "
                    "server is probably fine, the budget was too small.")
@@ -836,6 +844,9 @@ def chat(
                                    system_prompt=cfg.agent.system_prompt)
     finally:
         retriever.close()
+    # As in run(): the reasoning is not the answer. All of it is shown when
+    # there is nothing else (a --max-tokens cap that cut the model off).
+    answer = ui.strip_thinking(answer) or answer
     rprint(esc(answer.strip()), highlight=False)   # see run(): printed as written
     if sources:
         rprint("\n[dim]sources:[/dim] " + ", ".join(esc(s) for s in sources))
@@ -853,7 +864,8 @@ def index(
     chunks. After this, `ovat run` can answer questions from those documents.
     """
     from ovat.agent.factory import build_rag
-    from ovat.rag.indexer import index_folder, iter_text_files, record_index
+    from ovat.rag.indexer import (index_folder, iter_text_files, record_index,
+                                  removed_sources)
 
     cfg = _load_config(config)
     if cfg.rag is None:
@@ -924,6 +936,12 @@ def index(
                 size=cfg.rag.chunk.size, overlap=cfg.rag.chunk.overlap,
                 on_progress=tick,
             )
+        # Files that were deleted or emptied since the last run: take their
+        # chunks out, or the index keeps answering from them.
+        gone = removed_sources(cfg.rag.retriever.db_path, folder,
+                               summary["indexed"])
+        if gone:
+            retriever.forget(gone)
     except FileNotFoundError as exc:
         rprint(f"[red]{esc(exc)}[/red]")
         raise typer.Exit(code=1)
@@ -931,9 +949,13 @@ def index(
         # Close the vector store so every chunk is flushed to the .db file and
         # its lock is released, even when indexing fails halfway.
         retriever.close()
-    record_index(cfg.rag.retriever.db_path, summary["indexed"])
+    record_index(cfg.rag.retriever.db_path, summary["indexed"], removed=gone)
     rprint(f"[green]Indexed[/green] {summary['chunks']} chunks "
            f"from {summary['files']} files.")
+    if gone:
+        rprint(f"[yellow]Removed[/yellow] {len(gone)} file"
+               f"{'' if len(gone) == 1 else 's'} that no longer exist or are "
+               f"empty from the index.")
 
 
 def _trust_after_init(written: str) -> None:
@@ -1530,6 +1552,9 @@ def serve(
     else:
         rprint("[red]OVMS exited without becoming ready.[/red] "
                f"See {esc(server.log_path)} for the reason.")
+        why = server.why_it_ended()
+        if why:
+            rprint(f"[dim]It says:[/dim] {esc(why)}")
         raise typer.Exit(code=1)
 
 

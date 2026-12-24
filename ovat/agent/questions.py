@@ -33,6 +33,9 @@ class QuestionBroker:
     def __init__(self, on_request: Callable[[QuestionRequest], None]
                  | None = None, timeout: float | None = 1800.0):
         self.on_request = on_request
+        # Called when a question ends with no one answering (timeout, turn or
+        # subagent cancelled), so a UI still showing it can close it.
+        self.on_finish: Callable[[QuestionRequest], None] | None = None
         self.timeout = timeout
         self._open: dict[int, QuestionRequest] = {}
         self._lock = threading.Lock()
@@ -64,7 +67,7 @@ class QuestionBroker:
             request = self._open.get(request_id)
         if request is None:
             return False
-        return self._finish(request, answer)
+        return self._finish(request, answer, by_person=True)
 
     def cancel_all(self) -> None:
         """No answer for everything still open (the turn was cancelled)."""
@@ -87,10 +90,16 @@ class QuestionBroker:
         with self._lock:
             return list(self._open.values())
 
-    def _finish(self, request: QuestionRequest, answer: str | None) -> bool:
+    def _finish(self, request: QuestionRequest, answer: str | None,
+                by_person: bool = False) -> bool:
         with self._lock:
             if self._open.pop(request.id, None) is None:
                 return False
         request.answer = answer
         request._done.set()
+        if not by_person and self.on_finish is not None:
+            try:
+                self.on_finish(request)
+            except Exception:
+                pass            # the UI's notice must never break the agent
         return True

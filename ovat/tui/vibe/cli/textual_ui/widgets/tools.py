@@ -1,3 +1,4 @@
+# Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
@@ -146,6 +147,12 @@ def _result_is_collapsible(entry: PublicEffectEntry) -> bool:
     return effect_result_is_collapsible(entry.detail)
 
 
+def _plain_line(text: str) -> str:
+    """Header text as one line without escape or control bytes (Textual
+    writes ESC to the terminal as it is)."""
+    return " ".join(clean_output(text or "").split())
+
+
 def _failed_header_display(
     entry: PublicEffectEntry, state: FailedEffectState
 ) -> EffectResultDisplay:
@@ -176,6 +183,7 @@ class ToolGroupHeader(ClickWithoutDragMixin, StatusMessage):
         self._categories: list[ToolEffectKind] = []
         self._has_reasoning = False
         self._last_state = IndicatorState.SUCCESS
+        self._failed = 0
         self._is_collapsed = True
         self.add_class("tool-group-header")
 
@@ -201,6 +209,11 @@ class ToolGroupHeader(ClickWithoutDragMixin, StatusMessage):
         # Track the last settled outcome. The group stays spinning in
         # present tense until finalize() / stop_spinning().
         self._last_state = state
+        # OVAT: a collapsed group only showed a red or green triangle, so a
+        # failed delegate read as "Ran subagents". Count failures in the text.
+        if state == IndicatorState.ERROR:
+            self._failed += 1
+            self._update_text()
 
     def stop_spinning(self, success: bool = True) -> None:
         super().settle(self._last_state)
@@ -221,7 +234,10 @@ class ToolGroupHeader(ClickWithoutDragMixin, StatusMessage):
         ]
         if self._has_reasoning:
             labels.append("thinking" if self._is_spinning else "thought")
-        return ", ".join(labels).capitalize()
+        text = ", ".join(labels).capitalize()
+        if self._failed:
+            text += f" ({self._failed} failed)"
+        return text
 
     def _format_text(self, content: str) -> Content:
         return Content(content)
@@ -401,11 +417,15 @@ class ToolCallMessage(StatusMessage):
         return self._header_parts()[2]
 
     def _header_parts(self) -> tuple[str, str, str]:
+        # OVAT: both render paths (get_content and _set_text) take their text
+        # from here or from set_result_text, and header text can come from a
+        # remote agent or a model's arguments, so it is made plain here.
         if display := self._settled_display():
-            return display.verb, display.message, display.suffix
+            return (display.verb, _plain_line(display.message),
+                    _plain_line(display.suffix))
         display = self._call_display()
         message = display.message if display.message is not None else display.summary
-        return display.verb, message, display.suffix
+        return display.verb, _plain_line(message), _plain_line(display.suffix)
 
     def _settled_display(self) -> EffectResultDisplay | None:
         state = self._entry.state
@@ -451,6 +471,9 @@ class ToolCallMessage(StatusMessage):
             self._verb_widget.update(verb)
             self._verb_widget.display = bool(verb)
         if self._text_widget:
+            # OVAT: a header can carry text from a remote agent's error, and
+            # Textual writes escape bytes to the terminal as they are.
+            text = _plain_line(text)
             content = linkify_urls_in_text(text) if linkify else text
             self._text_widget.update(content)
         self._update_suffix(suffix)

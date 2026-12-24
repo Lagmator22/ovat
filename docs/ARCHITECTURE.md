@@ -604,8 +604,10 @@ export PYTHONPATH=${PWD}/ovms/lib/python
 ```
 
 **Where the locator looks**, in order: the config's `ovms_binary`, then
-`OVAT_OVMS`, then `PATH`, then `./ovms`, `~/.ovat/ovms`, `~/ovms_windows`,
-`~/ovms`, `C:\ovms`. Windows installs are never on `PATH`, which is why
+`OVAT_OVMS`, then `PATH`, then `~/.ovat/ovms`, `~/ovms_windows`,
+`~/ovms`, `C:\ovms`, and last `./ovms`, which counts only in a folder you
+have trusted (`ovat agent --trust`): `ovat doctor` and `ovat serve` run the
+binary they find, and a cloned repo must not get to run its own. Windows installs are never on `PATH`, which is why
 `serve` works anyway, and why nothing in OVAT ever edits it. If yours lives
 somewhere else:
 
@@ -1206,8 +1208,8 @@ installs and runs.
 
 **Planned or open:**
 
-- OVMS 2026.4.1 measured on Linux, and GPU/NPU verification on Linux, which
-  WSL2 cannot give (no `/dev/dri`).
+- The NPU on Linux, which WSL2 does not offer. The GPU was run there on
+  2026-12-24 (Ubuntu 24.04, OVMS 2026.4.1, Intel's own compute runtime).
 - GPU utilisation without Intel UT.
 - Stress tests and an API reference.
 - One question is left open on purpose: whether a full **static** KV cache
