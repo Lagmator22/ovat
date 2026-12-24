@@ -1,3 +1,4 @@
+# Changed by OVAT from Mistral Vibe (commit 4ae5c59). See NOTICE.
 """Harden Textual's input path against malformed terminal bytes.
 
 Three defenses, applied by rebinding ``XTermParser`` in every imported
@@ -34,7 +35,9 @@ from collections.abc import Iterable
 import os
 import re
 import sys
+from time import monotonic
 
+from textual import constants
 from textual._xterm_parser import XTermParser
 from textual.message import Message
 
@@ -121,6 +124,21 @@ class FilteringXTermParser(XTermParser):
         super().__init__(debug)
         self._sgr_mouse_requested = False
         self._pending_color_report = ""
+        self._pending_since = 0.0  # OVAT
+
+    # OVAT: a chunk that ends in ESC is held back, as it may be the start of a
+    # colour report cut in two. It may also be the Esc key, and that was held
+    # until the next key came: one press did nothing. After Textual's own delay
+    # it goes on. ESC ] (Alt+]) had the same problem.
+    def tick(self) -> Iterable[Message]:
+        held = self._pending_color_report
+        if (
+            held in {"\x1b", "\x1b]"}
+            and monotonic() - self._pending_since >= constants.ESCAPE_DELAY
+        ):
+            self._pending_color_report = ""
+            yield from super().feed(held)
+        yield from super().tick()
 
     def feed(self, data: str) -> Iterable[Message]:
         if not data:
@@ -132,6 +150,7 @@ class FilteringXTermParser(XTermParser):
         self._pending_color_report = ""
         filtered = filter_input(data)
         filtered, self._pending_color_report = _split_partial_color_report(filtered)
+        self._pending_since = monotonic()  # OVAT
         # An empty `data` is the driver's EOF signal and must reach the base
         # parser. But if a non-empty chunk was *entirely* noise, feeding the
         # resulting "" would wrongly trip EOF, so we yield nothing instead.
