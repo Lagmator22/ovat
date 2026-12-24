@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ovat.tui.vibe.observability.logging import logger
 from ovat.tui.vibe.utils.images import IMAGE_EXTENSIONS
 from ovat.tui.vibe.utils.platform import is_windows
 
@@ -27,18 +28,18 @@ def maybe_prepend_at_for_image_path(pasted: str) -> str:
 
 def maybe_prepend_at_for_path(pasted: str) -> str:
     """Turn a standalone pasted path, or a newline-delimited path list, into mentions."""
-    lines = [line.strip() for line in pasted.splitlines() if line.strip()]
-    if not lines:
+    # OVAT: the reading of a drop is in ovat/tui/dropped.py. The original knew
+    # one path per line; several files come on one line, and that raised.
+    # A file from outside the project is copied where the server may read it;
+    # its own path would be refused.
+    from ovat.tui import dropped
+
+    try:
+        paths = [str(dropped.take(path)) for path in dropped.paths_in(pasted)]
+    except Exception:  # a paste is never a reason to end the app
+        logger.warning("A paste could not be read as files", exc_info=True)
         return pasted
-
-    mentions: list[str] = []
-    for line in lines:
-        mention = _path_mention(line)
-        if mention is None:
-            return pasted
-        mentions.append(mention)
-
-    return " ".join(mentions)
+    return " ".join(f"@{_quote_if_needed(p)}" for p in paths) + " " if paths else pasted
 
 
 def rewrite_bare_image_paths_in_text(text: str) -> str:
@@ -71,33 +72,14 @@ def _is_image_file(candidate: str) -> bool:
     except RuntimeError:
         # `~unknownuser/...` raises when the user cannot be resolved.
         return False
-    return (
-        resolved.is_absolute()
-        and resolved.suffix.lower() in IMAGE_EXTENSIONS
-        and resolved.is_file()
-    )
-
-
-def _path_mention(text: str) -> str | None:
-    if text.startswith("@"):
-        return None
-    candidate = _unescape_spaces(_strip_matched_quotes(text))
-    if not candidate:
-        return None
     try:
-        path = Path(candidate).expanduser()
-    except RuntimeError:
-        return None
-    if not path.is_absolute() or not path.exists():
-        return None
-    # OVAT: a dropped file from outside the project is copied where the server
-    # may read it (ovat/tui/dropped.py); its own path would be refused.
-    from ovat.tui import dropped
-
-    taken = dropped.take(path)
-    if taken != path.resolve():
-        candidate = str(taken)
-    return f"@{_quote_if_needed(candidate)}"
+        return (
+            resolved.is_absolute()
+            and resolved.suffix.lower() in IMAGE_EXTENSIONS
+            and resolved.is_file()
+        )
+    except (OSError, ValueError):  # OVAT: "File name too long" ended the app
+        return False
 
 
 def _quote_if_needed(path: str) -> str:

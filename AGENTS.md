@@ -226,6 +226,8 @@ as always `"stop"`.
   dragged onto the terminal.
 - `ovat/agent/pictures.py`: joins an "[Attached image: ...]" line with the
   picture when a request goes out; only the agent TUI turns it on.
+- `ovat/tui/server/attachments.py`: which pages of the attached documents the
+  model reads when they do not all fit.
 - `ovat/pdf.py`: PDF text and pages as pictures (pypdfium2, extra `pdf`).
   `vibe/` is the COPIED terminal client (Apache-2.0, see `NOTICE` and
   `vibe/LICENSE`); it talks JSON-RPC to OVAT's own app server in `server/`

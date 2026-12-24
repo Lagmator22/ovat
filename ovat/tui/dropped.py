@@ -14,6 +14,7 @@ which this machine does not have. That is said, with what to do about it.
 """
 import os
 import re
+import shlex
 import time
 from pathlib import Path
 
@@ -83,6 +84,59 @@ def limit(suffix: str) -> int:
     return MAX_TEXT_BYTES if suffix in TEXT_EXTENSIONS else 0
 
 
+# Far more than any real drop; a pasted document is not searched for paths.
+MAX_DROP_CHARS = 64 * 1024
+_WINDOWS_WORD = re.compile(r'"([^"]+)"|\'([^\']+)\'|(\S+)')
+
+
+def exists(path: Path) -> bool:
+    """Path.exists() for any text at all: a long line that is no path raises
+    "File name too long" there, and that ended the app."""
+    try:
+        return path.exists()
+    except (OSError, ValueError):
+        return False
+
+
+def absolute(text: str) -> Path | None:
+    try:
+        path = Path(text).expanduser()
+    except RuntimeError:                    # ~nobody
+        return None
+    return path if path.is_absolute() and exists(path) else None
+
+
+def paths_in(pasted: str, windows: bool = os.name == "nt") -> list[Path]:
+    """The files of a drop, or [] when the text is anything else.
+
+    Terminals differ: one path as it is, one in quotes, one per line, or, for
+    several files, all on one line with spaces between them. Outside Windows
+    every special character has a backslash, "report\\ \\(2\\).pdf", as in a
+    shell. Every part has to be an existing absolute path."""
+    if len(pasted) > MAX_DROP_CHARS:
+        return []
+    found: list[Path] = []
+    for line in filter(None, map(str.strip, pasted.splitlines())):
+        whole = absolute(line)
+        if whole is not None:
+            found.append(whole)
+            continue
+        if windows:
+            words = ["".join(m.groups(default=""))
+                     for m in _WINDOWS_WORD.finditer(line)]
+        else:
+            try:
+                words = shlex.split(line)
+            except ValueError:              # a quote that is never closed
+                return []
+        for word in words:
+            path = absolute(word)
+            if path is None:
+                return []
+            found.append(path)
+    return found
+
+
 def take(path: Path) -> Path:
     """`path`, or the copy of it when it lies outside the project."""
     path = path.resolve()
@@ -112,7 +166,7 @@ def not_here(pasted: str, over_ssh: bool) -> str | None:
     text = pasted.strip().strip("'\"").replace("\\ ", " ")
     if (not over_ssh or "\n" in text or not _FOREIGN.match(text)
             or not limit(Path(text.replace("\\", "/")).suffix)
-            or Path(text).expanduser().exists()):
+            or absolute(text) is not None):
         return None
     name = text.replace("\\", "/").rsplit("/", 1)[-1]
     return (f"{name} is on your own computer; OVAT runs on the other end of "

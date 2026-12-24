@@ -90,7 +90,7 @@ pdf = ["pypdfium2>=4.30"]
 # new minor release could break every fresh install. 8.2.7 and 8.2.8 are the
 # versions the suite has run on. Raise the ceiling after testing a new one.
 tui = ["textual>=8.2.7,<8.3", "pyfiglet", "anyio", "jsonpatch", "pyperclip",
-       "sounddevice>=0.5", "pypdfium2>=4.30",
+       "sounddevice>=0.5", "pypdfium2>=4.30", "pillow>=10",
        # /config edits workflow.yml and must keep the user's comments; PyYAML
        # drops them. Not in the base install: only the settings screen writes.
        "ruamel.yaml",

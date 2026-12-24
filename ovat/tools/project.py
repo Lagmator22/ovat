@@ -70,7 +70,7 @@ def resolve_inside(raw: str, root: Path) -> tuple[Path | None, str | None]:
         path = root / path
     try:
         resolved = path.resolve()
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         return None, f"cannot resolve {raw}: {exc}"
     if resolved != root and not resolved.is_relative_to(root):
         return None, (f"{raw} is outside the project folder ({root}). "

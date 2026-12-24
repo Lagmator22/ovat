@@ -279,6 +279,17 @@ class OvatAgentApp(WaitingInputs, VibeApp):
             return
         super().action_interrupt_or_quit()
 
+    async def _prepare_prompt_or_abort(self, message: str):
+        """Whatever is wrong with an attached file, the app stays open and
+        what was typed goes back into the prompt."""
+        try:
+            return await super()._prepare_prompt_or_abort(message)
+        except Exception as exc:
+            await self._remove_loading_widget()
+            await self._note(f"This could not be sent: {type(exc).__name__}: "
+                             f"{str(exc)[:300]}", "error")
+            return None
+
     def _compacting(self) -> bool:
         return (self.event_handler is not None
                 and self.event_handler.current_compact is not None)

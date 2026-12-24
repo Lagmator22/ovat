@@ -12,6 +12,7 @@ request is asked again without the picture, and told that it cannot see it:
 otherwise small models describe a picture they never got.
 """
 import base64
+import io
 import re
 from pathlib import Path
 
@@ -20,11 +21,32 @@ from ovat.agent.compaction import ENVELOPE_START
 MARKER = re.compile(r"^\[Attached image: (.+)\]$", re.MULTILINE)
 MIMES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
          ".gif": "image/gif", ".webp": "image/webp"}
-MAX_BYTES = 10 * 1024 * 1024
+MAX_BYTES = 25 * 1024 * 1024
 # Every request carries them again, so only the newest go along.
-MAX_PICTURES = 4
+MAX_PICTURES = 20
+# Vision models look at about 900 pixels; more only makes the request slow.
+LONG_SIDE = 1280
+_SMALL = 300 * 1024
 UNSEEN = ("\n(You cannot see this image: the model has no vision. Say so; do "
           "not guess what it shows.)")
+
+
+def _shrunk(data: bytes, mime: str) -> tuple[bytes, str]:
+    """A big photo made small. As it is without Pillow, or when Pillow cannot
+    read it: then the model server decides."""
+    if len(data) <= _SMALL:
+        return data, mime
+    try:
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(data)) as picture:
+            picture.draft("RGB", (LONG_SIDE, LONG_SIDE))
+            small = ImageOps.exif_transpose(picture).convert("RGB")
+        small.thumbnail((LONG_SIDE, LONG_SIDE))
+        out = io.BytesIO()
+        small.save(out, "JPEG", quality=85)
+    except Exception:
+        return data, mime
+    return out.getvalue(), "image/jpeg"
 
 
 class Pictures:
@@ -36,6 +58,7 @@ class Pictures:
         self.root = Path(root).resolve()
         self.attached = attached
         self.seen: bool | None = None       # None: not tried yet
+        self._urls: dict = {}               # every turn sends them again
 
     def _data_url(self, name: str) -> str | None:
         path = (self.root / name).resolve()
@@ -45,10 +68,16 @@ class Pictures:
                     or not path.is_relative_to(self.root)
                     or path.stat().st_size > MAX_BYTES):
                 return None
-            data = path.read_bytes()
+            stamp = (path, path.stat().st_mtime_ns)
+            if stamp not in self._urls:
+                if len(self._urls) >= 2 * MAX_PICTURES:
+                    self._urls.clear()
+                data, mime = _shrunk(path.read_bytes(), mime)
+                self._urls[stamp] = (
+                    f"data:{mime};base64,{base64.b64encode(data).decode()}")
+            return self._urls[stamp]
         except OSError:
             return None
-        return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
     @staticmethod
     def _named(message: dict) -> list[str]:

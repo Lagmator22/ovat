@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+from ovat.agent.pictures import MAX_BYTES
 from ovat.agentic import session as s
 from ovat.text import THINK_CLOSE, THINK_OPEN
 from ovat.tools import project
@@ -58,7 +59,6 @@ from ovat.tui.vibe.app_server.protocol import (ProtocolErrorCode,
 QUEUE_MAX = 32
 STREAM_FLUSH_SECONDS = 0.05
 MIN_LOOP_SECONDS = 5
-_MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _MIME_TO_EXT = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -781,10 +781,10 @@ def _materialize_image(
                 ProtocolErrorCode.INVALID_PARAMS,
                 f"Invalid image data: {exc}",
             ) from exc
-        if not raw or len(raw) > _MAX_IMAGE_BYTES:
+        if not raw or len(raw) > MAX_BYTES:
             raise RpcError(
                 ProtocolErrorCode.INVALID_PARAMS,
-                "Inline image is empty or exceeds 10 MB limit",
+                "Inline image is empty or exceeds the 25 MB limit",
             )
         paste_dir.mkdir(parents=True, exist_ok=True)
         filename = f"image-{uuid4().hex[:10]}{ext}"
@@ -817,10 +817,10 @@ def _materialize_image(
             ProtocolErrorCode.INVALID_PARAMS,
             f"Unsupported image file extension: {ext or '(none)'}",
         )
-    if stat.st_size <= 0 or stat.st_size > _MAX_IMAGE_BYTES:
+    if stat.st_size <= 0 or stat.st_size > MAX_BYTES:
         raise RpcError(
             ProtocolErrorCode.INVALID_PARAMS,
-            "Image file is empty or exceeds 10 MB limit",
+            "Image file is empty or exceeds the 25 MB limit",
         )
 
     # First: from the home folder this one, in ~/.ovat, is inside the project

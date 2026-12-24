@@ -213,7 +213,7 @@ def test_a_dropped_file_from_anywhere_becomes_a_mention(tmp_path, monkeypatch):
     picture = make_png(elsewhere / "it's a [cat].png")
     for typed in (f'"{picture}"', str(picture)):
         mention = maybe_prepend_at_for_path(typed)
-        copy = Path(mention[1:].strip("'\""))
+        copy = Path(mention.strip()[1:].strip("'\""))
         assert copy.parent == tmp_path / "taken"
         assert copy.name == "it_s a _cat_.png"      # one copy, dropped twice
         assert copy.read_bytes() == picture.read_bytes()
@@ -246,6 +246,63 @@ def test_a_dropped_file_from_anywhere_becomes_a_mention(tmp_path, monkeypatch):
         "see /etc/hosts please")
 
 
+def test_several_files_dropped_at_once(tmp_path, monkeypatch):
+    """They come on one line, with spaces between. That was read as one path,
+    macOS answered "File name too long", and the app ended."""
+    pytest.importorskip("textual")
+    from ovat.tui import dropped
+    from ovat.tui.dropped import paths_in
+    from ovat.tui.vibe.cli.textual_ui.widgets.chat_input.paste_path import (
+        maybe_prepend_at_for_path, rewrite_bare_image_paths_in_text)
+    far = tmp_path / "Image Processing Lab files" / "Lab programmes"
+    far.mkdir(parents=True)
+    files = [make_png(far / f"A{n} (copy) & more's.png") for n in range(10)]
+
+    def shell(path):                    # what a terminal on macOS types
+        return "".join(c if c.isalnum() or c in "/._-" else "\\" + c
+                       for c in str(path))
+    if os.name != "nt":
+        assert paths_in(" ".join(map(shell, files)) + " ") == files
+        assert paths_in(shell(files[0])) == [files[0]]
+    assert paths_in(" ".join(f'"{f}"' for f in files), windows=True) == files
+    assert paths_in("\n".join(map(str, files))) == files
+    assert paths_in(str(files[0])) == [files[0]]            # nothing escaped
+    # not a drop: left as it was typed, however long or odd
+    long = "/" + "very long name " * 400
+    for text in (long, "/compact", "", "  ", "/a 'b", "~nobody-here/x",
+                 f"look at {files[0]}", "x" * 100_000, "/a\0b"):
+        assert paths_in(text) == [], text[:20]
+        assert maybe_prepend_at_for_path(text) == text
+    assert rewrite_bare_image_paths_in_text(long + ".png") == long + ".png"
+    assert rewrite_bare_image_paths_in_text("/" + "x" * 5000 + ".png")
+    monkeypatch.setattr(dropped, "folder", lambda: tmp_path / "taken")
+    typed = maybe_prepend_at_for_path("\n".join(map(str, files)))
+    assert typed.count("@") == 10 and len(os.listdir(tmp_path / "taken")) == 10
+
+
+def test_ten_files_dropped_on_the_running_app(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    from textual import events
+
+    from ovat.tui import dropped
+    from tests.test_vibe_agent_tui import run, running, until
+    monkeypatch.setattr(dropped, "folder", lambda: tmp_path / "taken")
+    far = tmp_path / ("a folder with a long name, as people have them" * 3)
+    far.mkdir()
+    files = [make_png(far / f"picture {n}.png") for n in range(10)]
+    line = " ".join(f'"{f}"' for f in files)
+
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            box = app.query_one("#input-body").input_widget
+            for text, wanted in ((line, 10), ("/" + "no such file " * 300, 0)):
+                box.text = ""
+                box.post_message(events.Paste(text))
+                await until(pilot, lambda: box.text)
+                assert box.text.count("@") == wanted and app.is_running
+    run(go())
+
+
 def test_a_drop_over_ssh_says_that_the_file_is_on_the_other_computer(tmp_path):
     pytest.importorskip("textual")
     from ovat.tui.dropped import not_here
@@ -273,6 +330,7 @@ def test_attached_files_reach_the_prompt(tmp_path, monkeypatch):
     project.mkdir()
     monkeypatch.setattr(dropped, "folder", lambda: taken)
     monkeypatch.setattr(host, "_MAX_PDF_CHARS", 40)
+    (tmp_path / "notes.docx").write_bytes(b"PK")
     monkeypatch.chdir(project)
     make_pdf(taken / "report.pdf", ["Leave is 23 days"])
     make_pdf(taken / "long.pdf", ["first page words"] * 9)
@@ -290,7 +348,7 @@ def test_attached_files_reach_the_prompt(tmp_path, monkeypatch):
             assert ('<context ref="report.pdf">\n[page 1]\nLeave is 23 days'
                     in prompt.prompt_text)
             assert prompt.display_text.startswith("look at")
-            assert "[cut here: page 3 of 9]" in (
+            assert "[not all of this file is here: pages 1-3 of 9]" in (
                 await of(taken / "long.pdf")).prompt_text
             scan = await of(taken / "scan.pdf")
             assert len(scan.images) == 4 and "context" not in scan.prompt_text
@@ -343,3 +401,78 @@ def test_dictation_takes_the_best_whisper_installed(tmp_path, monkeypatch):
     assert (Path(model).name, device) == ("whisper-base-int8-ov", None)
     monkeypatch.setenv("OVAT_WHISPER_MODEL", "mine")      # said is said
     assert whisper_settings(None, str(tmp_path))[0] == str(tmp_path / "mine")
+
+
+# ---- many files ----------------------------------------------------------------
+
+def test_many_documents_share_one_room_and_the_question_picks_the_pages():
+    pytest.importorskip("textual")
+    from ovat.tui.server.attachments import Document, fit
+    filler = "words that fill the page. " * 40
+    documents = [Document(f"r{n}.pdf", [f"Report {n}. {filler}"] + [
+        (f"The travel budget code is {n}. " if page == 7 else "") + filler
+        for page in range(1, 12)], 12) for n in range(15)]
+    note = fit(documents, "Which travel budget code has report 3?", 50_000)
+    sent = "\n".join(d.context() for d in documents)
+    assert len(sent) < 55_000 and "These 15 files are more than" in note
+    for n in range(15):                 # the start of each, and the right page
+        assert f"Report {n}." in sent and f"budget code is {n}." in sent
+    assert "[not all of this file is here: pages 1, 8 of 12]" in (
+        documents[14].context())
+
+    small = [Document("a.pdf", ["one", "", "three"], 3),
+             Document.of_text("n.txt", "x" * 9000)]
+    assert fit(small, "?") is None
+    assert small[0].context() == (
+        '<context ref="a.pdf">\n[page 1]\none\n\n[page 3]\nthree\n</context>')
+    assert small[1].context() == f'<context ref="n.txt">\n{"x" * 9000}\n</context>'
+    huge = [Document.of_text(f"{n}.txt", "y" * 100_000) for n in range(200)]
+    assert fit(huge, "?") and sum(len(d.context()) for d in huge) < 110_000
+
+
+def test_a_big_photo_is_made_small_once(tmp_path):
+    image = pytest.importorskip("PIL.Image")
+    photo = tmp_path / "photo.png"
+    image.effect_noise((2600, 1900), 90).save(photo)
+    assert photo.stat().st_size > 2_000_000
+    pictures = Pictures(tmp_path, {photo.resolve()})
+    line = [_user("[Attached image: photo.png]")]
+    url = pictures.shown(line)[0]["content"][1]["image_url"]["url"]
+    assert url.startswith("data:image/jpeg") and len(url) < 1_500_000
+    assert pictures.shown(line)[0]["content"][1]["image_url"]["url"] is url
+
+
+def test_what_was_not_read_is_said(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    from ovat.tui.server.methods.host import _why_not
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "a.docx").write_bytes(b"PK")
+    (tmp_path / "big.txt").write_bytes(b"x" * 200_000)
+    assert "is a folder" in _why_not(tmp_path / "folder")
+    assert "PDFs and text files" in _why_not(tmp_path / "a.docx")
+    assert "larger than 128 KB" in _why_not(tmp_path / "big.txt")
+
+
+def test_nothing_about_an_attachment_ends_the_app(tmp_path, monkeypatch):
+    pytest.importorskip("textual")
+    from ovat.tui.server.methods import host
+    from ovat.tui.vibe.cli.textual_ui.widgets.messages import ErrorMessage
+    from tests.test_vibe_agent_tui import run, running, say, until
+
+    async def go():
+        async with running() as (app, pilot, fake, handle):
+            async def broken(message, **kwargs):
+                raise ValueError("no such luck")
+            workspace = app.app_server.resources.workspace
+            works = workspace.prepare_prompt
+            monkeypatch.setattr(workspace, "prepare_prompt", broken)
+            await say(pilot, "look at this")
+            await until(pilot, lambda: app.query(ErrorMessage))
+            assert "no such luck" in app.query_one(ErrorMessage)._error
+            assert app.query_one("#input-body").value == "look at this"
+            await until(pilot, lambda: not app._is_busy())
+            monkeypatch.setattr(workspace, "prepare_prompt", works)
+            await pilot.press("enter")
+            await until(pilot, lambda: fake.asked == ["look at this"])
+    run(go())
+    assert host.MAX_PICTURES == 20

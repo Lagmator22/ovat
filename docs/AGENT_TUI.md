@@ -94,14 +94,17 @@ on, and `r` refreshes.
 
 ## Pictures, PDFs and voice
 
-- Drag a file onto the prompt, or type `@` and its name. Pictures, PDFs and
-  text files work, from any folder.
+- Drag one file or many onto the prompt, or type `@` and a name. Pictures, PDFs
+  and text files work, from any folder. OVAT says which files it could not read.
 - A model with vision (Gemma 4, Qwen3.5) gets the picture itself, on the native
   engine. One without vision is told that it cannot see it, so it does not make
   something up.
-- The text of a PDF goes into the question page by page, up to about 40 000
-  characters. The first four pages of a scan go as pictures. For many or long
-  PDFs put them in a folder and run `ovat index`.
+- The model looks at the newest 20 pictures. Big photos are made smaller first.
+- The text of PDFs and text files goes into the question page by page. There is
+  one room for all of them, about 80 000 characters. When they need more, each
+  gives its first page, then the pages that share the most words with your
+  question, and OVAT says so. The first four pages of a scan go as pictures. To
+  search everything, put the files in a folder and run `ovat index`.
 - Over SSH a dragged file is on your own computer, not where OVAT runs. OVAT
   says so; copy it over first.
 - `/voice`, then `Ctrl+R`, dictates with a local Whisper. It uses the microphone
