@@ -3,6 +3,9 @@ log, and edits that work when they were nearly right."""
 import os
 import sys
 
+import pytest
+
+
 def test_the_agent_knows_the_machine_and_the_project(tmp_path):
     from ovat.agent.factory import compose_system_prompt
     from ovat.config.workflow import WorkflowConfig
@@ -61,3 +64,61 @@ def test_the_end_of_a_long_log_is_kept(tmp_path):
     assert len(str(out)) < MAX_OUTPUT_CHARS + 500
     short = shell_impl(f'"{sys.executable}" -c "print(5)"', tmp_path)
     assert str(short).strip() == "5" and not short.display["truncated"]
+
+
+CART = ("class Cart:\n    def __init__(self, items=[]):\n"
+        "        self.items = items\n\n    def add(self, x):\n"
+        "        self.items.append(x)\n")
+
+
+@pytest.mark.parametrize("old, new", [
+    # the line numbers of read_file came along
+    ("     2→    def __init__(self, items=[]):\n     3→        self.items = items",
+     "     2→    def __init__(self, items=None):\n"
+     "     3→        self.items = items or []"),
+    # only in the old text
+    ("     2→    def __init__(self, items=[]):\n     3→        self.items = items",
+     "    def __init__(self, items=None):\n        self.items = items or []"),
+    # the indentation is off by the same amount everywhere
+    ("def __init__(self, items=[]):\n    self.items = items",
+     "def __init__(self, items=None):\n    self.items = items or []"),
+    ("        def __init__(self, items=[]):\n            self.items = items\n",
+     "        def __init__(self, items=None):\n"
+     "            self.items = items or []\n")])
+def test_an_edit_that_was_not_copied_exactly_is_still_understood(
+        tmp_path, old, new):
+    from ovat.tools.edit import edit_impl
+    (tmp_path / "cart.py").write_text(CART)
+    said = str(edit_impl("cart.py", old, new, tmp_path))
+    assert "Edited cart.py" in said, said
+    assert (tmp_path / "cart.py").read_text() == CART.replace(
+        "items=[]", "items=None").replace("= items\n", "= items or []\n")
+
+
+def test_an_edit_that_could_mean_two_places_is_not_guessed(tmp_path):
+    from ovat.tools.edit import edit_impl
+    text = "if a:\n    go()\nif b:\n        go()\n"
+    (tmp_path / "a.py").write_text(text)
+    for old in ("  go()  ", "if c:\n    go()", "\tgo()\n\tgo()"):
+        said = str(edit_impl("a.py", old, "stop()", tmp_path))
+        assert "was not found" in said, old
+    # indentation that does not shift evenly is another text
+    (tmp_path / "b.py").write_text("if a:\n    if b:\n        go()\n")
+    assert "was not found" in str(edit_impl(
+        "b.py", "if a:\nif b:\ngo()", "x", tmp_path))
+    said = str(edit_impl("a.py", "if bb:\n  go(1)", "x", tmp_path))
+    assert "may have changed since you read it. From line" in said and "go()" in said
+    assert (tmp_path / "a.py").read_text() == text
+    (tmp_path / ".env").write_text("TOKEN=hidden\n")
+    assert "hidden" not in str(edit_impl(".env", "TOKEN=x", "TOKEN=y", tmp_path))
+
+
+def test_an_edit_sent_twice_is_not_an_error(tmp_path):
+    from ovat.tools.edit import edit_impl
+    (tmp_path / "a.py").write_text("x = CODES[code]\n")
+    args = ("a.py", "CODES[code]", "CODES.get(code, 0)", tmp_path)
+    assert edit_impl(*args).startswith("Edited")
+    again = edit_impl(*args)
+    assert again.startswith("Nothing changed: a.py") and "most likely done" in again
+    # An edit that removes text says nothing about what is there.
+    assert edit_impl("a.py", "gone", "", tmp_path).startswith("Error:")

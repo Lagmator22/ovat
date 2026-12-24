@@ -5,7 +5,9 @@ Validates exact matches inside the project sandbox and collects
 `occurrences` (start_line, old lines, new lines) via `line_contexts()` so the
 TUI diff view can render inline changes cleanly.
 """
+import difflib
 import os
+import re
 from pathlib import Path
 
 from ovat.tools.project import (STAND_IN_ANSWER, Shown,
@@ -14,6 +16,7 @@ from ovat.tools.project import (STAND_IN_ANSWER, Shown,
                                 stand_in)
 
 
+_NUMBERED = re.compile(r"^ *\d+→")    # how read_file shows a line
 _AROUND, _MOST = 4, 60              # lines shown to the model after an edit
 
 
@@ -68,6 +71,69 @@ def _now_reads(modified: str, start_line: int, new: str) -> str:
     return "\n".join(shown)
 
 
+def _is_secret(path: Path, file_path: str, root: Path) -> bool:
+    shown = shown_path(path, root)
+    return (_names_sensitive(file_path, True) or _names_sensitive(shown, True)
+            or is_sensitive_path(shown, for_read=True))
+
+
+def _meant(original: str, old: str, new: str) -> tuple[str, str] | None:
+    """(old, new) as the file has them, when `old` is there but was not copied
+    exactly; None when that is not certain.
+
+    Two slips are common. The line numbers that read_file shows are copied with
+    the text ("  12→code"). And the indentation is off by the same amount on
+    every line; then `new` moves with it. Only a place that fits line by line,
+    and only one such place, is taken."""
+    lines = old.split("\n")
+    if all(_NUMBERED.match(line) for line in lines if line.strip()):
+        old = "\n".join(_NUMBERED.sub("", line) for line in lines)
+        new = "\n".join(_NUMBERED.sub("", line) for line in new.split("\n"))
+        if old and old in original:
+            return old, new
+    wanted = old.strip("\n").split("\n")
+    if not any(line.strip() for line in wanted):
+        return None
+    have = original.split("\n")
+    places = [i for i in range(len(have) - len(wanted) + 1)
+              if all(have[i + k].strip() == line.strip()
+                     for k, line in enumerate(wanted))]
+    if len(places) != 1:
+        return None
+    found = have[places[0]:places[0] + len(wanted)]
+
+    def indent(line: str) -> str:
+        return line[:len(line) - len(line.lstrip())]
+    pairs = {(indent(w), indent(f)) for w, f in zip(wanted, found) if w.strip()}
+    before, after = min(pairs, key=lambda pair: len(pair[0]))
+    if any(f != after + w[len(before):] for w, f in pairs):
+        return None                         # not one shift for all lines
+    moved = [after + line[len(before):] if line.strip()
+             and line.startswith(before) else line
+             for line in new.strip("\n").split("\n")]
+    return "\n".join(found), "\n".join(moved)
+
+
+def _closest(original: str, old: str) -> str:
+    """The place in the file that looks most like `old`, to copy from."""
+    wanted = [line.strip() for line in old.split("\n") if line.strip()][:20]
+    have = original.split("\n")
+    if not wanted or len(have) > 20_000:
+        return " Read the file again first."
+    best, at = 0.0, None
+    for i, line in enumerate(have):
+        if not line.strip():
+            continue
+        score = difflib.SequenceMatcher(None, wanted[0], line.strip()).ratio()
+        if score > best:
+            best, at = score, i
+    if at is None or best < 0.6:
+        return " Read the file again first."
+    part = "\n".join(line[:200] for line in have[at:at + len(wanted) + 2])
+    return (f" The file may have changed since you read it. From line {at + 1} "
+            f"it reads now:\n{part}\nUse lines from here as old_string.")
+
+
 def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
               replace_all: bool = False) -> str:
     if not old_string:
@@ -101,9 +167,25 @@ def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
     old_string, new_string = to_lf(old_string), to_lf(new_string)
 
     if old_string not in original:
-        return fail("edit", f"the string to replace was not found in "
-                            f"{file_path}. Read the file again and copy the "
-                            f"text exactly, spaces and line breaks included.")
+        meant = _meant(original, old_string, new_string)
+        secret = _is_secret(path, file_path, root)
+        if (meant is None and not secret and new_string in original
+                and len(new_string.strip()) >= 8):
+            # A small model sends an edit twice now and then. "Not found" made
+            # it doubt a change that was right, and take it back.
+            return (f"Nothing changed: {shown_path(path, root)} does not have "
+                    "the old text and already has the new text, so this edit "
+                    "is most likely done. Go on with the next step.")
+        if meant is None:
+            near = "" if secret else _closest(
+                original, old_string)
+            return fail("edit", f"the string to replace was not found in "
+                                f"{file_path}. Copy the text exactly, spaces "
+                                f"and line breaks included." + near)
+        old_string, new_string = meant
+        if old_string == new_string:
+            return fail("edit", "no changes to make: old_string and new_string "
+                                "are identical.")
     count = original.count(old_string)
     if count > 1 and not replace_all:
         return fail("edit", f"found {count} matches of the string to "
@@ -132,8 +214,7 @@ def edit_impl(file_path: str, old_string: str, new_string: str, root: Path,
         f"{'' if done == 1 else 's'}."
         # Reading .env and the like asks first; an edit must not be a way
         # around that, so the lines next to it are not shown.
-        + ("" if _names_sensitive(file_path, True) or is_sensitive_path(
-            shown, for_read=True) or _names_sensitive(shown, True) else
+        + ("" if _is_secret(path, file_path, root) else
            " It reads now:\n" + _now_reads(
                modified, contexts[0][0] if contexts else 1, new_string)),
         {"kind": "edit", "file": shown, "old_string": old_string,
