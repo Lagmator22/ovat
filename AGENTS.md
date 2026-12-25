@@ -73,6 +73,9 @@ as always `"stop"`.
   `last_failed`, not a crash.
 - Both async framework engines own their event loop and REFUSE to run inside
   an existing one rather than nesting; do not "fix" that.
+- `ovat/agent/room.py`: makes room in a long task before the context is full:
+  old tool output goes first, then the model summarizes the older part. The
+  request itself and the newest steps stay word for word. Native loop only.
 - `ovat/agent/session.py`: conversation memory + JSON save/load (TUI /save,
   /load, autosave).
 - `ovat/agent/rag_chat.py`: local retrieve-then-answer, no tool calling;
@@ -215,7 +218,7 @@ as always `"stop"`.
   (`a2a/<id>.token`) live there, NEVER in the project's own `.ovat/`: a
   cloned repo could plant either one.
 - `ovat/tools/` coding tools: `project.py` (the project fence,
-  `resolve_inside`, `save_text`), `read_file.py`, `write_file.py`, `edit.py`,
+  `resolve_inside`, `save_text`), `list_files.py`, `read_file.py`, `write_file.py`, `edit.py`,
   `grep.py`, `shell.py`, `todo.py`, `ask_user.py`, `web_fetch.py`,
   `web_search.py`. Writes are all-or-nothing. `shell` is not fenced in.
 - `ovat/tui/`: the agent TUI. `agent_app.py` starts it, `agent_commands.py`

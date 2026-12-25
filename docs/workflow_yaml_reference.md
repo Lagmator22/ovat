@@ -56,7 +56,7 @@ Which model to run, where, and how to reach it.
 | `ovms_cache_size_gb` | integer \| null | `null` | > 0 | KV cache size in GB. Setting it also makes the cache **static** rather than dynamic. Whole numbers only. |
 | `ovms_max_prompt_len` | integer \| null | `null` | > 0 | Longest prompt OVMS accepts. On `NPU` an unset value becomes **4096**, because OVMS's own NPU cap of 1024 is smaller than one agent turn; set it to go lower. Left to OVMS on CPU and GPU. |
 | `ovms_tool_guided_generation` | boolean | `false` | - | Make OVMS hold each tool call to the tool's schema while generating. Read by `ovat serve`. |
-| `context_window` | integer \| null | `null` | > 0 | Model context window in tokens, shown by the TUI context meter. Unset reads `max_position_embeddings` from a local model folder (or `ovms_max_prompt_len` on `NPU`). |
+| `context_window` | integer \| null | `null` | > 0 | Model context window in tokens. The native engine makes room in a long task at 75% of it, and the TUI meter shows it. Set it for a big model on a big server: unset, at most 60,000 tokens are used. Unset reads `max_position_embeddings` from a local model folder (or `ovms_max_prompt_len` on `NPU`). |
 | `ovms_bind_address` | string | `127.0.0.1` | - | Address `ovat serve` makes OVMS listen on. The default keeps it on this machine; `0.0.0.0` opens it to the network. `ovat serve --host` overrides it. |
 | `ovms_api_key_env` | string \| null | `null` | - | Name of an environment variable holding an API key (not the key itself). `ovat serve` makes OVMS require it, and OVAT sends it. |
 
@@ -66,7 +66,7 @@ One entry per tool. `tools:` is a LIST.
 
 | Field | Type | Default | Constraints | Purpose |
 | --- | --- | --- | --- | --- |
-| `name` | string | **required** | - | `search_docs`, `transcribe`, `describe_image`, the coding tools `read_file`, `write_file`, `edit`, `grep`, `shell` (they work inside the folder you run from; the last three ask first), `todo` (the agent's own task list), `ask_user` (asks the person a question; agent TUI only), `web_fetch` and `web_search` (ask first), or any tool an MCP server advertises. |
+| `name` | string | **required** | - | `search_docs`, `transcribe`, `describe_image`, the coding tools `list_files`, `read_file`, `write_file`, `edit`, `grep`, `shell` (they work inside the folder you run from; the last three ask first), `todo` (the agent's own task list), `ask_user` (asks the person a question; agent TUI only), `web_fetch` and `web_search` (ask first), or any tool an MCP server advertises. |
 | `type` | string | `builtin` | - | `builtin` runs in-process; `mcp_stdio` launches an external MCP server; `mcp_http` and `mcp_sse` connect to a remote MCP server over Streamable HTTP or SSE; `a2a` asks another agent over A2A (needs `pip install 'ovat[a2a]'`). |
 | `command` | list[string] \| null | `null` | - | Argv that launches the MCP server. Required when `type: mcp_stdio`. |
 | `env` | map of string to string \| null | `null` | - | Extra environment for an `mcp_stdio` server, which otherwise sees only HOME, PATH and a few more. `${VAR}` is expanded from your shell; an unset variable is an error. |

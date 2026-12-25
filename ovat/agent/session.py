@@ -53,6 +53,11 @@ class Session:
         with self._lock:
             return list(self.messages)
 
+    def replace(self, messages: list[dict]) -> None:
+        """Another history in place of this one (room was made)."""
+        with self._lock:
+            self.messages[:] = messages
+
     def truncate(self, length: int) -> None:
         """Rewind conversation history from index ``length`` onward.
 

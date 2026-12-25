@@ -8,6 +8,7 @@ swapped cleanly via YAML without code changes.
 import copy
 import logging
 import os
+from pathlib import Path
 
 from ovat.agent.events import EventBus, observed
 from ovat.agent.loop import AgentLoop
@@ -22,6 +23,7 @@ from ovat.tools import ask_user as ask_user_tool
 from ovat.tools import describe_image as describe_image_tool
 from ovat.tools import edit as edit_tool
 from ovat.tools import grep as grep_tool
+from ovat.tools import list_files as list_files_tool
 from ovat.tools import read_file as read_file_tool
 from ovat.tools import shell as shell_tool
 from ovat.tools import todo as todo_tool
@@ -46,6 +48,7 @@ BUILTIN_TOOL_SCHEMAS = {
     "write_file": write_file_tool.SCHEMA,
     "edit": edit_tool.SCHEMA,
     "grep": grep_tool.SCHEMA,
+    "list_files": list_files_tool.SCHEMA,
     "shell": shell_tool.SCHEMA,
     "todo": todo_tool.SCHEMA,
     "ask_user": ask_user_tool.SCHEMA,
@@ -57,6 +60,43 @@ BUILTIN_TOOL_SCHEMAS = {
 # has a small context; a long file would push the actual task out of it.
 PROJECT_CONTEXT_FILES = ("AGENTS.md", "OVAT.md")
 PROJECT_CONTEXT_CHARS = 12_000
+
+
+def where_you_are(root) -> str:
+    """The machine and the folder, as one block of the system prompt. Models
+    guess otherwise: one ran `for i in {1..500}` on cmd.exe, and most spend
+    their first steps finding out what a project looks like."""
+    import platform
+    from ovat.tools.list_files import walk
+    windows = os.name == "nt"
+    system = {"Darwin": "macOS"}.get(platform.system(), platform.system())
+    lines = [f"- System: {system} {platform.release()}, {platform.machine()}",
+             "- The shell tool runs " + (
+                 "cmd.exe: use Windows commands (dir, type, findstr), or "
+                 "powershell -Command \"...\"" if windows else "/bin/sh"),
+             f"- Project folder: {root}. Tools take paths relative to it."]
+    try:
+        head = (Path(root) / ".git" / "HEAD").read_text(encoding="utf-8").strip()
+        lines.append("- Git: yes, on branch " + head.split("\n")[0]
+                     .removeprefix("ref: refs/heads/")[:60]
+                     if head.startswith("ref:") else "- Git: yes")
+    except (OSError, UnicodeDecodeError):
+        lines.append("- Git: this folder is not a repository")
+    top: dict[str, int] = {}
+    total = 0
+    for rel, _ in walk(Path(root), Path(root)):
+        total += 1
+        name, slash, _ = rel.partition("/")
+        top[name + slash] = top.get(name + slash, 0) + 1
+        if total >= 5000:
+            break
+    # Names come from the project, which may be anybody's: one short line each.
+    shown = [f"{name} ({count})" if name.endswith("/") else name
+             for name, count in ((" ".join(n.split())[:60], c)
+                                 for n, c in sorted(top.items()))]
+    lines.append("- In it: " + (", ".join(shown[:60]) or "nothing yet")
+                 + (", ..." if len(shown) > 60 else ""))
+    return "## Where you are\n\n" + "\n".join(lines)
 
 
 def compose_system_prompt(config: WorkflowConfig, root=None) -> str | None:
@@ -86,8 +126,7 @@ def compose_system_prompt(config: WorkflowConfig, root=None) -> str | None:
             note = (f"\n\n[{name} was cut at {PROJECT_CONTEXT_CHARS} "
                     f"characters; read the file for the rest.]")
         parts.append(f"## Project instructions from {name}\n\n{text}{note}")
-    if not parts:
-        return prompt
+    parts.insert(0, where_you_are(root))
     block = "\n\n".join(parts)
     return f"{prompt}\n\n{block}" if prompt else block
 
@@ -258,7 +297,7 @@ def _make_describe_image(tool_cfg=None, root=None):
 
 
 def _make_coding_tools(root, stop) -> dict:
-    """The five coding tools, bound to this project folder.
+    """The coding tools, bound to this project folder.
 
     `root` is the working directory when the agent is built (default-arg
     binding again: the engines pass only the model's arguments). `stop` is
@@ -274,6 +313,8 @@ def _make_coding_tools(root, stop) -> dict:
                                      replace_all),
         "grep": lambda pattern, path=".", glob=None, max_matches=None,
         _r=root: grep_tool.grep_impl(pattern, _r, path, glob, max_matches),
+        "list_files": lambda path=".", pattern=None, _r=root: (
+            list_files_tool.list_files_impl(_r, path, pattern)),
         "shell": lambda command, timeout=None, _r=root, _s=stop: (
             shell_tool.shell_impl(command, _r, timeout, _s)),
     }
@@ -639,7 +680,8 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
             return agent
 
         if agent_type == "native":
-            return _own(AgentLoop(
+            from ovat.agent import room
+            loop = AgentLoop(
                 llm=llm,
                 tools=tools,
                 system_prompt=config.agent.system_prompt,
@@ -647,7 +689,9 @@ def build_agent(config: WorkflowConfig, skip_rag: bool = False,
                 engine_name=agent_type,
                 stop=events.stop,
                 events=events,
-            ))
+            )
+            loop.room_at = room.limit(*room.context_window(config))
+            return _own(loop)
         # Each framework is imported INSIDE its branch so the native path never
         # pays the import cost of a framework it does not use, and so a machine
         # with only one of them installed still runs the others' configs' errors

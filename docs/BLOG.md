@@ -616,8 +616,8 @@ gateway produces them. It runs in front of OVMS, outside OVAT. See
 ## 11. Extending OVAT with your own tools
 
 The built-in tools are a starting point, not the limit. There are three for
-documents, audio and images, and nine for working on a project (read, write
-and edit files, grep, shell, a todo list, asking you a question, fetching a
+documents, audio and images, and ten for working on a project (list, read,
+write and edit files, grep, shell, a todo list, asking you a question, fetching a
 page and searching the web). OVAT speaks
 [MCP](https://modelcontextprotocol.io) as a **client**, so any MCP server becomes
 a tool:

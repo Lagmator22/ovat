@@ -18,13 +18,18 @@ import re
 import threading
 import time
 
+from ovat.agent import room
 from ovat.agent.events import (ANSWER_DELTA, CANCELLED_TEXT, REASONING_DELTA,
                                STEER_TAKEN, EventBus)
 from ovat.agent.session import Session
 from ovat.agent.usage import context_after, sum_known
-from ovat.text import (ANSWER_NOW, THINK_CLOSE, THINK_OPEN,
-                       looks_like_undecoded_tool_call, says_nothing, split_thinking, strip_code_fence)
+from ovat.text import (GO_ON, NEXT_STEP, NOTHING_CAME, SMALLER_CALL,
+                       THINK_CLOSE, THINK_OPEN, looks_like_undecoded_tool_call, says_nothing, split_thinking, strip_code_fence)
 from ovat.providers.base import MAX_CALLS_PER_REPLY, LLMProvider
+
+# How often one run goes on after a reply that was cut at model.max_tokens. A
+# model stuck in a loop is cut every time, so this has to end.
+MAX_CUTS = 3
 
 # A trailing '<', '</', '<th', '</tool_call' etc. at the end of a token chunk
 # may be the start of a <think> or <tool_call> tag split across tokens. Hold it
@@ -34,6 +39,14 @@ _PARTIAL_TAG = re.compile(r"</?[a-zA-Z_]*$")
 
 def _untag_thinking(text: str) -> str:
     return THINK_CLOSE.sub("", THINK_OPEN.sub("", text or "")).strip()
+
+
+def _answer_in(text: str | None) -> str:
+    """The reply without its reasoning, spaces kept: it is joined to more."""
+    text = text or ""
+    if THINK_OPEN.search(text) or THINK_CLOSE.search(text):
+        return split_thinking(text)[1]
+    return text
 
 
 def _accepts_on_token(fn) -> bool:
@@ -62,6 +75,58 @@ def _parse_args(arguments: str) -> dict | None:
     except (json.JSONDecodeError, TypeError):
         return None
     return parsed if isinstance(parsed, dict) else None
+
+
+def _wrong_arguments(name: str, tool: dict, args: dict) -> str | None:
+    """What is wrong with the names of these arguments, for the model to fix.
+
+    Python's own words for it were "TypeError: <lambda>() got an unexpected
+    keyword argument". A model read that as a broken tool, gave up on a right
+    edit and reported it as done (seen live)."""
+    function = (tool.get("schema") or {}).get("function") or {}
+    parameters = function.get("parameters") or {}
+    known = parameters.get("properties") or {}
+    if not known:
+        return None
+    missing = [n for n in parameters.get("required") or [] if n not in args]
+    # An MCP server may take more names than its schema has: it says so itself.
+    unknown = [] if str(tool.get("kind") or "").startswith("mcp") else [
+        n for n in args if n not in known]
+    if not missing and not unknown:
+        return None
+    said = ([f"missing: {', '.join(missing)}"] if missing else []) + (
+        [f"not known: {', '.join(unknown)}"] if unknown else [])
+    return (f"Error: nothing was done, because the arguments of {name} are not "
+            f"right ({'; '.join(said)}). It takes: {', '.join(known)}. Call it "
+            f"again with these names.")
+
+
+def mended(args: dict, tool: dict) -> dict | None:
+    """The arguments a model meant when it wrote name="value" instead of its own
+    format, or None when that is not certain.
+
+    The server cuts such a call at the first ":" it finds, so for an edit of
+    Python code half the text ends up in the NAME of an argument. Seen live: a
+    small model had the right fix and sent it this way eight times. The pieces
+    are put together again, and count only when they are whole name="value"
+    pairs with nothing left over."""
+    function = (tool.get("schema") or {}).get("function") or {}
+    known = (function.get("parameters") or {}).get("properties") or {}
+    broken = [n for n in args if n not in known]
+    if not broken or not any(n.startswith(f"{k}=") for n in broken for k in known):
+        return None
+    text = ",".join(f"{n}:{args[n]}" for n in broken)
+    names = "|".join(map(re.escape, known))
+    pair = re.compile(rf'({names})="(.*?)"(?:<\|"\|>)?(?=,(?:{names})=|$),?', re.S)
+    out, at = {n: v for n, v in args.items() if n in known}, 0
+    while at < len(text):
+        found = pair.match(text, at)
+        if (not found or found[1] in out or '\\"' in found[2]
+                or known[found[1]].get("type") != "string"):
+            return None
+        out[found[1]] = found[2]
+        at = found.end()
+    return out
 
 
 def replayable_arguments(arguments) -> str:
@@ -116,6 +181,12 @@ class AgentLoop:
         # The agent TUI sets this (ovat/agent/pictures.py). A remote caller's
         # text must not make this machine open files, so nobody else does.
         self.pictures = None
+        # When to make room (ovat/agent/room.py), in tokens; 0: never. Whoever
+        # builds the agent from a workflow sets it.
+        self.room_at = 0
+        self.on_room = None                 # told when the memory was summarized
+        self._question: dict | None = None  # the message this run answers
+        self._counted = (0, 0)              # (messages, tokens) the server saw
         # Set from another thread to cancel the run in progress (the TUI's
         # Esc, an A2A CancelTask). Checked before every model call; the
         # request already in flight still finishes, because a cancelled OVMS
@@ -165,12 +236,12 @@ class AgentLoop:
         menu = [tool["schema"] for tool in self.tools.values()]
         return menu or None
 
-    def _ask_llm(self, nudge: str | None = None) -> dict:
+    def _ask_llm(self, extra: list[dict] | None = None) -> dict:
         """Ask the provider for one turn, streaming deltas onto `self.events`
         when both the bus and the provider's `on_token` parameter are there."""
         bus = self.events
         if bus is None or not _accepts_on_token(self.llm.chat):
-            return self._chat(None, nudge)
+            return self._chat(None, extra)
         parts: list[str] = []
         sent_reasoning = ""
         sent_answer = ""
@@ -205,7 +276,7 @@ class AgentLoop:
                 sent_answer = answer
             return False
 
-        return self._chat(on_token, nudge)
+        return self._chat(on_token, extra)
 
     def wait_model_idle(self) -> None:
         """Wait until a call that a stop left behind has really ended.
@@ -217,7 +288,50 @@ class AgentLoop:
             left.join()
             self._left_behind = None
 
-    def _chat(self, on_token, nudge: str | None = None) -> dict:
+    def _used(self) -> int:
+        """About how many tokens the next request has."""
+        messages = self.session.messages
+        seen, counted = self._counted
+        if not counted or seen > len(messages):
+            return room.tokens(messages) + len(str(self._menu() or "")) // 4
+        return counted + room.tokens(messages[seen:])
+
+    def _make_room(self, now: bool = False) -> bool:
+        """Shorten the memory when it is nearly full (`now`: whatever the
+        numbers say). True when it is shorter than before."""
+        if not self.room_at or not (now or self._used() > self.room_at):
+            return False
+        before = self.session.snapshot()
+        shorter = room.without_old_results(before)
+        saved = room.tokens(before) - room.tokens(shorter)
+        told = None
+        if now or self._used() - saved > 0.7 * self.room_at:
+            shorter = room.without_old_results(before, keep=2)
+            try:
+                # Refused by the server: the window is smaller than we were
+                # told, so what there is now is the measure.
+                space = (min(self.room_at, room.tokens(shorter) // 2)
+                         if now else self.room_at)
+                rewritten = room.summarized(
+                    shorter, self._question, space,
+                    lambda asked: self.call_model(asked, None, (
+                        None if self.stop is None else lambda piece: False)))
+                if rewritten is not shorter:
+                    shorter = rewritten
+                    told = room.tokens(before), room.tokens(shorter)
+            except Exception:
+                pass            # no summary: the shorter results have to do
+        if self.stop is not None and self.stop.is_set():
+            return False        # Esc: the memory stays as it was
+        if room.tokens(shorter) >= room.tokens(before):
+            return False
+        self.session.replace(shorter)
+        self._counted = (0, 0)
+        if told and self.on_room is not None:
+            self.on_room(*told)
+        return True
+
+    def _chat(self, on_token, extra: list[dict] | None = None) -> dict:
         """One model call that a stop ends at once.
 
         The stop flag used to be read when a token arrived. None arrives while
@@ -225,11 +339,10 @@ class AgentLoop:
         written, nor at all without streaming, so Esc took nine seconds on an
         8B model (measured) and could take minutes on a slow one. The call
         runs on a helper thread; on a stop this returns and the helper closes
-        its connection at the first thing it hears.
+        its connection at the first thing it hears. `extra`: messages for this
+        call only, which the memory does not keep.
         """
-        messages = list(self.session.messages)
-        if nudge:
-            messages.append({"role": "user", "content": nudge})
+        messages = [*self.session.messages, *(extra or [])]
         if self.pictures is None:
             return self.call_model(messages, self._menu(), on_token)
         return self.pictures.ask(
@@ -306,6 +419,10 @@ class AgentLoop:
         if name not in self.tools:
             available = ", ".join(self.tools.keys())
             return f"Error: tool '{name}' is not available. Available tools: {available}"
+        wrong = _wrong_arguments(name, self.tools[name], args)
+        if wrong:
+            self._last_sources = []
+            return wrong
         try:
             result = self.tools[name]["function"](**args)
         except Exception as exc:
@@ -320,6 +437,9 @@ class AgentLoop:
             self._steering.clear()
             self._steering_open = True
         self.session.add_user(user_message)
+        self._question = self.session.messages[-1]
+        if self._counted[0] >= len(self.session.messages):
+            self._counted = (0, 0)          # another conversation since then
 
         # Telemetry trace for the run (latency, token usage, tool calls).
         run_started = time.monotonic()
@@ -358,14 +478,14 @@ class AgentLoop:
                 # removed. Distinct from undecoded_tool_call: there the markup
                 # survives, here the parser ate it.
                 "empty_answer": empty[0],
-                # True when any turn was CUT at model.max_tokens rather than
-                # ending on its own. It travels beside undecoded_tool_call
+                # True when the LAST turn was CUT at model.max_tokens rather than
+                # ending on its own (an earlier cut was gone on from). It travels beside undecoded_tool_call
                 # because the two arrive together and mean different things:
                 # the markup is a fragment because the reply was truncated,
                 # not because the parser is wrong. Reading a trace without
                 # this, the only visible symptom is the parser one.
-                "truncated": any(t["finish_reason"] == "length"
-                                 for t in turns),
+                "truncated": bool(turns
+                                  and turns[-1]["finish_reason"] == "length"),
                 # Flag failed runs ("Error: ...") so CLI exit codes and callers
                 # can distinguish failure from successful plain-text answers.
                 "failed": bool(undecoded[0] or empty[0]
@@ -373,10 +493,13 @@ class AgentLoop:
             }
             return answer
 
-        nudge: str | None = None
+        nudged = False
+        extra: list[dict] = []          # goes with the next request only
+        partial = ""                    # the answer so far, when it was cut
+        cuts = 0
         # How often the same call has failed the same way in this run.
         failures: dict[tuple, int] = {}
-        for _ in range(self.max_iterations):
+        for step in range(1, self.max_iterations + 1):
             if self.stop is not None and self.stop.is_set():
                 # Recorded as the assistant's turn so the history still
                 # alternates: it can end on a tool result here, and the next
@@ -387,8 +510,20 @@ class AgentLoop:
             # BEAT 1, ASK: timed, and the token usage OVMS reports per
             # response is kept instead of dropped.
             ask_started = time.monotonic()
-            reply = self._ask_llm(nudge)
+            self._make_room()
+            try:
+                reply = self._ask_llm(extra)
+            except Exception as exc:
+                # The estimate was too low, or the window smaller than said.
+                if not (self.room_at and room.too_long(exc)
+                        and self._make_room(now=True)):
+                    raise
+                reply = self._ask_llm(extra)
+            extra = []
             usage = reply.get("usage") or {}
+            if usage.get("prompt_tokens"):
+                self._counted = (len(self.session.messages),
+                                 usage["prompt_tokens"])
             turn = {
                 "latency_s": round(time.monotonic() - ask_started, 3),
                 "finish_reason": reply["finish_reason"],
@@ -413,6 +548,18 @@ class AgentLoop:
             # opposite cause. finish_reason is still recorded in the trace,
             # and still used -- but only for the malformed case just below.
             tool_calls = reply.get("tool_calls") or []
+            for call in tool_calls:
+                # Before anything else sees them: the memory, the person who is
+                # asked and the tool all get the call as it was meant.
+                better = mended(_parse_args(call.function.arguments) or {},
+                                self.tools.get(call.function.name) or {})
+                if better:
+                    call.function.arguments = json.dumps(
+                        better, ensure_ascii=False)
+            if partial:
+                # One message in the memory, as if it had never been cut.
+                reply = {**reply, "content":
+                         partial + _answer_in(reply["content"])}
 
             # The label says tools, the payload carries none. Re-asking with
             # unchanged history would spin the same reply until
@@ -428,7 +575,30 @@ class AgentLoop:
                 if self.stop is not None and self.stop.is_set():
                     self.session.add_assistant(content=CANCELLED_TEXT)
                     return _finish(CANCELLED_TEXT)
-                if (nudge is None and reply["finish_reason"] != "length"
+                if (reply["finish_reason"] == "length" and cuts < MAX_CUTS
+                        and step < self.max_iterations):
+                    so_far = reply["content"] or ""
+                    if looks_like_undecoded_tool_call(so_far):
+                        cuts += 1
+                        extra = [{"role": "assistant", "content":
+                                  "(a tool call that was cut off)"},
+                                 {"role": "user", "content": SMALLER_CALL}]
+                        continue
+                    if says_nothing(so_far):
+                        # Reasoning, or a call the server kept to itself. The
+                        # same again is likely, so once has to do.
+                        if not cuts:
+                            cuts = MAX_CUTS
+                            extra = [{"role": "assistant", "content": "..."},
+                                     {"role": "user", "content": NOTHING_CAME}]
+                            continue
+                    else:
+                        cuts += 1
+                        partial = _answer_in(so_far)
+                        extra = [{"role": "assistant", "content": partial},
+                                 {"role": "user", "content": GO_ON}]
+                        continue
+                if (not nudged and reply["finish_reason"] != "length"
                         and any(t["tool_calls"] for t in turns)
                         and says_nothing(reply["content"] or "")):
                     # Small models now and then go quiet right after a tool
@@ -436,9 +606,11 @@ class AgentLoop:
                     # the same messages give the same silence, so it is asked
                     # once more with one line added. Neither the line nor the
                     # empty reply is kept in the conversation.
-                    nudge = ANSWER_NOW
+                    nudged = True
+                    extra = [{"role": "user", "content": NEXT_STEP}]
                     continue
                 self.session.add_assistant(content=reply["content"])
+                partial = ""
                 # Guidance that arrived while the model was writing its
                 # answer is not dropped: ask again, now with it. Checked and
                 # closed in one step, so nothing can slip in between.
@@ -526,7 +698,8 @@ class AgentLoop:
                         # spent all 2048 tokens thinking about "Say PONG").
                         return _finish(
                             "Error: the model used all of its max_tokens "
-                            "thinking and never wrote an answer. Turn "
+                            "without an answer or a complete tool call: most "
+                            "likely it was still thinking. Turn "
                             "thinking off (model.enable_thinking: false, or "
                             "enable_thinking: false on an api subagent) or "
                             "raise max_tokens. This is NOT a tool_parser "
@@ -547,6 +720,8 @@ class AgentLoop:
                 content=reply["content"],
                 tool_calls=_serialize_tool_calls(tool_calls),
             )
+            partial = ""
+            nudged = False              # it went on, so it may be asked again
 
             # ACT and REPORT: execute each requested tool and append its output
             # before starting the next model turn.
@@ -581,7 +756,9 @@ class AgentLoop:
                 # PREVIOUS call's sources, and `ovat run` printed those as the
                 # citations for this answer.
                 self._last_sources = []
-                if args is None:
+                if args is None and reply["finish_reason"] == "length":
+                    result = f"Error: {SMALLER_CALL}"
+                elif args is None:
                     # Broken JSON from the model: report it AS the tool result
                     # so the model reads its own mistake and can retry.
                     result = (f"Error: arguments for tool '{name}' were not "

@@ -56,7 +56,7 @@ The terms this document uses, in plain words.
 | Term | Meaning |
 | --- | --- |
 | **Agent** | A program where a language model can ask for your functions to be run, read the results, and then answer. |
-| **Tool** | One of those functions, with a description the model reads. OVAT ships twelve (the README lists them). Three of them, `search_docs`, `transcribe` and `describe_image`, also run as MCP servers. |
+| **Tool** | One of those functions, with a description the model reads. OVAT ships thirteen (the README lists them). Three of them, `search_docs`, `transcribe` and `describe_image`, also run as MCP servers. |
 | **Tool call** | The model's request to run a tool: a name plus JSON arguments. The model only writes the request; OVAT runs the Python function. |
 | **Engine** | The code that runs the agent loop. OVAT has four: its own `native` loop, LangChain (`react`), LlamaIndex and the OpenAI Agents SDK. You pick one with `agent.type`. |
 | **workflow.yml** | The one config file that describes an agent: model, device, tools, engine and prompt. |
@@ -957,7 +957,7 @@ Three layers, each talking to the next through a small interface:
   `/config` changes back to `workflow.yml` keeping the comments (`atomic.py`
   makes the write all-or-nothing).
 
-**Coding tools.** `read_file`, `write_file`, `edit`, `grep`, `shell`,
+**Coding tools.** `list_files`, `read_file`, `write_file`, `edit`, `grep`, `shell`,
 `todo`, `ask_user`, `web_fetch` and `web_search` live in `ovat/tools/`. The
 file tools resolve every path through `ovat/tools/project.py`, which rejects
 anything that ends up outside the project folder, symlinks included. `shell`

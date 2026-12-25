@@ -404,13 +404,14 @@ LangChain, LlamaIndex and the OpenAI Agents SDK, each pointed at your local
 OVMS. All four record the token counts OVMS sends back, so `ovat bench` and
 `ovat run --trace` show tokens for every engine.
 
-Twelve tools are built in. Name the ones you want under `tools:`.
+Thirteen tools are built in. Name the ones you want under `tools:`.
 
 | Tool | What it does | Default |
 | --- | --- | --- |
 | `search_docs` | Searches your indexed documents and returns the source paths | allow |
 | `transcribe` | Turns speech in an audio file into text | allow |
 | `describe_image` | Describes an image or answers a question about it | allow |
+| `list_files` | Lists the project's files | allow |
 | `read_file` | Reads a file in the project | allow |
 | `grep` | Searches the project's files | allow |
 | `todo` | Keeps the agent's task list | allow |
