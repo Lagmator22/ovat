@@ -316,7 +316,7 @@ as always `"stop"`.
    to OVMS, and how /chat refused the Qwen3.5 model `ovat chat` accepted.
 6. **Tests gate everything.** Run `python -m pytest -q` with the venv's own
    interpreter (`.venv/bin/python` on macOS, `.\.venv\Scripts\python.exe` on
-   the AI PC), never the system one. About 1800 tests; must end green
+   the AI PC), never the system one. About 1900 tests; must end green
    (`-n auto` works with `-m "not live"` so live hardware or server tests do
    not run in parallel alongside unit tests; pytest-xdist is in `[dev]`).
    Every fix ships with a

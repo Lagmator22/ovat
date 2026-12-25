@@ -712,7 +712,7 @@ Rosetta, which is fine for small test models and slow for real ones.
 git clone https://github.com/Lagmator22/ovat.git && cd ovat
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate.bat
 pip install -e ".[dev]"
-pytest -q                    # about 1800 tests, no server needed
+pytest -q                    # about 1900 tests, no server needed
 pytest -m live               # against a running OVMS (AI PC only)
 ```
 
