@@ -57,6 +57,30 @@ def test_a_line_too_wide_for_its_card_is_refused():
         gen.check_fit(bad)
 
 
+# The pill behind an edge label is the one rect with this corner. The words sit
+# 7 px inside its left and right edges and 4 px inside its top and bottom.
+_PILL = re.compile(r'<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" rx="9"')
+
+
+@pytest.mark.parametrize("diagram", gen.DIAGRAMS, ids=lambda d: d["id"])
+def test_no_card_covers_the_text_of_an_edge_label(diagram):
+    """Cards are drawn over the labels, so an overlap cuts the words off."""
+    for x, y, w, h in (map(float, m) for m in _PILL.findall(gen.build_svg(diagram, "light"))):
+        x, y, w, h = x + 7, y + 4, w - 14, h - 8
+        for n in diagram.get("nodes") or []:
+            over_x = min(x + w, n["x"] + n["w"]) - max(x, n["x"])
+            over_y = min(y + h, n["y"] + n["h"]) - max(y, n["y"])
+            assert over_x < 1 or over_y < 1, (diagram["id"], n["id"], (x, y, w, h))
+
+
+def test_the_progress_strip_is_hidden_when_motion_is_reduced():
+    """The summary line is drawn in its place then, and ran through it."""
+    svg = gen.build_svg(gen.DIAGRAMS[0], "light")
+    reduced = svg.split("prefers-reduced-motion", 1)[1].split("</style>", 1)[0]
+    assert ".tb{opacity:0!important}" in reduced
+    assert svg.count('<rect class="tb"') == len(gen.DIAGRAMS[0]["steps"])
+
+
 def _docs_with_images():
     yield ROOT / "README.md"
     yield from sorted((ROOT / "docs").glob("*.md"))

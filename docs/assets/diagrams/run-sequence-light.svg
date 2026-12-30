@@ -63,7 +63,7 @@
 @keyframes k59{0%{opacity:0}76.829%{opacity:0}77.744%{opacity:1}83.841%{opacity:1}84.756%{opacity:0}100%{opacity:0}}.cp10{animation:k59 32.8s linear infinite}
 @keyframes k60{0%{opacity:0}84.756%{opacity:0}85.671%{opacity:1}99.085%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk11{animation:k60 32.8s linear infinite}
 @keyframes k61{0%{opacity:0}84.756%{opacity:0}85.671%{opacity:1}99.085%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp11{animation:k61 32.8s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="589" rx="8" fill="url(#bgrunsequence)" stroke="#cfd3e5"/>
 <rect x="12" y="48" width="856" height="482" fill="url(#dprunsequence)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#796cbf">OVAT</text>
@@ -181,40 +181,40 @@
 <text x="810" y="86.5" text-anchor="middle" style="font:500 12px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:0" fill="#292b31">OVMS /v3</text>
 </g>
 <rect x="28" y="536" width="824" height="1" fill="url(#rulerunsequence)"/>
-<rect x="664" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="664" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk0" x="664" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">01 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">You run ovat run with a workflow file and a question.</text></g>
-<rect x="680" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="680" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk1" x="680" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">02 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">The CLI loads the file through load_workflow().</text></g>
-<rect x="696" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="696" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk2" x="696" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">03 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">It gets back a WorkflowConfig, or one sentence naming the error.</text></g>
-<rect x="712" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="712" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk3" x="712" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">04 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">build_agent() wires the engine, the LLM provider and the tools.</text></g>
-<rect x="728" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="728" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk4" x="728" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">05 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">The agent comes back to the CLI.</text></g>
-<rect x="744" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="744" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk5" x="744" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">06 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">agent.run(question) starts the loop.</text></g>
-<rect x="760" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="760" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk6" x="760" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">07 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Each round, the engine sends the history and the tool schemas to OVMS.</text></g>
-<rect x="776" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="776" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk7" x="776" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp7" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">08 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">OVMS replies. If the reply carries tool calls, the loop goes on.</text></g>
-<rect x="792" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="792" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk8" x="792" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp8" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">09 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">The engine runs the tool with the parsed arguments.</text></g>
-<rect x="808" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="808" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk9" x="808" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp9" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">10 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">The result, or an &quot;Error: ...&quot; string, is added to the history.</text></g>
-<rect x="824" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="824" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk10" x="824" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp10" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">11 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">A reply with no tool calls is the answer. It goes back to the CLI.</text></g>
-<rect x="840" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="840" y="560" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk11" x="840" y="560" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp11" opacity="0"><text x="28" y="564" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">12 / 12</text><text x="92" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">You get the answer, a sources line and exit code 0 or 1.</text></g>
 <text class="sum" x="28" y="564" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31" opacity="0">Load, build, then loop with OVMS and the tools until a reply has no tool calls. Answer, sources, exit code.</text>

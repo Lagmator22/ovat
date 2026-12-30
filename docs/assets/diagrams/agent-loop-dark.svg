@@ -43,7 +43,7 @@
 @keyframes k39{0%{opacity:0}67.717%{opacity:0}68.898%{opacity:1}78.346%{opacity:1}79.528%{opacity:0}100%{opacity:0}}.cp6{animation:k39 25.4s linear infinite}
 @keyframes k40{0%{opacity:0}79.528%{opacity:0}80.709%{opacity:1}98.819%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk7{animation:k40 25.4s linear infinite}
 @keyframes k41{0%{opacity:0}79.528%{opacity:0}80.709%{opacity:1}98.819%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp7{animation:k41 25.4s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="379" rx="8" fill="url(#bgagentloop)" stroke="#292b31"/>
 <rect x="12" y="48" width="856" height="272" fill="url(#dpagentloop)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#9184d9">OVAT</text>
@@ -124,28 +124,28 @@
 <text x="786" y="134.88" text-anchor="middle" style="font:500 13px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;letter-spacing:-.01em" fill="#d2cefd">answer + sources</text>
 </g>
 <rect x="28" y="326" width="824" height="1" fill="url(#ruleagentloop)"/>
-<rect x="728" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="728" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk0" x="728" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">01 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">You ask a question.</text></g>
-<rect x="744" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="744" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk1" x="744" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">02 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">OVAT sends it to the model, with the history and a menu of tools.</text></g>
-<rect x="760" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="760" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk2" x="760" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">03 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">OVAT reads the reply. Does it ask for a tool?</text></g>
-<rect x="776" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="776" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk3" x="776" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">04 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Yes: OVAT runs that tool as ordinary Python, on your own machine.</text></g>
-<rect x="792" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="792" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk4" x="792" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">05 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">The tool's result is added to the history.</text></g>
-<rect x="808" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="808" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk5" x="808" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">06 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">The model is asked again, now with the result in front of it.</text></g>
-<rect x="824" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="824" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk6" x="824" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">07 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Each round can call more tools, until the model has what it needs.</text></g>
-<rect x="840" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="840" y="350" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk7" x="840" y="350" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp7" opacity="0"><text x="28" y="354" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">08 / 08</text><text x="92" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">A reply with no tool call is the answer, printed with its sources.</text></g>
 <text class="sum" x="28" y="354" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed" opacity="0">Ask the model. If it wants a tool, run it here and add the result. No tool call means the answer.</text>

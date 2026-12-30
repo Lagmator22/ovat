@@ -33,7 +33,7 @@ means an estimate, after `/compact` or `/resume`), and `a2a serving` when this
 agent is offered to others. Type `/` to open the command menu.
 
 <div align="center">
-<img src="assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start: the banner says OVAT v1.2.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 4 subagents. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
+<img src="assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
 </div>
 
 Behind the screen are three layers, and every tool call passes one wrapper:
@@ -161,7 +161,7 @@ in the project. The model server must already be running.
 </picture>
 
 <div align="center">
-<img src="assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="After /serve the A2A server listens on 127.0.0.1 port 9100, the TUI asks it a question through the team_docs subagent and gets a cited answer, and the bar shows a2a serving.">
+<img src="assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="After /serve the A2A server listens on 127.0.0.1 port 9100, the TUI asks it a question through the team_docs subagent and gets an answer, and the bar shows a2a serving.">
 </div>
 
 The same server can run on its own from a second terminal:

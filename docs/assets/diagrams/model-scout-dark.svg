@@ -35,7 +35,7 @@
 @keyframes k31{0%{opacity:0}58.252%{opacity:0}59.709%{opacity:1}71.359%{opacity:1}72.816%{opacity:0}100%{opacity:0}}.cp4{animation:k31 20.6s linear infinite}
 @keyframes k32{0%{opacity:0}72.816%{opacity:0}74.272%{opacity:1}98.544%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk5{animation:k32 20.6s linear infinite}
 @keyframes k33{0%{opacity:0}72.816%{opacity:0}74.272%{opacity:1}98.544%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp5{animation:k33 20.6s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="403" rx="8" fill="url(#bgmodelscout)" stroke="#292b31"/>
 <rect x="12" y="48" width="856" height="296" fill="url(#dpmodelscout)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#9184d9">OVAT</text>
@@ -119,22 +119,22 @@
 <path d="M840.5 96 L843 98.6 L847.6 93.4" fill="none" stroke="#9184d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <rect x="28" y="350" width="824" height="1" fill="url(#rulemodelscout)"/>
-<rect x="760" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="760" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk0" x="760" y="374" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="378" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">01 / 06</text><text x="92" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">OVAT looks inside a model folder to decide what kind of model it is.</text></g>
-<rect x="776" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="776" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk1" x="776" y="374" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="378" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">02 / 06</text><text x="92" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Are there OpenVINO vision or language-model files?</text></g>
-<rect x="792" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="792" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk2" x="792" y="374" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="378" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">03 / 06</text><text x="92" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">No: the other checks run: whisper, embeddings, or an LLM for LLMPipeline.</text></g>
-<rect x="808" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="808" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk3" x="808" y="374" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="378" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">04 / 06</text><text x="92" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Yes: is its model_type one of the unified types?</text></g>
-<rect x="824" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="824" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk4" x="824" y="374" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="378" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">05 / 06</text><text x="92" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">No, like qwen2_vl, internvl_chat or phi3_v: kind is vlm, vision only.</text></g>
-<rect x="840" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="840" y="374" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk5" x="840" y="374" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="378" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">06 / 06</text><text x="92" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Yes, like qwen3_5 or qwen3_6: kind is unified. One VLMPipeline answers both filters.</text></g>
 <text class="sum" x="28" y="378" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed" opacity="0">Vision files and a unified type: unified. Vision files only: vlm. Neither: the other checks.</text>

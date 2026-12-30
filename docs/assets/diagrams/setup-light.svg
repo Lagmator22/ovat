@@ -83,7 +83,7 @@
 @keyframes k79{0%{opacity:0}78.646%{opacity:0}79.427%{opacity:1}85.677%{opacity:1}86.458%{opacity:0}100%{opacity:0}}.cp11{animation:k79 38.4s linear infinite}
 @keyframes k80{0%{opacity:0}86.458%{opacity:0}87.240%{opacity:1}99.219%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk12{animation:k80 38.4s linear infinite}
 @keyframes k81{0%{opacity:0}86.458%{opacity:0}87.240%{opacity:1}99.219%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp12{animation:k81 38.4s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="959" height="509" rx="8" fill="url(#bgsetup)" stroke="#cfd3e5"/>
 <rect x="12" y="48" width="936" height="402" fill="url(#dpsetup)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#796cbf">OVAT</text>
@@ -248,43 +248,43 @@
 <path d="M716.5 382 L719 384.6 L723.6 379.4" fill="none" stroke="#796cbf" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <rect x="28" y="456" width="904" height="1" fill="url(#rulesetup)"/>
-<rect x="728" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="728" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk0" x="728" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">01 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">ovat setup installs the OVMS server for this machine.</text></g>
-<rect x="744" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="744" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk1" x="744" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">02 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">It checks the platform.</text></g>
-<rect x="760" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="760" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk2" x="760" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">03 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">macOS: there is no build. It says so and exits 0.</text></g>
-<rect x="776" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="776" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk3" x="776" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">04 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Windows: the OVMS Windows zip with Python enabled.</text></g>
-<rect x="792" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="792" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk4" x="792" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">05 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Linux: it reads /etc/os-release for ubuntu22, ubuntu24 or redhat.</text></g>
-<rect x="808" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="808" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk5" x="808" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">06 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">An unknown distro gets a warning, then the ubuntu24 build.</text></g>
-<rect x="824" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="824" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk6" x="824" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">07 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Then it downloads the archive.</text></g>
-<rect x="840" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="840" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk7" x="840" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp7" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">08 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Is a .sha256 checksum published for it?</text></g>
-<rect x="856" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="856" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk8" x="856" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp8" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">09 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">No: there is nothing to check. It is reported installed-unverified.</text></g>
-<rect x="872" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="872" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk9" x="872" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp9" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">10 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Yes: does the SHA-256 match?</text></g>
-<rect x="888" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="888" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk10" x="888" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp10" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">11 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">No: it refuses and installs nothing.</text></g>
-<rect x="904" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="904" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk11" x="904" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp11" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">12 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Yes: it extracts, flattens the ovms/ wrapper and makes every member owner-writable.</text></g>
-<rect x="920" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="920" y="480" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk12" x="920" y="480" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp12" opacity="0"><text x="28" y="484" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">13 / 13</text><text x="92" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">OVMS lands in ~/.ovat/ovms: bin/ovms on Linux, ovms.exe on Windows.</text></g>
 <text class="sum" x="28" y="484" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31" opacity="0">Pick the build for the platform, download, verify the SHA-256 when published, extract to ~/.ovat/ovms.</text>

@@ -35,7 +35,7 @@
 @keyframes k31{0%{opacity:0}52.326%{opacity:0}54.070%{opacity:1}68.023%{opacity:1}69.767%{opacity:0}100%{opacity:0}}.cp3{animation:k31 17.2s linear infinite}
 @keyframes k32{0%{opacity:0}69.767%{opacity:0}71.512%{opacity:1}98.256%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk4{animation:k32 17.2s linear infinite}
 @keyframes k33{0%{opacity:0}69.767%{opacity:0}71.512%{opacity:1}98.256%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp4{animation:k33 17.2s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="399" rx="8" fill="url(#bgdevices)" stroke="#292b31"/>
 <rect x="12" y="48" width="856" height="292" fill="url(#dpdevices)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#9184d9">OVAT</text>
@@ -121,19 +121,19 @@
 <text x="592" y="267.13" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">workflow.yml always wins</text>
 </g>
 <rect x="28" y="346" width="824" height="1" fill="url(#ruledevices)"/>
-<rect x="776" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="776" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk0" x="776" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">01 / 05</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">On an AI PC the agent model goes to the GPU, which handles dynamic shapes and the KV cache.</text></g>
-<rect x="792" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="792" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk1" x="792" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">02 / 05</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Vision follows the LLM. With a unified model it is the same weights.</text></g>
-<rect x="808" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="808" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk2" x="808" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">03 / 05</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Embeddings suit the NPU: a small model with a static shape, at low power.</text></g>
-<rect x="824" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="824" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk3" x="824" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">04 / 05</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Whisper is small enough that the CPU is fast enough.</text></g>
-<rect x="840" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="840" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk4" x="840" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">05 / 05</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">With only a CPU, everything runs there. A device set in workflow.yml always wins.</text></g>
 <text class="sum" x="28" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed" opacity="0">AI PC: LLM and vision on GPU, embeddings on NPU, whisper on CPU. CPU only: everything on CPU.</text>

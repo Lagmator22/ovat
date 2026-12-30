@@ -81,7 +81,7 @@
 @keyframes k77{0%{opacity:0}79.679%{opacity:0}80.481%{opacity:1}85.829%{opacity:1}86.631%{opacity:0}100%{opacity:0}}.cp12{animation:k77 37.4s linear infinite}
 @keyframes k78{0%{opacity:0}86.631%{opacity:0}87.433%{opacity:1}99.198%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk13{animation:k78 37.4s linear infinite}
 @keyframes k79{0%{opacity:0}86.631%{opacity:0}87.433%{opacity:1}99.198%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp13{animation:k79 37.4s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="959" height="449" rx="8" fill="url(#bgloopexits)" stroke="#292b31"/>
 <rect x="12" y="48" width="936" height="342" fill="url(#dploopexits)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#9184d9">OVAT</text>
@@ -245,46 +245,46 @@
 <path d="M916.5 326 L919 328.6 L923.6 323.4" fill="none" stroke="#9184d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <rect x="28" y="396" width="904" height="1" fill="url(#ruleloopexits)"/>
-<rect x="712" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="712" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk0" x="712" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">01 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">A user message starts the loop.</text></g>
-<rect x="728" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="728" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk1" x="728" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">02 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">1. Ask: POST the history and the tool menu to the model.</text></g>
-<rect x="744" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="744" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk2" x="744" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">03 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">2. Read: are there tool calls in the reply?</text></g>
-<rect x="760" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="760" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk3" x="760" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">04 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Yes: 3. Act. Each tool runs.</text></g>
-<rect x="776" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="776" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk4" x="776" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">05 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">4. Report: the tool results are added to the history.</text></g>
-<rect x="792" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="792" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk5" x="792" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">06 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Are there rounds left?</text></g>
-<rect x="808" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="808" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk6" x="808" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">07 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Yes: ask again. The loop runs up to max_iterations rounds.</text></g>
-<rect x="824" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="824" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk7" x="824" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp7" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">08 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">No rounds left: OVAT reports the cap.</text></g>
-<rect x="840" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="840" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk8" x="840" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp8" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">09 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">No tool calls. Does finish_reason still say tool_calls?</text></g>
-<rect x="856" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="856" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk9" x="856" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp9" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">10 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Yes, but none were sent: report it, do not re-ask.</text></g>
-<rect x="872" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="872" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk10" x="872" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp10" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">11 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">No: is the content usable?</text></g>
-<rect x="888" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="888" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk11" x="888" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp11" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">12 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Tool markup left in the text: undecoded_tool_call.</text></g>
-<rect x="904" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="904" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk12" x="904" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp12" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">13 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Only reasoning, no answer: empty_answer.</text></g>
-<rect x="920" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="920" y="420" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk13" x="920" y="420" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp13" opacity="0"><text x="28" y="424" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">14 / 14</text><text x="92" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">A real answer comes back with the trace.</text></g>
 <text class="sum" x="28" y="424" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed" opacity="0">Ask, read, act, report. Exits: the cap, a label with no calls, undecoded markup, empty answer, or the answer.</text>

@@ -128,9 +128,8 @@ server and prints the results side by side:
 </div>
 
 Recorded on an Intel AI PC (LunarLake, Arc 140V GPU) serving Qwen3.5-4B-int4-ov.
-The token dashes in that screenshot are from before the framework engines
-read OVMS's `usage` field; all four engines fill those columns now. A number
-OVAT does not know still stays a dash instead of turning into a misleading `0`.
+All four engines report the tokens OVMS counts. A number OVAT does not know
+stays a dash instead of turning into a misleading `0`.
 
 ---
 
@@ -241,18 +240,18 @@ These are already converted to OpenVINO format. Nothing else to do.
 
 | Model | Download | RAM | Use it when |
 | --- | --- | --- | --- |
-| [`Qwen3.5-4B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-4B-int4-ov) | **3.5 GB** | 4.3 GB steady, **6.5 GB peak** | **Default.** Text, vision and tools in one model |
-| [`gemma-4-E4B-it-int4-ov`](https://huggingface.co/OpenVINO/gemma-4-E4B-it-int4-ov) | 7.1 GB | about 7 GB | the quickest answers with tools in our runs |
-| [`Qwen3-8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3-8B-int4-ov) | 4.9 GB | about 6 to 7 GB | longer reasoning, slower; no vision |
-| [`Qwen3.5-0.8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-0.8B-int4-ov) | **0.9 GB** | about 2 GB | chat on an 8 GB machine. **It does not call tools reliably** |
+| [`Qwen3.5-4B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-4B-int4-ov) | **3.5 GB** | 4.1 GB, peak 4.5 GB | **Default.** Text, vision and tools in one model |
+| [`gemma-4-E4B-it-int4-ov`](https://huggingface.co/OpenVINO/gemma-4-E4B-it-int4-ov) | 7.1 GB | 7.4 GB | the quickest answers with tools in our runs |
+| [`Qwen3-8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3-8B-int4-ov) | 4.9 GB | 5.3 GB, peak 5.9 GB | longer reasoning, slower; no vision |
+| [`Qwen3.5-0.8B-int4-ov`](https://huggingface.co/OpenVINO/Qwen3.5-0.8B-int4-ov) | **0.9 GB** | 1.5 GB | chat on an 8 GB machine. **It does not call tools reliably** |
 | [`whisper-base-int8-ov`](https://huggingface.co/OpenVINO/whisper-base-int8-ov) | 0.08 GB | small | the `transcribe` tool |
 
-Only the Qwen3.5-4B row is **measured**, on an Intel AI PC, read from the OVMS
-process (the model's memory lives there, not in OVAT). Rows that say "about"
-are estimates from the model's size. Measure your own with
-`ovat run --telemetry`. Loading needs 2.2 GB more than running does, and that
-peak decides whether a model fits, so 8 GB machines should start with the 0.8B
-model, for chat. [Where the memory actually goes](docs/ARCHITECTURE.md#telemetry).
+Measured on 30 December 2026 on an Intel AI PC (Core Ultra 7 258V, 32 GB,
+Windows 11, OVMS 2026.4.1), with the model on the GPU and after five short
+questions, read from the OVMS process (the model's memory lives there, not in
+OVAT). A long conversation needs more. OVMS 2026.2.1 peaked at 6.5 GB with
+Qwen3.5-4B in August. 8 GB machines should start with the 0.8B model, for chat.
+[Where the memory actually goes](docs/ARCHITECTURE.md#telemetry).
 
 How they did in the agent TUI on a 32 GB Core Ultra AI PC (Arc 140V, OVMS
 2026.4.1, December 2026), 46 checks each over chat, tools, approvals,
@@ -501,7 +500,7 @@ servers you start over stdio, and MCP or A2A servers on localhost, are allowed
 by default; give them `permission: ask` to be asked.
 
 <div align="center">
-<img src="docs/assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.2.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 4 subagents. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
+<img src="docs/assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
 </div>
 
 Workflows can name **subagents**: another OVAT workflow, an agent reached
@@ -531,7 +530,7 @@ TUI then asks it a question through the `team_docs` subagent. The answer
 comes back over A2A, and the bar says `a2a serving`:
 
 <div align="center">
-<img src="docs/assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="The agent TUI after /serve: the A2A server listens on 127.0.0.1 port 9100 and prints its card address, the exposed tool search_docs, and that delegate is not exposed. A question to the team_docs subagent returns a cited answer over A2A, and the bar shows a2a serving.">
+<img src="docs/assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="The agent TUI after /serve: the A2A server listens on 127.0.0.1 port 9100 and prints its card address, the exposed tool search_docs, and that delegate is not exposed. A question to the team_docs subagent is answered over A2A, and the bar shows a2a serving.">
 </div>
 
 A request over A2A is checked at four doors before any model work starts:

@@ -45,7 +45,7 @@ folder, so the TUI finds its token by itself. `/serve stop` ends it. The model
 server from the first terminal must be running either way.
 
 <div align="center">
-<img src="../../docs/assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="820px" alt="The agent TUI after /serve: the A2A server listens on 127.0.0.1 port 9100, then a question to the team_docs subagent returns a cited answer over A2A and the bar shows a2a serving.">
+<img src="../../docs/assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="820px" alt="The agent TUI after /serve: the A2A server listens on 127.0.0.1 port 9100, then a question to the team_docs subagent is answered over A2A and the bar shows a2a serving.">
 </div>
 
 Things to try:
