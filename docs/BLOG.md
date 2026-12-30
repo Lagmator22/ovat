@@ -198,9 +198,9 @@ one device, such as the
 [LLMs optimized for NPU](https://huggingface.co/collections/OpenVINO/llms-optimized-for-npu)
 collection, and many run well on more than one. For serving an LLM on the NPU
 through OVMS, the export OVAT has measured working is the channel-wise
-INT4 one (the `-int4-cw-ov` models). In August 2026, on OVMS 2026.2.1,
+INT4 one (the `-int4-cw-ov` models). In December 2026, on OVMS 2026.4.1,
 `Qwen3-8B-int4-cw-ov` ran a tool-calling agent on a LunarLake NPU, while the
-stock `Qwen3.5-0.8B-int4-ov` did not compile there. NPU support moves quickly,
+stock `Qwen3.5-0.8B-int4-ov` did not load there. NPU support moves quickly,
 so check the current OVMS docs for the model you want.
 
 ---
@@ -258,14 +258,19 @@ ovat init workflow.yml       # a starter config, with your device auto-detected
 ovat doctor workflow.yml     # confirm Python, devices, drivers, OVMS, config
 ```
 
+`ovat setup` asks before it downloads; `ovat setup --yes` skips the question.
+
 Run `doctor` before anything else. It prints one row per check and says what to
-do about each row that is not green:
+do about each row that is not green. On a new machine some rows are yellow: the
+optional frameworks are not installed, there is no document index, and the
+server is not running yet. Yellow is a hint. Only a red row has to be fixed
+first. Here it is once the RAG example is set up and its server is running:
 
 <div align="center">
 <img src="assets/screens/doctor.png" width="720px" alt="ovat doctor on Windows with examples/rag/workflow.yml: twelve checks ok, including OpenVINO devices CPU, GPU and NPU, device routing, OVMS serving and OVMS reachable">
 </div>
 
-That is a real capture on an Intel AI PC, with every row green. Note the
+That is a real capture on an Intel AI PC. Note the
 `OpenVINO devices` and `Device routing` rows.
 
 Then a real run:
@@ -305,8 +310,9 @@ OVAT targets a peak resident set of under 8 GB for a full agent run on the minim
 sources: examples/rag/docs/ovat-facts.md
 ```
 
-Look at the `sources:` line. OVAT prints those paths **itself**, from what the
-search returned. You can also ask the model to cite its sources, and most of the
+Look at the `sources:` line. On the `native` engine OVAT prints those paths
+**itself**, from what the search returned. The other three engines answer the
+same question without that line. You can also ask the model to cite its sources, and most of the
 time it will. The time it forgets is usually the time you are showing it to
 someone.
 
@@ -384,8 +390,8 @@ RAG example on an Intel AI PC:
 
 You get build time, answer time, peak memory, and token and tool-call counts.
 `Peak MB` is OVAT's own process; the model's memory is in the OVMS process. One
-question is not a ranking of frameworks: here the native engine searched twice
-and the others once. Use `--repeat` and your own questions for that.
+question is not a ranking of frameworks. Use `--repeat` and your own questions
+for that.
 
 - **An engine that fails still gets a row.** A missing extra should not destroy
   the comparison you were running.
@@ -460,7 +466,7 @@ Security boundaries are kept outside the repository: an untrusted directory's
 project tree.
 
 <div align="center">
-<img src="assets/screens/agent-tui/hero-agent-start.png" width="820px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.2.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 4 subagents. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
+<img src="assets/screens/agent-tui/hero-agent-start.png" width="820px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
 </div>
 
 <picture>
@@ -506,11 +512,11 @@ And a call that leaves the agent asks first:
 
 Afterwards you can see exactly what happened. `/trace` lists each turn of the
 last answer, the tool that ran in it, how long it took and how many tokens
-went in and out. In this run the model searched the notes twice and then
-handed the question to a subagent, which took 54 of the 82 seconds.
+went in and out. In this run the model handed the question to the `researcher`
+subagent, which took 13 of the 26 seconds.
 
 <div align="center">
-<img src="assets/screens/agent-tui/agent-trace-and-model-picker.png" width="760px" alt="The /tools table, the /status token totals and the /trace of the last answer: three turns with the tool calls search_docs and delegate and their times and token counts.">
+<img src="assets/screens/agent-tui/agent-trace.png" width="760px" alt="A question handed to the researcher subagent, its answer, and the /trace of it: two turns, the delegate call and their times and token counts.">
 </div>
 
 One rule shaped how all of this is built: **the CLI must work with no TUI
@@ -535,8 +541,8 @@ Start from what your machine has, then pick the model that fits it.
 | --- | --- | --- |
 | **8 GB RAM** | `Qwen3.5-0.8B-int4-ov` with `ovat chat` | chat over your documents. It **does not call tools reliably**, so do not build the agent on it |
 | **16 GB RAM** | `Qwen3.5-4B-int4-ov` (default) | text, vision and tool calling in one model |
-| **An Intel GPU** | same, `device: GPU` | much faster: 6 s against 24 s on the CPU for one question with a tool call (WSL2, details below) |
-| **No Intel GPU** | same, `device: CPU` | works; the first question of a session is slow, later ones hit the prefix cache |
+| **An Intel GPU** | same, `device: GPU` | much faster: about 14 s for a question that searches your files, against 100 s on the CPU of the same machine |
+| **No Intel GPU** | same, `device: CPU` | works, slowly |
 | **32 GB RAM** | `gemma-4-E4B-it-int4-ov` | the quickest answers with tools in our runs, measured on a 32 GB machine |
 | **macOS** | `ovat chat` | development and local retrieval; no server |
 
@@ -544,41 +550,48 @@ And the models themselves:
 
 | Model | Download | RAM | For |
 | --- | --- | --- | --- |
-| `Qwen3.5-0.8B-int4-ov` | 0.9 GB | ~2 GB | chat on 8 GB machines, not tools |
-| `Qwen3.5-4B-int4-ov` | 3.5 GB | 4.3 GB steady, **6.5 GB peak** | the default; 16 GB machines |
-| `gemma-4-E4B-it-int4-ov` | 7.1 GB | ~7 GB | quickest with tools; vision too |
-| `Qwen3-8B-int4-ov` | 4.9 GB | ~6 to 7 GB | longer reasoning, slower; no vision |
+| `Qwen3.5-0.8B-int4-ov` | 0.9 GB | 1.5 GB | chat on 8 GB machines, not tools |
+| `Qwen3.5-4B-int4-ov` | 3.5 GB | 4.1 GB, peak 4.5 GB | the default; 16 GB machines |
+| `gemma-4-E4B-it-int4-ov` | 7.1 GB | 7.4 GB | quickest with tools; vision too |
+| `Qwen3-8B-int4-ov` | 4.9 GB | 5.3 GB, peak 5.9 GB | longer reasoning, slower; no vision |
 
-In December 2026 we ran 46 checks per model in the agent TUI, over chat, tools,
-approvals, subagents, A2A, saved conversations and all four engines. The machine
-was a 32 GB Core Ultra AI PC (Arc 140V) with OVMS 2026.4.1:
+These were measured on 30 December 2026 with OVAT 1.6.0 and OVMS 2026.4.1, on a
+Core Ultra 7 258V with 32 GB of RAM and Windows 11. RAM is the memory of the OVMS
+process with the model on the GPU, after five short questions. On the same
+machine, five questions that each need a document search took:
 
-| Model | Checks passed | A question that searches your files |
-| --- | --- | --- |
-| Gemma 4 E4B | 43, and all 46 after fixes made since | about 7 s |
-| Qwen3.5-4B | 45 (the miss was a wrong check) | about 10 s |
-| Qwen3-8B | 46 | about 17 s |
+| Model | Device | Right | Median time | Range |
+| --- | --- | --- | --- | --- |
+| Gemma 4 E4B | GPU | 5 of 5 | 7 s | 6 to 8 s |
+| Qwen3.5-4B | GPU | 5 of 5 | 14 s | 13 to 27 s |
+| Qwen3-8B | GPU | 4 of 5 | 31 s | 25 to 38 s |
+| Qwen3-8B, `-int4-cw-ov` | NPU | 4 of 5 | 44 s | 31 to 77 s |
+| Qwen3.5-4B | CPU | 5 of 5 | 100 s | 97 to 104 s |
+| Qwen3.5-0.8B | GPU | 3 of 5 | 5 s | 3 to 7 s |
+
+Five questions show the size of the differences, not which model is smarter. In
+an earlier and wider test in December, 46 checks per model in the agent TUI,
+Qwen3-8B passed 46, Qwen3.5-4B passed 45 (the miss was a wrong check) and Gemma 4
+E4B passed 43, and all 46 after fixes made since.
 
 **Linux.** The GPU is verified in Ubuntu 24.04 under WSL2 on a Core Ultra 7 258V
-(December 2026): a question with a tool call took 6 seconds, against 24 on the
-same machine's CPU. It needs Intel's current
+(December 2026): a short question that reads one file took 6 seconds, against 24
+on the same machine's CPU. It needs Intel's current
 [compute runtime](https://github.com/intel/compute-runtime/releases), because
 the one Ubuntu 24.04 ships is older than that GPU. A plain Linux install was
 not tried, and the NPU on Linux is not verified.
 
 > **The RAM column is for a short answer.** A long generation grows
-> the KV cache as it goes, and that is not included above. Measured on an AI PC
-> during a runaway 18-minute request, the KV cache grew 3.6 to 5.8 GB and
+> the KV cache as it goes, and that is not included above. Measured in August
+> 2026 on an AI PC with OVMS 2026.2.1, during a runaway 18-minute request, the KV cache grew 3.6 to 5.8 GB and
 > `ovms.exe` reached **10.6 GB** resident. Cap it with `agent.max_iterations`
 > and `model.max_tokens` (4096 by default), and leave some room above the
 > steady figure.
 
-The 4B numbers were measured on a real Intel AI PC (`4.3 GB` steady and
-`6.5 GB` peak during initial model load); the rows written with `~` are
-estimates from parameter count and precision, not measurements. The peak
-is **2.2 GB above** the steady figure, and it is the peak that decides whether a
-model fits. That is why an 8 GB machine should start with the 0.8B model and
-`ovat chat`, even though 4B looks like it would fit.
+The peak decides whether a model fits, and on the NPU it is higher: Qwen3-8B
+took 10.1 GB while it was being compiled and 6.4 GB afterwards. An 8 GB machine
+also has to hold the operating system and a growing conversation, so start there
+with the 0.8B model and `ovat chat`.
 
 Switching models is three lines:
 
@@ -606,30 +619,32 @@ Every run can report what it cost:
 ovat run workflow.yml -i "..." --trace trace.json
 ```
 
-The file has this shape (the numbers here are only an illustration):
+This is a real one, for the RAG question above on an Intel AI PC (some fields
+left out):
 
 ```json
 {
   "engine": "native",
   "model": "Qwen3.5-4B-int4-ov",
   "turns": [
-    {"latency_s": 2.14, "finish_reason": "tool_calls",
-     "prompt_tokens": 412, "completion_tokens": 38,
-     "tool_calls": [{"name": "search_docs", "duration_s": 0.015,
-                     "result_chars": 1932,
-                     "sources": ["docs/ovat-facts.md"]}]},
-    {"latency_s": 1.87, "finish_reason": "stop",
-     "prompt_tokens": 2380, "completion_tokens": 64, "tool_calls": []}
+    {"latency_s": 5.867, "finish_reason": "tool_calls",
+     "prompt_tokens": 401, "completion_tokens": 103,
+     "tool_calls": [{"name": "search_docs", "duration_s": 0.017,
+                     "result_chars": 2862,
+                     "sources": ["examples/rag/docs/ovat-facts.md"]}]},
+    {"latency_s": 6.586, "finish_reason": "stop",
+     "prompt_tokens": 1252, "completion_tokens": 115, "tool_calls": []}
   ],
-  "totals": {"turns": 2, "latency_s": 4.01, "prompt_tokens": 2792,
-             "completion_tokens": 102, "tool_calls": 1,
+  "totals": {"turns": 2, "latency_s": 12.47, "prompt_tokens": 1653,
+             "completion_tokens": 218, "tool_calls": 1,
              "undecoded_tool_call": false, "empty_answer": false,
              "truncated": false, "failed": false}
 }
 ```
 
 Per-turn latency, tokens, which tool ran and for how long, and the sources it
-retrieved. `ovat telemetry` adds live CPU, RAM and Intel GPU/NPU numbers.
+retrieved. `ovat telemetry` adds live CPU, RAM, NPU and KV cache numbers, and
+power and GPU clock when Intel's Unified Telemetry tool is installed.
 
 Two rules keep these numbers honest. **Unknown stays unknown**: a server that
 reports no token counts gives you `null`, never `0`. And **a missing source says
@@ -716,8 +731,8 @@ ovat init workflow.yml
 ovat doctor workflow.yml
 ```
 
-If `doctor` is green, `ovat serve workflow.yml` and then `ovat run` are all that is
-left.
+If `doctor` shows no red row, `ovat serve workflow.yml` and then `ovat run` are
+all that is left.
 
 - **Repository**: <https://github.com/Lagmator22/ovat>
 - **Interactive docs site**: <https://lagmator22.github.io/ovat-navigate/>, guided tour of the architecture, results and codebase
