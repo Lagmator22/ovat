@@ -49,7 +49,7 @@
 @keyframes k45{0%{opacity:0}64.655%{opacity:0}65.948%{opacity:1}76.293%{opacity:1}77.586%{opacity:0}100%{opacity:0}}.cp5{animation:k45 23.2s linear infinite}
 @keyframes k46{0%{opacity:0}77.586%{opacity:0}78.879%{opacity:1}98.707%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk6{animation:k46 23.2s linear infinite}
 @keyframes k47{0%{opacity:0}77.586%{opacity:0}78.879%{opacity:1}98.707%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp6{animation:k47 23.2s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="359" rx="8" fill="url(#bgloadconfig)" stroke="#cfd3e5"/>
 <rect x="12" y="48" width="856" height="252" fill="url(#dploadconfig)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#796cbf">OVAT</text>
@@ -152,25 +152,25 @@
 <path d="M517.2 245.2 L522.8 250.8 M522.8 245.2 L517.2 250.8" fill="none" stroke="#595d6c" stroke-width="1.4" stroke-linecap="round"/>
 </g>
 <rect x="28" y="306" width="824" height="1" fill="url(#ruleloadconfig)"/>
-<rect x="744" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="744" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk0" x="744" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">01 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Every command reads workflow.yml the same way.</text></g>
-<rect x="760" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="760" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk1" x="760" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">02 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">_load_config() is the only loader. No command reads the YAML on its own.</text></g>
-<rect x="776" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="776" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk2" x="776" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">03 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">yaml.safe_load parses it. An empty file becomes {}.</text></g>
-<rect x="792" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="792" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk3" x="792" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">04 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">WorkflowConfig validates it. With extra=forbid, an unknown key is an error.</text></g>
-<rect x="808" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="808" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk4" x="808" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">05 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">A model validator fills tool_parser from the model name.</text></g>
-<rect x="824" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="824" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk5" x="824" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">06 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">build_agent() gets a config it can trust.</text></g>
-<rect x="840" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="840" y="330" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk6" x="840" y="330" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="334" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">07 / 07</text><text x="92" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">A missing file, bad YAML or a schema error each end in one sentence.</text></g>
 <text class="sum" x="28" y="334" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31" opacity="0">One loader: parse, validate with extra=forbid, fill tool_parser, build. Any failure is one sentence.</text>

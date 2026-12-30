@@ -3,16 +3,16 @@
 <defs><radialGradient id="bgapprovalflow" cx="0.12" cy="0" r="1.1"><stop offset="0" stop-color="#1f2236"/><stop offset="0.7" stop-color="#161826"/></radialGradient><linearGradient id="ruleapprovalflow" x1="0" x2="1"><stop offset="0" stop-color="#3f424d" stop-opacity="0"/><stop offset="0.08" stop-color="#3f424d"/><stop offset="0.92" stop-color="#3f424d"/><stop offset="1" stop-color="#3f424d" stop-opacity="0"/></linearGradient><pattern id="dpapprovalflow" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="#262836"/></pattern><marker id="ahapprovalflow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="#75798c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <style>@keyframes k0{0%{stroke-dashoffset:44;opacity:1}10.619%{stroke-dashoffset:44;opacity:1}13.938%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr0{animation:k0 22.6s linear infinite}
 @keyframes k1{0%{stroke-dashoffset:26.4;opacity:0}10.619%{stroke-dashoffset:26.4;opacity:0}10.708%{opacity:1}13.938%{stroke-dashoffset:-44;opacity:1}14.159%{stroke-dashoffset:-44;opacity:0}100%{stroke-dashoffset:-44;opacity:0}}.cm0{animation:k1 22.6s linear infinite}
-@keyframes k2{0%{stroke-dashoffset:134;opacity:1}23.894%{stroke-dashoffset:134;opacity:1}27.212%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr1{animation:k2 22.6s linear infinite}
-@keyframes k3{0%{stroke-dashoffset:46;opacity:0}23.894%{stroke-dashoffset:46;opacity:0}23.982%{opacity:1}27.212%{stroke-dashoffset:-134;opacity:1}27.434%{stroke-dashoffset:-134;opacity:0}100%{stroke-dashoffset:-134;opacity:0}}.cm1{animation:k3 22.6s linear infinite}
+@keyframes k2{0%{stroke-dashoffset:142;opacity:1}23.894%{stroke-dashoffset:142;opacity:1}27.212%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr1{animation:k2 22.6s linear infinite}
+@keyframes k3{0%{stroke-dashoffset:46;opacity:0}23.894%{stroke-dashoffset:46;opacity:0}23.982%{opacity:1}27.212%{stroke-dashoffset:-142;opacity:1}27.434%{stroke-dashoffset:-142;opacity:0}100%{stroke-dashoffset:-142;opacity:0}}.cm1{animation:k3 22.6s linear infinite}
 @keyframes k4{0%{stroke-dashoffset:68;opacity:1}23.894%{stroke-dashoffset:68;opacity:1}27.212%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr2{animation:k4 22.6s linear infinite}
 @keyframes k5{0%{stroke-dashoffset:40.8;opacity:0}23.894%{stroke-dashoffset:40.8;opacity:0}23.982%{opacity:1}27.212%{stroke-dashoffset:-68;opacity:1}27.434%{stroke-dashoffset:-68;opacity:0}100%{stroke-dashoffset:-68;opacity:0}}.cm2{animation:k5 22.6s linear infinite}
 @keyframes k6{0%{stroke-dashoffset:56;opacity:1}37.168%{stroke-dashoffset:56;opacity:1}40.487%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr3{animation:k6 22.6s linear infinite}
 @keyframes k7{0%{stroke-dashoffset:33.6;opacity:0}37.168%{stroke-dashoffset:33.6;opacity:0}37.257%{opacity:1}40.487%{stroke-dashoffset:-56;opacity:1}40.708%{stroke-dashoffset:-56;opacity:0}100%{stroke-dashoffset:-56;opacity:0}}.cm3{animation:k7 22.6s linear infinite}
 @keyframes k8{0%{stroke-dashoffset:68;opacity:1}37.168%{stroke-dashoffset:68;opacity:1}40.487%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr4{animation:k8 22.6s linear infinite}
 @keyframes k9{0%{stroke-dashoffset:40.8;opacity:0}37.168%{stroke-dashoffset:40.8;opacity:0}37.257%{opacity:1}40.487%{stroke-dashoffset:-68;opacity:1}40.708%{stroke-dashoffset:-68;opacity:0}100%{stroke-dashoffset:-68;opacity:0}}.cm4{animation:k9 22.6s linear infinite}
-@keyframes k10{0%{stroke-dashoffset:24;opacity:1}50.442%{stroke-dashoffset:24;opacity:1}53.761%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr5{animation:k10 22.6s linear infinite}
-@keyframes k11{0%{stroke-dashoffset:14.4;opacity:0}50.442%{stroke-dashoffset:14.4;opacity:0}50.531%{opacity:1}53.761%{stroke-dashoffset:-24;opacity:1}53.982%{stroke-dashoffset:-24;opacity:0}100%{stroke-dashoffset:-24;opacity:0}}.cm5{animation:k11 22.6s linear infinite}
+@keyframes k10{0%{stroke-dashoffset:32;opacity:1}50.442%{stroke-dashoffset:32;opacity:1}53.761%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr5{animation:k10 22.6s linear infinite}
+@keyframes k11{0%{stroke-dashoffset:19.2;opacity:0}50.442%{stroke-dashoffset:19.2;opacity:0}50.531%{opacity:1}53.761%{stroke-dashoffset:-32;opacity:1}53.982%{stroke-dashoffset:-32;opacity:0}100%{stroke-dashoffset:-32;opacity:0}}.cm5{animation:k11 22.6s linear infinite}
 @keyframes k12{0%{stroke-dashoffset:220.6;opacity:1}63.717%{stroke-dashoffset:220.6;opacity:1}67.035%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr6{animation:k12 22.6s linear infinite}
 @keyframes k13{0%{stroke-dashoffset:46;opacity:0}63.717%{stroke-dashoffset:46;opacity:0}63.805%{opacity:1}67.035%{stroke-dashoffset:-220.6;opacity:1}67.257%{stroke-dashoffset:-220.6;opacity:0}100%{stroke-dashoffset:-220.6;opacity:0}}.cm6{animation:k13 22.6s linear infinite}
 @keyframes k14{0%{stroke-dashoffset:170;opacity:1}76.991%{stroke-dashoffset:170;opacity:1}80.310%{stroke-dashoffset:0}98.673%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}.tr7{animation:k14 22.6s linear infinite}
@@ -49,42 +49,42 @@
 @keyframes k45{0%{opacity:0}63.717%{opacity:0}65.044%{opacity:1}75.664%{opacity:1}76.991%{opacity:0}100%{opacity:0}}.cp5{animation:k45 22.6s linear infinite}
 @keyframes k46{0%{opacity:0}76.991%{opacity:0}78.319%{opacity:1}98.673%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk6{animation:k46 22.6s linear infinite}
 @keyframes k47{0%{opacity:0}76.991%{opacity:0}78.319%{opacity:1}98.673%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp6{animation:k47 22.6s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="399" rx="8" fill="url(#bgapprovalflow)" stroke="#292b31"/>
 <rect x="12" y="48" width="856" height="292" fill="url(#dpapprovalflow)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#9184d9">OVAT</text>
 <text x="72" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#b2b6ca">APPROVALS</text>
 <path d="M174 174 L214 174" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
-<path d="M424 174 L440 174 Q450 174 450 164 L450 106 Q450 96 460 96 L476 96" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
+<path d="M424 174 L440 174 Q450 174 450 164 L450 98 Q450 88 460 88 L476 88" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
 <path d="M424 174 L476 174" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
 <path d="M424 174 L440 174 Q450 174 450 184 L450 278 Q450 288 460 288 L476 288" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
-<path d="M626 96 L690 96" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
+<path d="M626 88 L690 88" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
 <path d="M626 174 L690 174" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
-<path d="M773 142 L773 122" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
+<path d="M773 142 L773 114" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
 <path d="M551 200 L551 267.6 Q551 277.6 561 277.6 L690 277.6" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
 <path d="M626 288 L690 288" fill="none" stroke="#75798c" stroke-width="1.3" marker-end="url(#ahapprovalflow)"/>
 <path class="tr tr0" d="M174 174 L214 174" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="44 44" stroke-dashoffset="44"/>
 <path class="cmt cm0" d="M174 174 L214 174" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="26.4 90.4" stroke-dashoffset="26.4" opacity="0"/>
-<path class="tr tr1" d="M424 174 L440 174 Q450 174 450 164 L450 106 Q450 96 460 96 L476 96" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="134 134" stroke-dashoffset="134"/>
-<path class="cmt cm1" d="M424 174 L440 174 Q450 174 450 164 L450 106 Q450 96 460 96 L476 96" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="46 200" stroke-dashoffset="46" opacity="0"/>
-<path class="tr tr2" d="M626 96 L690 96" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="68 68" stroke-dashoffset="68"/>
-<path class="cmt cm2" d="M626 96 L690 96" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="40.8 128.8" stroke-dashoffset="40.8" opacity="0"/>
+<path class="tr tr1" d="M424 174 L440 174 Q450 174 450 164 L450 98 Q450 88 460 88 L476 88" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="142 142" stroke-dashoffset="142"/>
+<path class="cmt cm1" d="M424 174 L440 174 Q450 174 450 164 L450 98 Q450 88 460 88 L476 88" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="46 208" stroke-dashoffset="46" opacity="0"/>
+<path class="tr tr2" d="M626 88 L690 88" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="68 68" stroke-dashoffset="68"/>
+<path class="cmt cm2" d="M626 88 L690 88" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="40.8 128.8" stroke-dashoffset="40.8" opacity="0"/>
 <path class="tr tr3" d="M424 174 L476 174" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="56 56" stroke-dashoffset="56"/>
 <path class="cmt cm3" d="M424 174 L476 174" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="33.6 109.6" stroke-dashoffset="33.6" opacity="0"/>
 <path class="tr tr4" d="M626 174 L690 174" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="68 68" stroke-dashoffset="68"/>
 <path class="cmt cm4" d="M626 174 L690 174" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="40.8 128.8" stroke-dashoffset="40.8" opacity="0"/>
-<path class="tr tr5" d="M773 142 L773 122" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="24 24" stroke-dashoffset="24"/>
-<path class="cmt cm5" d="M773 142 L773 122" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="14.4 58.4" stroke-dashoffset="14.4" opacity="0"/>
+<path class="tr tr5" d="M773 142 L773 114" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="32 32" stroke-dashoffset="32"/>
+<path class="cmt cm5" d="M773 142 L773 114" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="19.2 71.2" stroke-dashoffset="19.2" opacity="0"/>
 <path class="tr tr6" d="M551 200 L551 267.6 Q551 277.6 561 277.6 L690 277.6" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="220.6 220.6" stroke-dashoffset="220.6"/>
 <path class="cmt cm6" d="M551 200 L551 267.6 Q551 277.6 561 277.6 L690 277.6" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="46 286.6" stroke-dashoffset="46" opacity="0"/>
 <path class="tr tr7" d="M424 174 L440 174 Q450 174 450 184 L450 278 Q450 288 460 288 L476 288" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="170 170" stroke-dashoffset="170"/>
 <path class="cmt cm7" d="M424 174 L440 174 Q450 174 450 184 L450 278 Q450 288 460 288 L476 288" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="46 236" stroke-dashoffset="46" opacity="0"/>
 <path class="tr tr8" d="M626 288 L690 288" fill="none" stroke="#5d5294" stroke-width="1.8" stroke-dasharray="68 68" stroke-dashoffset="68"/>
 <path class="cmt cm8" d="M626 288 L690 288" fill="none" stroke="#9184d9" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="40.8 128.8" stroke-dashoffset="40.8" opacity="0"/>
-<rect x="607.45" y="163" width="101.1" height="22" rx="9" fill="#161826" stroke="#3f424d" stroke-width="0.8"/>
-<text x="658" y="178" text-anchor="middle" style="font:400 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#b2b6ca">someone there</text>
-<rect x="742.55" y="121" width="60.9" height="22" rx="9" fill="#161826" stroke="#3f424d" stroke-width="0.8"/>
-<text x="773" y="136" text-anchor="middle" style="font:400 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#b2b6ca">allowed</text>
+<rect x="634.25" y="163" width="47.5" height="22" rx="9" fill="#161826" stroke="#3f424d" stroke-width="0.8"/>
+<text x="658" y="178" text-anchor="middle" style="font:400 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#b2b6ca">asked</text>
+<rect x="742.55" y="117" width="60.9" height="22" rx="9" fill="#161826" stroke="#3f424d" stroke-width="0.8"/>
+<text x="773" y="132" text-anchor="middle" style="font:400 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#b2b6ca">allowed</text>
 <rect x="503.8" y="225" width="94.4" height="22" rx="9" fill="#161826" stroke="#3f424d" stroke-width="0.8"/>
 <text x="551" y="240" text-anchor="middle" style="font:400 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#b2b6ca">nobody there</text>
 <g>
@@ -102,11 +102,11 @@
 <text x="228" y="196.25" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">one wrapper, all engines</text>
 </g>
 <g>
-<rect x="476" y="70" width="150" height="52" rx="6" fill="#232532" stroke="#3f424d" stroke-width="1"/>
-<rect class="v vallow" x="476" y="70" width="150" height="52" rx="6" fill="#2b2741" stroke="#5d5294" stroke-width="1.2" opacity="0"/>
-<g class="aallow" opacity="0"><rect x="476" y="70" width="150" height="52" rx="6" fill="none" stroke="#9184d9" stroke-width="1.8"/><path d="M476 84 V76 Q476 70 482 70 H492" fill="none" stroke="#9184d9" stroke-width="3.5" stroke-linecap="square"/></g>
-<text x="490" y="91.38" style="font:500 13px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:0" fill="#e9e9ed">allow</text>
-<text x="490" y="110.38" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">read, search</text>
+<rect x="476" y="62" width="150" height="52" rx="6" fill="#232532" stroke="#3f424d" stroke-width="1"/>
+<rect class="v vallow" x="476" y="62" width="150" height="52" rx="6" fill="#2b2741" stroke="#5d5294" stroke-width="1.2" opacity="0"/>
+<g class="aallow" opacity="0"><rect x="476" y="62" width="150" height="52" rx="6" fill="none" stroke="#9184d9" stroke-width="1.8"/><path d="M476 76 V68 Q476 62 482 62 H492" fill="none" stroke="#9184d9" stroke-width="3.5" stroke-linecap="square"/></g>
+<text x="490" y="83.38" style="font:500 13px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:0" fill="#e9e9ed">allow</text>
+<text x="490" y="102.38" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">read, search</text>
 </g>
 <g>
 <rect x="476" y="148" width="150" height="52" rx="6" fill="#1b1d2b" stroke="#3f424d" stroke-width="1"/>
@@ -125,13 +125,13 @@
 <text x="490" y="302.38" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">set by you</text>
 </g>
 <g>
-<rect x="690" y="70" width="166" height="52" rx="6" fill="#232532" stroke="#3f424d" stroke-width="1"/>
-<rect class="v vrun" x="690" y="70" width="166" height="52" rx="6" fill="#2b2741" stroke="#5d5294" stroke-width="1.2" opacity="0"/>
-<g class="arun" opacity="0"><rect x="690" y="70" width="166" height="52" rx="6" fill="none" stroke="#9184d9" stroke-width="1.8"/><path d="M690 84 V76 Q690 70 696 70 H706" fill="none" stroke="#9184d9" stroke-width="3.5" stroke-linecap="square"/></g>
-<text x="704" y="91.75" style="font:500 14px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;letter-spacing:-.01em" fill="#d2cefd">Tool runs</text>
-<text x="704" y="110.75" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">result to the model</text>
-<circle cx="840" cy="86" r="8" fill="none" stroke="#9184d9" stroke-width="1"/>
-<path d="M836.5 86 L839 88.6 L843.6 83.4" fill="none" stroke="#9184d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="690" y="62" width="166" height="52" rx="6" fill="#232532" stroke="#3f424d" stroke-width="1"/>
+<rect class="v vrun" x="690" y="62" width="166" height="52" rx="6" fill="#2b2741" stroke="#5d5294" stroke-width="1.2" opacity="0"/>
+<g class="arun" opacity="0"><rect x="690" y="62" width="166" height="52" rx="6" fill="none" stroke="#9184d9" stroke-width="1.8"/><path d="M690 76 V68 Q690 62 696 62 H706" fill="none" stroke="#9184d9" stroke-width="3.5" stroke-linecap="square"/></g>
+<text x="704" y="83.75" style="font:500 14px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;letter-spacing:-.01em" fill="#d2cefd">Tool runs</text>
+<text x="704" y="102.75" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">result to the model</text>
+<circle cx="840" cy="78" r="8" fill="none" stroke="#9184d9" stroke-width="1"/>
+<path d="M836.5 78 L839 80.6 L843.6 75.4" fill="none" stroke="#9184d9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <g>
 <rect x="690" y="142" width="166" height="64" rx="6" fill="#232532" stroke="#3f424d" stroke-width="1"/>
@@ -151,25 +151,25 @@
 <path d="M837.2 275.2 L842.8 280.8 M842.8 275.2 L837.2 280.8" fill="none" stroke="#b2b6ca" stroke-width="1.4" stroke-linecap="round"/>
 </g>
 <rect x="28" y="346" width="824" height="1" fill="url(#ruleapprovalflow)"/>
-<rect x="744" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="744" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk0" x="744" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">01 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">The model asks for a tool, or for a subagent.</text></g>
-<rect x="760" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="760" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk1" x="760" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">02 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">One wrapper checks that tool's permission. It sits under all four engines.</text></g>
-<rect x="776" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="776" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk2" x="776" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">03 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">allow: it runs. Reading files and searching your documents are allow by default.</text></g>
-<rect x="792" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="792" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk3" x="792" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">04 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">ask: a panel opens. Allow once, for the session, always, or deny.</text></g>
-<rect x="808" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="808" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk4" x="808" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">05 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Allowed, it runs. &quot;Always&quot; is kept in ~/.ovat, never inside the project.</text></g>
-<rect x="824" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="824" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk5" x="824" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">06 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">With nobody to ask (ovat run, bench, an A2A server), ask counts as no.</text></g>
-<rect x="840" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="840" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk6" x="840" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">07 / 07</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">deny: the tool does not run, and the model is told so in one plain sentence.</text></g>
 <text class="sum" x="28" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed" opacity="0">One wrapper checks every tool: allow runs it, ask opens a panel (or means no), deny tells the model why.</text>

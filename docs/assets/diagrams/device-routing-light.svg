@@ -51,7 +51,7 @@
 @keyframes k47{0%{opacity:0}58.252%{opacity:0}59.709%{opacity:1}71.359%{opacity:1}72.816%{opacity:0}100%{opacity:0}}.cp4{animation:k47 20.6s linear infinite}
 @keyframes k48{0%{opacity:0}72.816%{opacity:0}74.272%{opacity:1}98.544%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk5{animation:k48 20.6s linear infinite}
 @keyframes k49{0%{opacity:0}72.816%{opacity:0}74.272%{opacity:1}98.544%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp5{animation:k49 20.6s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="483" rx="8" fill="url(#bgdevicerouting)" stroke="#cfd3e5"/>
 <rect x="12" y="48" width="856" height="376" fill="url(#dpdevicerouting)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#796cbf">OVAT</text>
@@ -164,22 +164,22 @@
 <text x="844" y="369.8" text-anchor="middle" style="font:600 10.5px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace" fill="#595d6c">!</text>
 </g>
 <rect x="28" y="430" width="824" height="1" fill="url(#ruledevicerouting)"/>
-<rect x="760" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="760" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk0" x="760" y="454" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="458" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">01 / 06</text><text x="92" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">At startup OVAT checks which Intel devices the machine has.</text></g>
-<rect x="776" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="776" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk1" x="776" y="454" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="458" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">02 / 06</text><text x="92" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">CPU only, like a Mac or a dev laptop: everything runs on the CPU.</text></g>
-<rect x="792" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="792" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk2" x="792" y="454" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="458" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">03 / 06</text><text x="92" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">CPU + GPU: the LLM on the GPU, embeddings and whisper on the CPU.</text></g>
-<rect x="808" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="808" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk3" x="808" y="454" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="458" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">04 / 06</text><text x="92" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">CPU + GPU + NPU: LLM on the GPU, embeddings on the NPU, whisper on the CPU.</text></g>
-<rect x="824" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="824" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk4" x="824" y="454" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="458" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">05 / 06</text><text x="92" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Serving the LLM itself on the NPU comes with limits:</text></g>
-<rect x="840" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="840" y="454" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk5" x="840" y="454" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="458" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">06 / 06</text><text x="92" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">an int4-cw-ov export, a capped prompt, no batching or beam search, no KV cache settings.</text></g>
 <text class="sum" x="28" y="458" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31" opacity="0">CPU only, CPU + GPU, or CPU + GPU + NPU. An LLM on the NPU comes with four limits.</text>

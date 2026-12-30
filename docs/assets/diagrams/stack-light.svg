@@ -81,7 +81,7 @@
 @keyframes k77{0%{opacity:0}68.702%{opacity:0}69.847%{opacity:1}79.008%{opacity:1}80.153%{opacity:0}100%{opacity:0}}.cp6{animation:k77 26.2s linear infinite}
 @keyframes k78{0%{opacity:0}80.153%{opacity:0}81.298%{opacity:1}98.855%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk7{animation:k78 26.2s linear infinite}
 @keyframes k79{0%{opacity:0}80.153%{opacity:0}81.298%{opacity:1}98.855%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp7{animation:k79 26.2s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="579" rx="8" fill="url(#bgstack)" stroke="#cfd3e5"/>
 <rect x="12" y="48" width="856" height="472" fill="url(#dpstack)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#796cbf">OVAT</text>
@@ -269,28 +269,28 @@
 <text x="768" y="487.88" text-anchor="middle" style="font:500 13px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;letter-spacing:-.01em" fill="#292b31">plano gateway</text>
 </g>
 <rect x="28" y="526" width="824" height="1" fill="url(#rulestack)"/>
-<rect x="728" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="728" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk0" x="728" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">01 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">You start in the ovat CLI, or in the optional terminal UI.</text></g>
-<rect x="744" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="744" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk1" x="744" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">02 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">workflow.yml passes a strict schema, then the agent factory builds the agent.</text></g>
-<rect x="760" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="760" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk2" x="760" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">03 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">agent.type picks one of four engines to run the loop.</text></g>
-<rect x="776" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="776" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk3" x="776" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">04 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Engines call the LLM provider, document search, built-in tools and MCP servers.</text></g>
-<rect x="792" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="792" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk4" x="792" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">05 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">The model is served by OVMS, or in-process by openvino_genai.</text></g>
-<rect x="808" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="808" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk5" x="808" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">06 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Both run on Intel hardware: the CPU, GPU or NPU.</text></g>
-<rect x="824" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="824" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk6" x="824" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp6" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">07 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Telemetry reads the engines, serving and hardware, and writes JSON Lines or a TUI page.</text></g>
-<rect x="840" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
+<rect class="tb" x="840" y="550" width="12" height="2" rx="1" fill="#b2b6ca"/>
 <rect class="tk7" x="840" y="550" width="12" height="2" rx="1" fill="#796cbf" opacity="0"/>
 <g class="cap cp7" opacity="0"><text x="28" y="554" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#796cbf">08 / 08</text><text x="92" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31">Optionally, a plano gateway in front of OVMS records OpenTelemetry spans.</text></g>
 <text class="sum" x="28" y="554" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#292b31" opacity="0">Interfaces, config, engines, providers and tools, serving, hardware. Telemetry runs alongside.</text>

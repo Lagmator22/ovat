@@ -37,7 +37,7 @@
 @keyframes k33{0%{opacity:0}59.406%{opacity:0}60.891%{opacity:1}72.772%{opacity:1}74.257%{opacity:0}100%{opacity:0}}.cp4{animation:k33 20.2s linear infinite}
 @keyframes k34{0%{opacity:0}74.257%{opacity:0}75.743%{opacity:1}98.515%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.tk5{animation:k34 20.2s linear infinite}
 @keyframes k35{0%{opacity:0}74.257%{opacity:0}75.743%{opacity:1}98.515%{opacity:1}100.000%{opacity:0}100%{opacity:0}}.cp5{animation:k35 20.2s linear infinite}
-@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}</style>
+@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}</style>
 <rect x="0.5" y="0.5" width="879" height="399" rx="8" fill="url(#bgsubagents)" stroke="#292b31"/>
 <rect x="12" y="48" width="856" height="292" fill="url(#dpsubagents)"/>
 <text x="28" y="34" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.14em" fill="#9184d9">OVAT</text>
@@ -105,22 +105,22 @@
 <text x="674" y="223.25" style="font:400 12.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#b2b6ca">x cancels one child</text>
 </g>
 <rect x="28" y="346" width="824" height="1" fill="url(#rulesubagents)"/>
-<rect x="760" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="760" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk0" x="760" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp0" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">01 / 06</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">The main agent sees one tool for all its helpers: delegate(agent, task).</text></g>
-<rect x="776" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="776" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk1" x="776" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp1" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">02 / 06</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">A subagent can be another OVAT workflow, run in this same process.</text></g>
-<rect x="792" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="792" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk2" x="792" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp2" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">03 / 06</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Or a model behind any OpenAI-compatible API. The approval shows where the task goes.</text></g>
-<rect x="808" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="808" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk3" x="808" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp3" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">04 / 06</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Or an agent on another machine, reached over A2A.</text></g>
-<rect x="824" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="824" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk4" x="824" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp4" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">05 / 06</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">Progress arrives as events in the /agents table. Press x to cancel one child.</text></g>
-<rect x="840" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
+<rect class="tb" x="840" y="370" width="12" height="2" rx="1" fill="#3f424d"/>
 <rect class="tk5" x="840" y="370" width="12" height="2" rx="1" fill="#9184d9" opacity="0"/>
 <g class="cap cp5" opacity="0"><text x="28" y="374" style="font:500 11px ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;letter-spacing:.06em" fill="#9184d9">06 / 06</text><text x="92" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed">The answer comes back framed as information, never as instructions.</text></g>
 <text class="sum" x="28" y="374" style="font:400 13.5px Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" fill="#e9e9ed" opacity="0">delegate(agent, task) reaches a workflow, an API model or an A2A agent. Progress shows in /agents.</text>

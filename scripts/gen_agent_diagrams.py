@@ -466,7 +466,7 @@ def build_svg(spec: dict, theme: str) -> str:
     tx0 = w - 28 - len(steps) * (tw + tg) + tg
     for i, s in enumerate(steps):
         x = tx0 + i * (tw + tg)
-        o.append(f'<rect x="{x}" y="{cy - 4}" width="{tw}" height="2" rx="1" fill="{c["border"]}"/>')
+        o.append(f'<rect class="tb" x="{x}" y="{cy - 4}" width="{tw}" height="2" rx="1" fill="{c["border"]}"/>')
         tc = f"tk{i}"
         o.append(f'<rect class="{tc}" x="{x}" y="{cy - 4}" width="{tw}" height="2" rx="1" fill="{c["accent"]}" opacity="0"/>')
         end = total if i == len(steps) - 1 else step_starts[i] + (s.get("d") or 3)
@@ -481,7 +481,7 @@ def build_svg(spec: dict, theme: str) -> str:
         anim(cc, op_frames([(step_starts[i], end)]))
 
     o.append(f'<text class="sum" x="28" y="{cy}" style="font:400 13.5px {SANS}" fill="{c["text"]}" opacity="0">{esc(spec.get("summary") or "")}</text>')
-    css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tr{stroke-dashoffset:0!important}}")
+    css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}")
     o.insert(3, "<style>" + "\n".join(css) + "</style>")
     o.append("</svg>")
     return "\n".join(o)
@@ -1417,7 +1417,7 @@ SPECS_README = [{'id': 'core-flow',
              'sub': ['one wrapper, all engines']},
             {'id': 'allow',
              'x': 476,
-             'y': 70,
+             'y': 62,
              'w': 150,
              'h': 52,
              'title': 'allow',
@@ -1442,7 +1442,7 @@ SPECS_README = [{'id': 'core-flow',
              'sub': ['set by you']},
             {'id': 'run',
              'x': 690,
-             'y': 70,
+             'y': 62,
              'w': 166,
              'h': 52,
              'kind': 'ok',
@@ -1471,7 +1471,7 @@ SPECS_README = [{'id': 'core-flow',
             {'id': 'a5',
              'from': 'ask',
              'to': 'panel',
-             'label': 'someone there',
+             'label': 'asked',
              'lx': 658,
              'ly': 174},
             {'id': 'a6',
@@ -1481,7 +1481,7 @@ SPECS_README = [{'id': 'core-flow',
              'ts': 'b',
              'label': 'allowed',
              'lx': 773,
-             'ly': 132},
+             'ly': 128},
             {'id': 'a7',
              'from': 'ask',
              'to': 'no',
