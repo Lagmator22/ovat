@@ -18,7 +18,7 @@ Build a tool-calling AI agent on an Intel AI PC from one YAML file and one comma
 
 https://github.com/user-attachments/assets/c1facde1-b789-4df4-ae0f-7576ee8549e4
 
-<sub>What OVAT is, on an Intel AI PC: one file, a check by <code>ovat doctor</code>, your own notes and a meeting recording (1:40).<br>
+<sub>What OVAT is, on an Intel AI PC: one file, a check by <code>ovat doctor</code>, your own notes and a meeting recording (1:39).<br>
 More videos: <a href="#agent-demo">it fixes a bug</a>, <a href="#engines-demo">four engines, one question</a>, <a href="#voice-demo">talk instead of type</a>.</sub>
 
 
@@ -119,7 +119,7 @@ not the prompt, not a line of Python.
 
 https://github.com/user-attachments/assets/c96179fc-8b35-4d1c-ad27-3c3287209a16
 
-<sub>One question answered through all four engines, then a run trace and `ovat bench` (1:39).</sub>
+<sub>One question answered through all four engines, then a run trace and `ovat bench` (1:38).</sub>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/engines-dark.svg">
