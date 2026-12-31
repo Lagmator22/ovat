@@ -4,7 +4,7 @@
 agent into a config file, and runs the whole thing on your own hardware.*
 
 <div align="center">
-<img src="assets/ovat-logo.png" width="380px" alt="OpenVINO Agentic Toolkit for AIPC">
+<img src="assets/ovat-banner.png" width="820px" alt="OpenVINO Agentic Toolkit for AIPC">
 </div>
 
 ---

@@ -1,5 +1,8 @@
 <div align="center">
-<img src="docs/assets/ovat-logo.png" width="440px" alt="OpenVINO Agentic Toolkit for AIPC">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ovat-logo-dark.png">
+  <img src="docs/assets/ovat-logo-light.png" width="520px" alt="OpenVINO Agentic Toolkit for AIPC">
+</picture>
 
 <h3 align="center">
 Build a tool-calling AI agent on an Intel AI PC from one YAML file and one command.
