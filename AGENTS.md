@@ -666,8 +666,10 @@ Do not "improve" any of these without reading the reason first.
   through GitHub's own editor (a new-issue box works, do not submit) and put
   the resulting `github.com/user-attachments/assets/...` URL on a line of its
   own. The files stay on GitHub's side, so keep the originals elsewhere.
-- **The site's video is separate**: `assets/media/ovat-tour.mp4` in the
-  ovat-navigate repo, H.264. An HEVC `.mov` does not play in many browsers.
+- **The site has its own copies** of the four demo videos, in
+  `assets/media/videos/` of the ovat-navigate repo, H.264, under 10 MB each. An
+  HEVC `.mov` does not play in many browsers. When a video changes, change it in
+  both places.
 - The site's codebase map (`assets/js/modules.js`) and its charts are written
   by hand from the code; recount them when modules or tests change a lot.
 
