@@ -16,9 +16,9 @@ Build a tool-calling AI agent on an Intel AI PC from one YAML file and one comma
 [![Python](https://img.shields.io/pypi/pyversions/ovat)](https://pypi.org/project/ovat/)
 [![License](https://img.shields.io/pypi/l/ovat)](LICENSE)
 
-https://github.com/user-attachments/assets/c1facde1-b789-4df4-ae0f-7576ee8549e4
+https://github.com/user-attachments/assets/15da336d-67d4-424b-8456-8f33e856f09d
 
-<sub>What OVAT is, on an Intel AI PC: one file, a check by <code>ovat doctor</code>, your own notes and a meeting recording (1:39).<br>
+<sub>What OVAT is, on an Intel AI PC: one file, a check by <code>ovat doctor</code>, your own notes and a meeting recording (1:38).<br>
 More videos: <a href="#agent-demo">it fixes a bug</a>, <a href="#engines-demo">four engines, one question</a>, <a href="#voice-demo">talk instead of type</a>.</sub>
 
 
@@ -117,9 +117,9 @@ not the prompt, not a line of Python.
 
 <a id="engines-demo"></a>
 
-https://github.com/user-attachments/assets/c96179fc-8b35-4d1c-ad27-3c3287209a16
+https://github.com/user-attachments/assets/ff527e76-807e-4569-b1fc-6cf543427a95
 
-<sub>One question answered through all four engines, then a run trace and `ovat bench` (1:38).</sub>
+<sub>One question answered through all four engines, then a run trace and `ovat bench` (1:37).</sub>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/engines-dark.svg">
@@ -507,9 +507,9 @@ by default; give them `permission: ask` to be asked.
 
 <a id="agent-demo"></a>
 
-https://github.com/user-attachments/assets/1d49ea07-c241-4682-87e0-29ad0195cc07
+https://github.com/user-attachments/assets/ef448c3b-4b81-4719-8a7c-e4c3eea2a01f
 
-<sub>The agent finds and fixes a bug, asking before each step. Then `/serve`, `/agents`, live power use and a trace (1:28).</sub>
+<sub>The agent finds and fixes a bug, asking before each step. Then `/serve`, `/agents`, live power use and a trace (1:27).</sub>
 
 <div align="center">
 <img src="docs/assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
@@ -603,9 +603,9 @@ You choose once, for the session, for this project, or deny:
 
 <a id="voice-demo"></a>
 
-https://github.com/user-attachments/assets/95708621-3b32-40ab-8f7d-e509c97c7c7b
+https://github.com/user-attachments/assets/e176c125-d074-4a7f-b916-2d10c8a74f0f
 
-<sub>Voice dictation: `Ctrl+R` records, local Whisper turns it into text, `Enter` sends it (49 seconds).</sub>
+<sub>Voice dictation: `Ctrl+R` records, local Whisper turns it into text, `Enter` sends it (48 seconds).</sub>
 
 You can see what the agent did. `/trace` lists the turns of the last answer,
 which tool ran in each, how long it took and how many tokens went in and out
