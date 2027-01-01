@@ -34,12 +34,10 @@ An "AI agent" is a simple idea: a model that can call your functions. Ask it
 about a file, and instead of guessing, it calls `search_docs` and reads the
 answer back to you.
 
-Building one that runs on your own machine takes longer than you would expect,
-because you end up writing the same pieces by hand: the loop that sends the
-conversation to the model and runs the tools it asks for, a JSON schema for
-every tool, retries and error handling for when the model or a tool gets it
-wrong, and the setup that starts a model server on the right device. Change the
-framework, the model or the device, and a good part of that code changes too.
+The loop that resends the conversation to the model and runs the tools it asks for, 
+a JSON schema for every tool, retries and does error handling for when the model or 
+a tool gets it wrong, and the setup starts a model server on the right device. Change 
+the framework, the model or the device, and a good part of that code changes too.
 
 Here is the smallest version of that loop, against a local model server:
 
@@ -73,18 +71,18 @@ while True:                                            # the loop, by hand
                          "content": str(result)})
 ```
 
-That is a screenful already, and a lot is still missing: an iteration cap so a
-confused model cannot loop forever, error handling so a failing tool does not
-kill the run, session history if you want a second turn, device selection, and
-starting the model server in the first place.
+SOLUTION:
+- Set max_iterations
+- Recover from tool errors
+- Keep history across turns 
+- Pick the device, and start the model server
 
-You probably sat down to build something else. That plumbing is the part OVAT
-takes over.
+OVAT takes over the plumbing.
 
 **What OVAT changes: one YAML file and one command.** You state what you want
 (this model, on this device, with these tools and this system prompt) and OVAT
-builds the agent. The framework is one word in that file, and swapping it
-changes nothing else. Your tools, your prompt and your Python stay as they are.
+builds the agent. Swapping the framework changes nothing. Your tools, your prompt 
+and your Python stay as they are.
 
 ---
 
@@ -122,7 +120,13 @@ ovat run workflow.yml -i "what tools do you have?"
 <img src="assets/diagrams/core-flow.svg" width="860px" alt="workflow.yml is checked against a strict schema, the agent factory wires the model, tools and search, one of four engines runs the loop, and the model runs on an OVMS server or locally through openvino_genai, on an Intel CPU, GPU or NPU. The answer comes back with its sources.">
 </p>
 
-That is the whole setup. Without a `rag:` block, `search_docs` runs in stub mode so you can check the wiring first; Section 5 adds real document retrieval. The loop, schemas, history, retries and error messages belong to OVAT. Twelve CLI commands and the `ovat a2a` group (plus running bare `ovat` to open the terminal UI) cover the lifecycle:
+That is the whole setup. Without a `rag:` block, `search_docs` runs in stub mode so you can check the wiring first. 
+
+Section 5 adds document retrieval. 
+
+The loop, schemas, history, retries and error messages belong to OVAT. 
+
+12 CLI commands and the `ovat a2a` group (plus running bare `ovat` to open the terminal UI) cover the lifecycle:
 
 | Command | Does |
 | --- | --- |
@@ -156,8 +160,8 @@ job, and OVMS is already very good at the hard parts:
 - **Continuous batching and prefix caching**
 - **Real device targeting**: CPU, integrated GPU or NPU, picked with one option
 
-OVMS serves the model, and it can pick a GPU and a tool parser by itself when
-you name neither. The agent around it is still yours to build: the loop, the
+OVMS is the model server, and it can pick a GPU and tool parser by itself (even when
+you forget to add either!). You still have to build your agent: the loop, the
 tools and their schemas, document search, and when to start and stop the
 server. OVAT is that layer, the same way `kubectl` wraps the Kubernetes API
 rather than replacing it.
@@ -210,11 +214,13 @@ pip install ovat
 ovat setup
 ```
 
-That is nearly the whole install; the few system packages are listed below.
-`ovat setup` works out which operating system you
-are on (and on Linux, which distribution), downloads the matching OpenVINO
-Model Server archive, checks its SHA-256, and unpacks it into `~/.ovat/ovms`,
-a folder OVAT already searches. **Nothing is added to your `PATH` and no
+The few system packages are listed below: 
+
+- `ovat setup` works out which operating system you are on (and on Linux, which distribution).
+- Downloads the matching OpenVINO Model Server archive.
+- Checks its SHA-256, and unpacks it into `~/.ovat/ovms`, a folder OVAT already searches. 
+
+**Nothing is added to your `PATH` and no
 environment variable is needed.** Run it once per machine.
 
 It installs OVMS 2026.4.1, the version OVAT is tested against. We compared two
@@ -237,16 +243,17 @@ The comparison has not been repeated on Linux. If an older OVMS is already insta
 The [README](https://github.com/Lagmator22/ovat#install) has the full commands,
 including the Ubuntu 24.04 and RHEL 9 variants, and the driver links.
 
-**On a Mac**, OVMS has no build, so there is no server and no tool-calling
-agent. `openvino_genai` does run natively, and `ovat chat` answers from your own
-indexed documents with it. Develop on the Mac, serve on the AI PC.
+**On a Mac** - OVMS has no build, so there is no server and no tool-calling
+agent. `openvino_genai` **<ins>does run natively, and `ovat chat` answers from your own
+indexed documents with it</ins>**. (Serve the model on Windows or Linux, and run 
+your agent from anywhere, including a Mac.)
 
 > **Why a subcommand and not the wheel?** The archive is 126 to 185 MB, and
 > Linux needs three different builds that cannot be chosen when a wheel is
 > built. This is the same shape as `playwright install`.
 
-If you would rather unpack it yourself, the README has the manual steps. One
-warning if you do: take the **`python_on`** build. The C++-only `python_off`
+If you would rather unpack it yourself, the README has the manual steps.
+WARNING: take the **`python_on`** build. The C++-only `python_off`
 package cannot do tool calling, and the failure is silent: the agent answers
 normally and simply never calls a tool.
 
@@ -259,11 +266,13 @@ ovat doctor workflow.yml     # confirm Python, devices, drivers, OVMS, config
 
 `ovat setup` asks before it downloads; `ovat setup --yes` skips the question.
 
-Run `doctor` before anything else. It prints one row per check and says what to
-do about each row that is not green. On a new machine some rows are yellow: the
-optional frameworks are not installed, there is no document index, and the
-server is not running yet. Yellow is a hint. Only a red row has to be fixed
-first. Here it is once the RAG example is set up and its server is running:
+Run `ovat doctor` to check your setup. Every check prints one row with a fix if it is not green:
+
+- **Green:** Ready to go.
+- **Yellow (hint, safe to skip):** Normal on a fresh machine (optional frameworks not installed, no document index yet, or server not started).
+- **Red (fix first):** Must be resolved before running your agent.
+
+Here is what it looks like once the RAG example is indexed and the server is running:
 
 <p align="center">
 <img src="assets/screens/doctor.png" width="860px" alt="ovat doctor on Windows with examples/rag/workflow.yml: twelve checks ok, including OpenVINO devices CPU, GPU and NPU, device routing, OVMS serving and OVMS reachable">
@@ -312,9 +321,7 @@ sources: examples/rag/docs/ovat-facts.md
 
 Look at the `sources:` line. On the `native` engine OVAT prints those paths
 **itself**, from what the search returned. The other three engines answer the
-same question without that line. You can also ask the model to cite its sources, and most of the
-time it will. The time it forgets is usually the time you are showing it to
-someone.
+same question without that line. You can also ask the model to cite its sources.
 
 The index also remembers when it read each file. Edit a document afterwards
 and the next `ovat run` or `ovat chat` names it in a warning, because an old
@@ -379,8 +386,7 @@ them on your own question:
 ovat bench examples/rag/workflow.yml -i "What is OVAT's memory budget?" --out report.json
 ```
 
-One question, every engine, one server, side by side. This capture is from the
-RAG example on an Intel AI PC:
+One question - every engine (side by side). For example:
 
 <p align="center">
 <img src="assets/screens/bench-tokens-all-four.png" width="860px" alt="ovat bench on examples/rag/workflow.yml on the Intel AI PC: native, react, llamaindex and openai-agents all answer ok, and every engine reports its tokens in and out and its tool calls.">
@@ -487,7 +493,7 @@ open workflow over A2A, and the same TUI then asks it a question through the
 <img src="assets/diagrams/subagents.svg" width="860px" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
 </p>
 
-Two details matter here. The served agent is built with only the tools you
+The served agent is built with only the tools you
 chose to expose, and `delegate` is deliberately not one of them, so a remote
 caller cannot make your agent hand its work on to yet another agent.
 
@@ -522,7 +528,7 @@ appears only in the TUI's own files, and a test fails the build if the CLI's
 entry point imports it or a command stops working without it. The same rule
 keeps LangChain, LlamaIndex and the Agents SDK out of a plain CLI import.
 
-It is an easy rule to break. One top-level import in the wrong module and a base
+One top-level import in the wrong module and a base
 install crashes on startup, and the normal tests do not notice, because the dev
 extra installs everything. So CI has a separate job that does a
 bare install and asserts that importing the CLI pulls in none of them.
@@ -598,12 +604,13 @@ model:
   tool_parser: gemma4
 ```
 
-One more field matters more than it looks: `tool_parser`. It tells OVMS how to
-decode the model's tool calls, and it depends on the model family: `qwen3coder`
-for Qwen3.5, `hermes3` for Qwen3, `gemma4` for Gemma 4. Get it wrong and the model asks
-for a tool, the server cannot read the request, and you get a fluent answer that
-called nothing. OVAT derives it from the model name when you leave it out, and
-warns loudly if a tool call comes back undecoded.
+**NOTE: `tool_parser`**
+
+Tells OVMS how to decode tool calls from your model:
+
+- **By model family:** `qwen3coder` (Qwen3.5), `hermes3` (Qwen3), `gemma4` (Gemma 4).
+- **If it is wrong:** The server cannot read the tool request, so you get a fluent answer that never called a tool.
+- **Auto-detect:** Leave it out and OVAT derives it from the model name, and warns loudly if a tool call comes back undecoded.
 
 ---
 
@@ -642,9 +649,8 @@ Per-turn latency, tokens, which tool ran and for how long, and the sources it
 retrieved. `ovat telemetry` adds live CPU, RAM, NPU and KV cache numbers, and
 power and GPU clock when Intel's Unified Telemetry tool is installed.
 
-Two rules keep these numbers honest. **Unknown stays unknown**: a server that
-reports no token counts gives you `null`, never `0`. And **a missing source says
-why**: on macOS the Intel row reads *"Intel
+**Unknown stays unknown**: a server that reports no token counts gives you `null`, 
+never `0`. And **a missing source says why**: on macOS the Intel row reads *"Intel
 Unified Telemetry does not run on macOS"* rather than showing zeros, because a
 missing sensor and an idle one look identical in a graph.
 
@@ -657,12 +663,13 @@ gateway produces them. It runs in front of OVMS, outside OVAT. See
 
 ## 11. Extending OVAT with your own tools
 
-OVAT comes with thirteen built-in tools. There are three for
-documents, audio and images, and ten for working on a project (list, read,
-write and edit files, grep, shell, a todo list, asking you a question, fetching a
-page and searching the web). OVAT speaks
-[MCP](https://modelcontextprotocol.io) as a **client**, so any MCP server becomes
-a tool:
+OVAT ships with 13 built-in tools:
+- **3 multimodal/RAG tools:** document search, audio transcription, and image understanding.
+- **10 coding/project tools:** list, read, write, and edit files, grep, shell, todo list, ask user, web fetch, and web search.
+
+OVAT supports **two-way [MCP](https://modelcontextprotocol.io)**:
+- **Plug your tools into OVAT (MCP client):** connect any `mcp_stdio`, `mcp_http`, or `mcp_sse` server in YAML.
+- **Use OVAT's tools in your own agent (MCP server):** run `search_docs`, `transcribe`, or `describe_image` as standalone MCP servers.
 
 ```yaml
 tools:
@@ -702,7 +709,6 @@ It works the other way round too. `search_docs`, `transcribe` and
 
 ## 12. What it is not
 
-So you can tell early whether it fits what you need:
 
 - **Not an inference engine.** OVMS does that. OVAT is the layer above.
 - **Not a cloud product.** There is no hosted part and no API key, and OVAT
