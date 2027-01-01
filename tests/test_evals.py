@@ -1,7 +1,7 @@
 """The published evaluation data still gives the numbers the docs quote.
 
-docs/GSOC_2026.md, docs/DECISIONS.md (D26) and evals/ovms-2026-10/README.md
-quote scores and p-values. They are all computed from answers.jsonl, so a
+docs/DECISIONS.md (D26) and the GSoC blog post quote scores and p-values. They
+are all computed from answers.jsonl, so a
 change to the data, the grading or the statistics has to show up here.
 """
 import importlib.util

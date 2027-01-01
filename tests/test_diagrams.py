@@ -1,8 +1,7 @@
-"""The diagrams and charts, and the images the docs point at.
+"""The diagrams, and the images the docs point at.
 
 Every flowchart under docs/assets/diagrams/ is written by
-scripts/gen_agent_diagrams.py from one spec, and the charts by
-scripts/gen_charts.py. If someone edits an SVG by hand, or edits the spec and
+scripts/gen_agent_diagrams.py from one spec. If someone edits an SVG by hand, or edits the spec and
 forgets to run the script, the committed file no longer says what the spec
 says; this test fails then.
 """
@@ -14,17 +13,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 DIAGRAM_DIR = ROOT / "docs" / "assets" / "diagrams"
-
-
-def _script(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-gen = _script("gen_agent_diagrams")
-charts = _script("gen_charts")
+_spec = importlib.util.spec_from_file_location(
+    "gen_agent_diagrams", ROOT / "scripts" / "gen_agent_diagrams.py")
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
 
 
 @pytest.mark.parametrize("diagram", gen.DIAGRAMS, ids=lambda d: d["id"])
@@ -34,15 +26,8 @@ def test_the_committed_svg_is_what_the_script_writes(diagram):
         f"{path.name} is stale: run python scripts/gen_agent_diagrams.py")
 
 
-@pytest.mark.parametrize("name", charts.CHARTS)
-def test_the_committed_chart_is_what_the_script_writes(name):
-    path = DIAGRAM_DIR / f"{name}.svg"
-    assert path.read_text(encoding="utf-8") == charts.CHARTS[name](), (
-        f"{path.name} is stale: run python scripts/gen_charts.py")
-
-
 def test_no_diagram_is_left_without_a_script():
-    written = {d["id"] for d in gen.DIAGRAMS} | set(charts.CHARTS)
+    written = {d["id"] for d in gen.DIAGRAMS}
     assert {p.stem for p in DIAGRAM_DIR.glob("*.svg")} == written
 
 

@@ -259,13 +259,12 @@ as always `"stop"`.
   `docs/workflow_yaml_reference.md` from the schema. Never hand-edit the
   generated file; a test fails when it is stale.
 - `docs/ARCHITECTURE.md` (layers 1-9, the design record the mentors asked
-  for), `docs/BLOG.md` (the walkthrough), `docs/GSOC_2026.md` (the story, the
-  measurements and the agent failure modes; the Medium post is the same text),
+  for), `docs/BLOG.md` (the walkthrough; the GSoC story is a Medium post and has no
+  copy here),
   `examples/` (minimal, rag, react, audio-multimodal, document-qa,
   document-qa-npu, plano, agent, coding).
 - `docs/assets/diagrams/`: 21 plain flowcharts from
-  `scripts/gen_agent_diagrams.py` and two charts from `scripts/gen_charts.py`.
-  One white SVG each. The style is the owner's choice (2027-01-01): a
+  `scripts/gen_agent_diagrams.py`, one white SVG each. The style is the owner's choice (2027-01-01): a
   hand-drawn engineering flowchart with dark outlines, flat fills that mean
   something and straight arrows; no gradients, animation or dark variant.
   Change the spec and run the script; never hand-edit an SVG,

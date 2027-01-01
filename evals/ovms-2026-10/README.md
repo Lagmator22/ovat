@@ -1,7 +1,6 @@
 # OVMS 2026.2.1 against 2026.4.1, October 2026
 
 The questions, the answers and the grading behind the numbers in
-[the GSoC story](../../docs/GSOC_2026.md) and
 [DECISIONS.md, D26](../../docs/DECISIONS.md). One script recomputes all of them,
 with nothing to install:
 

@@ -734,7 +734,6 @@ all that is left.
 - **Workflow YAML reference**: [`docs/workflow_yaml_reference.md`](https://github.com/Lagmator22/ovat/blob/main/docs/workflow_yaml_reference.md), generated directly from the Pydantic schema
 - **Architecture**: [`docs/ARCHITECTURE.md`](https://github.com/Lagmator22/ovat/blob/main/docs/ARCHITECTURE.md), how the parts fit together
 - **Design decisions**: [`docs/DECISIONS.md`](https://github.com/Lagmator22/ovat/blob/main/docs/DECISIONS.md), why each part works the way it does
-- **The story and the tests**: [`docs/GSOC_2026.md`](https://github.com/Lagmator22/ovat/blob/main/docs/GSOC_2026.md), how OVAT was made, what was measured and how agents fail
 - **Examples**: [`examples/`](https://github.com/Lagmator22/ovat/tree/main/examples), runnable configs from minimal CPU setups to RAG, audio and vision, the agent TUI with subagents and A2A, and a coding agent
 - **OpenVINO Model Server**: <https://docs.openvino.ai/2026/model-server/ovms_what_is_openvino_model_server.html>
 

@@ -9,7 +9,7 @@ Build a local AI agent on an Intel AI PC from one YAML file.
 </h3>
 
 <p align="center">
- <a href="https://lagmator22.github.io/ovat-navigate/"><b>Docs site</b></a> • <a href="#quickstart"><b>Quickstart</b></a> • <a href="#examples"><b>Examples</b></a> • <a href="docs/workflow_yaml_reference.md"><b>Reference</b></a> • <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> • <a href="docs/GSOC_2026.md"><b>The story and the tests</b></a>
+ <a href="https://lagmator22.github.io/ovat-navigate/"><b>Docs site</b></a> • <a href="#quickstart"><b>Quickstart</b></a> • <a href="#examples"><b>Examples</b></a> • <a href="docs/workflow_yaml_reference.md"><b>Reference</b></a> • <a href="docs/ARCHITECTURE.md"><b>Architecture</b></a> • <a href="docs/BLOG.md"><b>Walkthrough</b></a>
 </p>
 
 [![PyPI](https://img.shields.io/pypi/v/ovat)](https://pypi.org/project/ovat/)
@@ -365,7 +365,6 @@ Run `ovat doctor workflow.yml` first. It finds most problems and says what to do
 | [Workflow reference](docs/workflow_yaml_reference.md) | Every `workflow.yml` field |
 | [Architecture](docs/ARCHITECTURE.md) | How it is built |
 | [Design decisions](docs/DECISIONS.md) | Why it is built that way, with the measurements |
-| [The story and the tests](docs/GSOC_2026.md) | How it was made, what was measured, and how agents fail |
 | [Evaluation data](evals/ovms-2026-10/) | The questions, answers and grading script behind the numbers |
 
 ## Development
