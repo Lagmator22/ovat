@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 48 880 280" width="880" height="280" role="img" aria-labelledby="tapprovalflow dapprovalflow">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 44 868 288" width="868" height="288" role="img" aria-labelledby="tapprovalflow dapprovalflow">
 <title id="tapprovalflow">How a tool call is approved</title><desc id="dapprovalflow">The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.</desc>
 <defs><marker id="aapprovalflow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="48" width="880" height="280" fill="#ffffff"/>
+<rect x="6" y="44" width="868" height="288" fill="#ffffff"/>
 <path d="M174 174 L214 174" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aapprovalflow)"/>
 <path d="M424 174 L450 174 L450 88 L476 88" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aapprovalflow)"/>
 <path d="M424 174 L476 174" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aapprovalflow)"/>
@@ -13,8 +13,8 @@
 <path d="M626 288 L690 288" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aapprovalflow)"/>
 <rect x="636.75" y="152" width="42.5" height="18" fill="#ffffff"/>
 <text x="658" y="165" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">asked</text>
-<rect x="778" y="119" width="56.3" height="18" fill="#ffffff"/>
-<text x="806.15" y="132" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">allowed</text>
+<rect x="780" y="119" width="56.3" height="18" fill="#ffffff"/>
+<text x="780" y="132" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">allowed</text>
 <rect x="616.6" y="225" width="90.8" height="18" fill="#ffffff"/>
 <text x="662" y="238" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">nobody there</text>
 <rect x="24" y="150" width="150" height="48" rx="24" fill="#ffffff" stroke="#374151" stroke-width="1.3"/>

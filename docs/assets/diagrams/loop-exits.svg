@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 70 960 310" width="960" height="310" role="img" aria-labelledby="tloopexits dloopexits">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 66 948 318" width="948" height="318" role="img" aria-labelledby="tloopexits dloopexits">
 <title id="tloopexits">Every exit from the native loop</title><desc id="dloopexits">Ask, read, act, report, until no tool calls come back or the round cap is hit. A reply labelled tool_calls with none sent is reported, not re-asked. Leftover markup is undecoded_tool_call, reasoning only is empty_answer, and a real answer comes back with the trace.</desc>
 <defs><marker id="aloopexits" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="70" width="960" height="310" fill="#ffffff"/>
+<rect x="6" y="66" width="948" height="318" fill="#ffffff"/>
 <path d="M164 116 L188 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aloopexits)"/>
 <path d="M338 116 L362 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aloopexits)"/>
 <path d="M447 148 L447 196" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aloopexits)"/>

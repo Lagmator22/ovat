@@ -3,7 +3,9 @@
 The agent searches a folder you indexed, then answers and **names the file each
 fact came from**. Nothing leaves the machine.
 
-<img src="../../docs/assets/diagrams/rag.svg" alt="RAG in two steps. Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.">
+<p align="center">
+<img src="../../docs/assets/diagrams/rag.svg" width="860px" alt="RAG in two steps. Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.">
+</p>
 
 RAG means "retrieval-augmented generation": first find the passages in your
 documents that match the question, then let the model answer from them.

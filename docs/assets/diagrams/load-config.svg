@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 74 880 228" width="880" height="228" role="img" aria-labelledby="tloadconfig dloadconfig">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 70 871 236" width="871" height="236" role="img" aria-labelledby="tloadconfig dloadconfig">
 <title id="tloadconfig">Loading a workflow</title><desc id="dloadconfig">Every command loads workflow.yml through _load_config(), the only loader: yaml.safe_load parses it, WorkflowConfig validates it with extra=forbid, a model validator fills tool_parser from the model name, and build_agent() receives it. A missing file, bad YAML or a schema error each become one sentence.</desc>
 <defs><marker id="aloadconfig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="74" width="880" height="228" fill="#ffffff"/>
+<rect x="6" y="70" width="871" height="236" fill="#ffffff"/>
 <path d="M154 126 L165 126" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aloadconfig)"/>
 <path d="M295 126 L306 126" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aloadconfig)"/>
 <path d="M436 126 L447 126" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aloadconfig)"/>

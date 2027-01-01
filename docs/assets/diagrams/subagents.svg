@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 58 880 281" width="880" height="281" role="img" aria-labelledby="tsubagents dsubagents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 54 872 289" width="872" height="289" role="img" aria-labelledby="tsubagents dsubagents">
 <title id="tsubagents">Subagents: one tool, three kinds</title><desc id="dsubagents">The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.</desc>
 <defs><marker id="asubagents" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="58" width="880" height="281" fill="#ffffff"/>
+<rect x="6" y="54" width="872" height="289" fill="#ffffff"/>
 <path d="M234 185 L280 185 L280 105 L320 105" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asubagents)"/>
 <path d="M234 185 L320 185" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asubagents)"/>
 <path d="M234 185 L280 185 L280 265 L320 265" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asubagents)"/>

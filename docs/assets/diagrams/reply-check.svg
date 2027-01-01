@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 58 880 348" width="880" height="348" role="img" aria-labelledby="treplycheck dreplycheck">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 54 872 356" width="872" height="356" role="img" aria-labelledby="treplycheck dreplycheck">
 <title id="treplycheck">A reply with no tool calls</title><desc id="dreplycheck">If tool markup is still in the text and finish_reason is length, the reply was cut at max_tokens and the markup is a truncated fragment. Markup without length is undecoded_tool_call: the server did not decode it. No markup and nothing after the reasoning is empty_answer. Otherwise it is a real answer.</desc>
 <defs><marker id="areplycheck" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="58" width="880" height="348" fill="#ffffff"/>
+<rect x="6" y="54" width="872" height="356" fill="#ffffff"/>
 <path d="M174 116 L200 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
 <path d="M390 116 L440 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
 <path d="M640 116 L680 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>

@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 76 880 218" width="880" height="218" role="img" aria-labelledby="tplano dplano">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 72 872 226" width="872" height="226" role="img" aria-labelledby="tplano dplano">
 <title id="tplano">The plano request path</title><desc id="dplano">ovat run points ovms_url at :8000/v1, where plano (Envoy) listens and records OpenTelemetry spans. Requests pass through ovms_id_bridge.py on :8001 to OVMS on :8002/v3, the port in model.ovms_port. planoai obs shows latency, time to first token and tokens.</desc>
 <defs><marker id="aplano" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="76" width="880" height="218" fill="#ffffff"/>
+<rect x="6" y="72" width="872" height="226" fill="#ffffff"/>
 <path d="M194 130 L240 130" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aplano)"/>
 <path d="M420 130 L466 130" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aplano)"/>
 <path d="M646 130 L692 130" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aplano)"/>

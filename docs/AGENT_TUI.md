@@ -32,9 +32,10 @@ shows live CPU, GPU, NPU and RAM, how big the conversation is in tokens (`~`
 means an estimate, after `/compact` or `/resume`), and `a2a serving` when this
 agent is offered to others. Type `/` to open the command menu.
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
-</div>
+</p>
+
 
 The yellow lines say that this folder is not trusted yet. Loading a workflow
 can start the tools it lists, and a cloned repository should not get to do that
@@ -45,13 +46,16 @@ into. The list is in `~/.ovat/trusted.json`, never in the project.
 
 Behind the screen are three layers, and every tool call passes one wrapper:
 
-<img src="assets/diagrams/agent-tui.svg" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
+<p align="center">
+<img src="assets/diagrams/agent-tui.svg" width="860px" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
+</p>
 
 `/help` lists every key and every command:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-help.png" width="860px" alt="The /help output: the keys (Enter, Ctrl+J, Esc, Esc Esc to rewind, Ctrl+O, Ctrl+R for voice, Shift+Tab, Ctrl+C) and every slash command from /agents to /yolo.">
-</div>
+</p>
+
 
 ## Subagents
 
@@ -62,28 +66,33 @@ another OVAT workflow (here `researcher`), an agent reached over A2A (here
 `team_docs`), or a model behind an OpenAI-compatible API (`cloud`,
 `local_api`).
 
-<img src="assets/diagrams/subagents.svg" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
+<p align="center">
+<img src="assets/diagrams/subagents.svg" width="860px" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
+</p>
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-subagent-answers.png" width="860px" alt="Two answers in the agent TUI. The team_docs subagent, reached over A2A, answers that OVAT targets a peak resident set of under 8 GB. The researcher subagent, a workflow, gives the same answer with its source file ovat-facts.md. The list under the prompt shows each subagent and its token count.">
-</div>
+</p>
+
 
 Each task starts a fresh subagent: it sees the task, not this chat and not
 its earlier tasks. The list under the prompt shows them, newest first. Press
 `Down` on an empty prompt to move into it, `Enter` to open one read-only and
 watch it work, and `s` to stop one. A `type: a2a` tool is listed the same way.
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-researcher-window.png" width="860px" alt="The read-only view of the researcher subagent: its question, the searched files, its cited answer and the note that it is ready for a new instruction. The title line says Viewing Researcher, read-only, Esc to return.">
-</div>
+</p>
+
 
 `/agents` is the live table of every call: its kind, status, how long it took
 and how many tokens it used. `x` cancels one child while the parent carries
 on, and `r` refreshes.
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/hero-agent-agents-table.png" width="860px" alt="The /agents screen: the A2A server is serving, four configured subagents, and a table with the team_docs call finished ok in 12.51 seconds with 1663 tokens.">
-</div>
+</p>
+
 
 ## While it works
 
@@ -169,17 +178,21 @@ exposed: a remote caller cannot make your agent hand its work on to a third
 one. The token is generated for the project and kept in your own folder, not
 in the project. The model server must already be running.
 
-<img src="assets/diagrams/a2a-flow.svg" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
+<p align="center">
+<img src="assets/diagrams/a2a-flow.svg" width="860px" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
+</p>
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="After /serve the A2A server listens on 127.0.0.1 port 9100, the TUI asks it a question through the team_docs subagent and gets an answer, and the bar shows a2a serving.">
-</div>
+</p>
+
 
 The same server can run on its own from a second terminal:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/a2a-serve-cli.png" width="860px" alt="ovat a2a serve examples/rag/workflow.yml --port 9100: the A2A agent rag is listening on 127.0.0.1 port 9100 for this machine only, with its card address, the token note, the engine and model, the exposed tool search_docs and the audit log path.">
-</div>
+</p>
+
 
 ## Approvals
 
@@ -190,18 +203,21 @@ stdio, and MCP or A2A servers on localhost, are allowed by default; give them
 `~/.ovat/permissions.json`, one entry per project. Every tool call takes the
 same path:
 
-<img src="assets/diagrams/approval-flow.svg" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+<p align="center">
+<img src="assets/diagrams/approval-flow.svg" width="860px" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+</p>
 
+<p align="center">
+<img src="assets/screens/agent-tui/agent-approval-local-api.png" width="860px" alt="The approval panel for the local_api subagent: it sends the task to http://localhost:8000/v3 and offers Allow once, Allow for the remainder of the session, Always allow this tool in this project, and Deny.">
+</p>
 
-<div align="center">
-<img src="assets/screens/agent-tui/agent-approval-local-api.png" width="800px" alt="The approval panel for the local_api subagent: it sends the task to http://localhost:8000/v3 and offers Allow once, Allow for the remainder of the session, Always allow this tool in this project, and Deny.">
-</div>
 
 After "Allow once" the model behind the API answers:
 
-<div align="center">
-<img src="assets/screens/agent-tui/agent-local-api-pong.png" width="800px" alt="@local_api Say PONG: the subagent answers PONG in 20 tokens.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/agent-local-api-pong.png" width="860px" alt="@local_api Say PONG: the subagent answers PONG in 20 tokens.">
+</p>
+
 
 A model that thinks by default (Qwen3 and Qwen3.5 behind OVMS) can spend all
 of a small token limit on its reasoning. Set `enable_thinking: false` on the
@@ -210,9 +226,10 @@ subagent's `api:` block to turn that off for the call.
 `Shift+Tab` switches to auto-approve for the session (the prompt line turns
 red); press it again to go back.
 
-<div align="center">
-<img src="assets/screens/agent-tui/agent-branch-auto-approve.png" width="800px" alt="After /branch, the TUI says the conversation was branched to a new session and how to resume it with ovat agent --resume. The prompt line is red and reads auto-approve.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/agent-branch-auto-approve.png" width="860px" alt="After /branch, the TUI says the conversation was branched to a new session and how to resume it with ovat agent --resume. The prompt line is red and reads auto-approve.">
+</p>
+
 
 ## See what happened
 
@@ -221,15 +238,17 @@ red); press it again to go back.
 in and out, and which tool ran. In this run the model searched the notes twice
 and then handed the question to a subagent, which took 53 of the 82 seconds.
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-trace-and-model-picker.png" width="860px" alt="The /tools table with search_docs and delegate, the /status token totals, and the /trace of the last answer, with the /model picker open at the bottom.">
-</div>
+</p>
+
 
 `/thinking` sets the thinking level for the session:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-thinking-picker.png" width="860px" alt="The Select Thinking Level picker with Off and High.">
-</div>
+</p>
+
 
 ## Settings
 
@@ -238,18 +257,20 @@ permission of each tool and subagent. Pick a row to edit it. The side panel
 says where the value is set (the workflow, or the default), and Ctrl+S saves
 the change into `workflow.yml` with your comments kept.
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/hero-agent-config-settings.png" width="860px" alt="The /config settings screen: active model, device, engine, enable_thinking and theme, then temperature, max_tokens, request_timeout, max_iterations, the system prompt and the permission of each tool and subagent.">
-</div>
+</p>
+
 
 The system prompt opens in a text box. The device is one of CPU, GPU or NPU,
 and the engine is one of the four OVAT supports:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-config-system-prompt.png" width="420px" alt="Editing the system prompt in the settings screen, with the side panel showing where it is set and Ctrl+S to save.">
 <img src="assets/screens/agent-tui/agent-config-device.png" width="420px" alt="The device picker in the settings screen: CPU, GPU or NPU, with the workflow value GPU and the default CPU.">
 <img src="assets/screens/agent-tui/agent-config-engine.png" width="420px" alt="The engine picker in the settings screen: native, react, llamaindex or openai-agents.">
-</div>
+</p>
+
 
 ## Telemetry
 
@@ -257,28 +278,32 @@ and the engine is one of the four OVAT supports:
 CPU and RAM, and the numbers of the last agent answer. Here the model is
 answering, so power and CPU load are up:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/hero-agent-telemetry-load.png" width="860px" alt="The /telemetry screen while a model answers: cards for NPU, KV cache, power 23.5 W, CPU and RAM, and a table with the Intel package and GPU power rows and per-core CPU load.">
-</div>
+</p>
+
 
 After a run, the same page includes the agent's own numbers: tokens in and
 out, turns, tool calls and the latency of the last answer.
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-telemetry-agent.png" width="860px" alt="The /telemetry screen after an answer, with the agent rows: completion tokens, prompt tokens, latency, turns and tool calls, next to the OVMS, NPU and Intel rows.">
-</div>
+</p>
+
 
 ## Health checks
 
 `/doctor` runs the same checks as `ovat doctor` and prints them in the
 conversation:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/agent-doctor.png" width="860px" alt="The /doctor output inside the agent TUI: twelve checks ok, from Python and the framework engines to the OpenVINO devices CPU, GPU and NPU, OVMS serving and OVMS reachable.">
-</div>
+</p>
+
 
 From a plain terminal, `ovat doctor workflow.yml` shows the same table:
 
-<div align="center">
+<p align="center">
 <img src="assets/screens/agent-tui/cli-doctor.png" width="860px" alt="ovat doctor demo-agent.yml: twelve checks ok and All clear.">
-</div>
+</p>
+

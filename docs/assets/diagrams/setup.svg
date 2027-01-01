@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 960 394" width="960" height="394" role="img" aria-labelledby="tsetup dsetup">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 46 948 402" width="948" height="402" role="img" aria-labelledby="tsetup dsetup">
 <title id="tsetup">What ovat setup does</title><desc id="dsetup">ovat setup checks the platform: macOS has no build and exits 0, Windows gets the Python-enabled zip, Linux reads /etc/os-release and falls back to ubuntu24 with a warning. It downloads the archive, checks the SHA-256 when one is published, refuses on a mismatch, then extracts into ~/.ovat/ovms.</desc>
 <defs><marker id="asetup" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="50" width="960" height="394" fill="#ffffff"/>
+<rect x="6" y="46" width="948" height="402" fill="#ffffff"/>
 <path d="M144 178 L168 178" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asetup)"/>
 <path d="M288 166.8 L304 166.8 L304 92 L320 92" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asetup)"/>
 <path d="M288 178 L320 178" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asetup)"/>
@@ -17,12 +17,12 @@
 <path d="M752 264 L716 264" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asetup)"/>
 <path d="M752 92 L748 92 L748 222 L636 222 L636 236" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asetup)"/>
 <path d="M636 336 L636 366" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#asetup)"/>
-<rect x="849" y="126" width="21.8" height="18" fill="#ffffff"/>
-<text x="859.9" y="139" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
-<rect x="849" y="212" width="28.7" height="18" fill="#ffffff"/>
-<text x="863.35" y="225" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">yes</text>
-<rect x="849" y="298" width="21.8" height="18" fill="#ffffff"/>
-<text x="859.9" y="311" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
+<rect x="851" y="126" width="21.8" height="18" fill="#ffffff"/>
+<text x="851" y="139" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
+<rect x="851" y="212" width="28.7" height="18" fill="#ffffff"/>
+<text x="851" y="225" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">yes</text>
+<rect x="851" y="298" width="21.8" height="18" fill="#ffffff"/>
+<text x="851" y="311" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
 <rect x="719.65" y="242" width="28.7" height="18" fill="#ffffff"/>
 <text x="734" y="255" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">yes</text>
 <rect x="24" y="158" width="120" height="40" rx="20" fill="#ffffff" stroke="#374151" stroke-width="1.3"/>

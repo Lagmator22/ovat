@@ -89,7 +89,9 @@ API rather than replacing it. One `workflow.yml` in, one wired agent out.
 `workflow.yml` through the agent factory and one of the four engines to the
 model, on OVMS or in-process, and back as an answer with its sources.
 
-<img src="assets/diagrams/core-flow.svg" alt="One request flowing through OVAT: workflow.yml is checked against a strict schema, the agent factory wires the model, tools and search, one of four engines runs the loop, and the model runs on an OVMS server or locally through openvino_genai, on an Intel CPU, GPU or NPU. The answer comes back with its sources.">
+<p align="center">
+<img src="assets/diagrams/core-flow.svg" width="860px" alt="One request flowing through OVAT: workflow.yml is checked against a strict schema, the agent factory wires the model, tools and search, one of four engines runs the loop, and the model runs on an OVMS server or locally through openvino_genai, on an Intel CPU, GPU or NPU. The answer comes back with its sources.">
+</p>
 
 There are two ways to run the model:
 
@@ -123,7 +125,9 @@ Two diagrams: what the parts are (a stack), and what happens during one run
 interfaces at the top to the hardware at the bottom, which parts are optional,
 and where telemetry reads its numbers.
 
-<img src="assets/diagrams/stack.svg" alt="Six layers: interfaces, configuration, agent engines, providers and tools, serving and runtime, Intel hardware. Telemetry reads the engines, serving and hardware alongside the stack. A plano gateway is optional and outside OVAT.">
+<p align="center">
+<img src="assets/diagrams/stack.svg" width="860px" alt="Six layers: interfaces, configuration, agent engines, providers and tools, serving and runtime, Intel hardware. Telemetry reads the engines, serving and hardware alongside the stack. A plano gateway is optional and outside OVAT.">
+</p>
 
 How to read it:
 
@@ -141,7 +145,9 @@ How to read it:
 in order, from the command line to the answer, including the loop in which the
 model asks for tools.
 
-<img src="assets/diagrams/run-sequence.svg" alt="The CLI loads and validates workflow.yml, the agent factory builds the agent, and the engine loops: it sends the history and tool schemas to OVMS, runs any tool the reply asks for and adds the result, until a reply has no tool calls. The answer, a sources line and an exit code come back.">
+<p align="center">
+<img src="assets/diagrams/run-sequence.svg" width="860px" alt="The CLI loads and validates workflow.yml, the agent factory builds the agent, and the engine loops: it sends the history and tool schemas to OVMS, runs any tool the reply asks for and adds the result, until a reply has no tool calls. The answer, a sources line and an exit code come back.">
+</p>
 
 How to read it:
 
@@ -262,7 +268,9 @@ A typo like `max_iteration` for `max_iterations` fails immediately and by name.
 `workflow.yml` to `build_agent()`, and the three ways loading can fail, each
 ending in one sentence.
 
-<img src="assets/diagrams/load-config.svg" alt="Every command loads workflow.yml through _load_config(), the only loader: yaml.safe_load parses it, WorkflowConfig validates it with extra=forbid, a model validator fills tool_parser from the model name, and build_agent() receives it. A missing file, bad YAML or a schema error each become one sentence.">
+<p align="center">
+<img src="assets/diagrams/load-config.svg" width="860px" alt="Every command loads workflow.yml through _load_config(), the only loader: yaml.safe_load parses it, WorkflowConfig validates it with extra=forbid, a model validator fills tool_parser from the model name, and build_agent() receives it. A missing file, bad YAML or a schema error each become one sentence.">
+</p>
 
 Solid arrows are the normal path; dashed arrows lead to failure exits (`✕` with a dashed border), and `✓` is `build_agent()`.
 
@@ -290,7 +298,9 @@ Four engines, selected by `agent.type`, all exposing the same
 **Diagram: the four engines.** What this shows: `agent.type` picks one of four
 engines, and all four use the same OVMS server, model and tools.
 
-<img src="assets/diagrams/engines.svg" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
+<p align="center">
+<img src="assets/diagrams/engines.svg" width="860px" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
+</p>
 
 | `agent.type` | Library | Notes |
 | --- | --- | --- |
@@ -336,13 +346,17 @@ asked for, report the results back, and repeat.
 question to the model, through a tool run on your machine, and back, until a
 reply with no tool call becomes the answer.
 
-<img src="assets/diagrams/agent-loop.svg" alt="The agent loop: the question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.">
+<p align="center">
+<img src="assets/diagrams/agent-loop.svg" width="860px" alt="The agent loop: the question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.">
+</p>
 
 **Diagram: every exit from the native loop.** What this shows: the same loop
 as a decision chart, with each way a round can end, including the four error
 exits.
 
-<img src="assets/diagrams/loop-exits.svg" alt="Ask, read, act, report, until no tool calls come back or the round cap is hit. A reply labelled tool_calls with none sent is reported, not re-asked. Leftover markup is undecoded_tool_call, reasoning only is empty_answer, and a real answer comes back with the trace.">
+<p align="center">
+<img src="assets/diagrams/loop-exits.svg" width="860px" alt="Ask, read, act, report, until no tool calls come back or the round cap is hit. A reply labelled tool_calls with none sent is reported, not re-asked. Leftover markup is undecoded_tool_call, reasoning only is empty_answer, and a real answer comes back with the trace.">
+</p>
 
 `✓` is the answer, `✕` with a dashed border are the error exits, and `?` are the decision checks.
 
@@ -384,7 +398,9 @@ Four abstract base classes, `LLMProvider`, `EmbeddingsProvider`,
 **Diagram: the provider interfaces.** What this shows: each of the four
 interfaces and the classes that implement it today.
 
-<img src="assets/diagrams/providers.svg" alt="Four interfaces with their backends. LLMProvider: OVMS over the OpenAI SDK, which does tool calling, or openvino_genai in-process, which does not. EmbeddingsProvider: a local TextEmbeddingPipeline or OVMS /v3/embeddings. RetrieverProvider: sqlite-vec on disk or numpy in memory. VLMProvider: openvino_genai VLMPipeline.">
+<p align="center">
+<img src="assets/diagrams/providers.svg" width="860px" alt="Four interfaces with their backends. LLMProvider: OVMS over the OpenAI SDK, which does tool calling, or openvino_genai in-process, which does not. EmbeddingsProvider: a local TextEmbeddingPipeline or OVMS /v3/embeddings. RetrieverProvider: sqlite-vec on disk or numpy in memory. VLMProvider: openvino_genai VLMPipeline.">
+</p>
 
 Each group is an interface, and the cards inside it are its implementations.
 There are no arrows: the interfaces do not call each other.
@@ -423,7 +439,9 @@ it) or directly in `ovat chat` (it always searches first, and has no tools).
 folder, and searching, which runs for every question and ends in an answer
 that names its source files.
 
-<img src="assets/diagrams/rag.svg" alt="RAG in two steps. Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.">
+<p align="center">
+<img src="assets/diagrams/rag.svg" width="860px" alt="RAG in two steps. Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.">
+</p>
 
 `ovat chat` answers on a model you are watching, so it has **no answer length
 cap by default**: the answer streams until the model stops, and Ctrl-C (or Esc
@@ -446,7 +464,9 @@ a co-located `SCHEMA` that is **the** contract, a FastMCP wrapper, and
 **Diagram: where a tool comes from.** What this shows: a built-in tool and an
 MCP tool reach the agent loop by different routes but in the same shape.
 
-<img src="assets/diagrams/tool-source.svg" alt="A tool is either builtin, with its schema from SCHEMA and a function bound by the factory, or mcp_stdio, where MCPStdioServer launches the server, lists its tools and calls them. Both reach the agent loop in the same shape, so the loop cannot tell them apart.">
+<p align="center">
+<img src="assets/diagrams/tool-source.svg" width="860px" alt="A tool is either builtin, with its schema from SCHEMA and a function bound by the factory, or mcp_stdio, where MCPStdioServer launches the server, lists its tools and calls them. Both reach the agent loop in the same shape, so the loop cannot tell them apart.">
+</p>
 
 Solid arrows are the path a tool takes; the dashed arrow points to a note box, not a call.
 
@@ -519,7 +539,9 @@ it where the locator looks. It always takes the `python_on` build, because the
 **Diagram: what `ovat setup` does.** What this shows: how `ovat setup` picks
 an archive per platform, verifies it, and where it installs it.
 
-<img src="assets/diagrams/setup.svg" alt="ovat setup checks the platform: macOS has no build and exits 0, Windows gets the Python-enabled zip, Linux reads /etc/os-release and falls back to ubuntu24 with a warning. It downloads the archive, checks the SHA-256 when one is published, refuses on a mismatch, then extracts into ~/.ovat/ovms.">
+<p align="center">
+<img src="assets/diagrams/setup.svg" width="860px" alt="ovat setup checks the platform: macOS has no build and exits 0, Windows gets the Python-enabled zip, Linux reads /etc/os-release and falls back to ubuntu24 with a warning. It downloads the archive, checks the SHA-256 when one is published, refuses on a mismatch, then extracts into ~/.ovat/ovms.">
+</p>
 
 `✓` is success, `✕` with a dashed border is a refusal, and `!` with a dashed border is a warning or platform note.
 
@@ -587,7 +609,9 @@ export OVAT_OVMS=/path/to/ovms        # or set model.ovms_binary in the YAML
 **Diagram: what `ovat serve` does.** What this shows: how `ovat serve` finds
 the binary, starts it, and decides when the server is ready, dead or stalled.
 
-<img src="assets/diagrams/serve.svg" alt="find_ovms() looks in the config, OVAT_OVMS, PATH and known folders. If OVMS is missing it offers ovat setup at a terminal and refuses otherwise. If found, ovms_env() sets the environment, Popen starts OVMS with logs to a file, and wait_until_ready() watches for progress: ready on health 200, a report if the process exits, a still-running note after 300 s with no progress.">
+<p align="center">
+<img src="assets/diagrams/serve.svg" width="860px" alt="find_ovms() looks in the config, OVAT_OVMS, PATH and known folders. If OVMS is missing it offers ovat setup at a terminal and refuses otherwise. If found, ovms_env() sets the environment, Popen starts OVMS with logs to a file, and wait_until_ready() watches for progress: ready on health 200, a report if the process exits, a still-running note after 300 s with no progress.">
+</p>
 
 `✓` is ready, `✕` with a dashed border is a failure, and `!` with a dashed border is a state that needs the user.
 
@@ -657,12 +681,16 @@ wins, and any model can be pointed at any device OpenVINO supports for it.
 **Diagram: the suggested devices.** What this shows: which device the router
 suggests for each kind of model, on an AI PC and on a CPU-only machine.
 
-<img src="assets/diagrams/devices.svg" alt="Device routing. On an AI PC the agent model and vision go to the GPU, embeddings to the NPU, and speech to text to the CPU. With only a CPU, everything runs on the CPU.">
+<p align="center">
+<img src="assets/diagrams/devices.svg" width="860px" alt="Device routing. On an AI PC the agent model and vision go to the GPU, embeddings to the NPU, and speech to text to the CPU. With only a CPU, everything runs on the CPU.">
+</p>
 
 **Diagram: device routing as a decision.** What this shows: the routing table
 as a chart, plus what serving an LLM on the NPU through OVMS requires.
 
-<img src="assets/diagrams/device-routing.svg" alt="At startup OVAT checks the devices. CPU only: everything on the CPU. CPU and GPU: the LLM on the GPU, embeddings and whisper on the CPU. CPU, GPU and NPU: the LLM on the GPU, embeddings on the NPU, whisper on the CPU. Serving an LLM on the NPU needs an int4-cw-ov export, a capped prompt, no batching or beam search, and ignores KV cache settings.">
+<p align="center">
+<img src="assets/diagrams/device-routing.svg" width="860px" alt="At startup OVAT checks the devices. CPU only: everything on the CPU. CPU and GPU: the LLM on the GPU, embeddings and whisper on the CPU. CPU, GPU and NPU: the LLM on the GPU, embeddings on the NPU, whisper on the CPU. Serving an LLM on the NPU needs an int4-cw-ov export, a capped prompt, no batching or beam search, and ignores KV cache settings.">
+</p>
 
 The upper row shows the suggested devices for each hardware tier; the lower row with `!` and dashed borders lists the NPU serving requirements from the table below.
 
@@ -849,7 +877,9 @@ agents cannot call each other forever).
 
 One request, from the caller to the answer:
 
-<img src="assets/diagrams/a2a-flow.svg" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
+<p align="center">
+<img src="assets/diagrams/a2a-flow.svg" width="860px" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
+</p>
 
 **How it is built** (`ovat/a2a/`):
 
@@ -885,13 +915,16 @@ This is what the three layers below draw. The banner and the bar at the top
 and bottom come from the client, the live CPU, GPU and NPU numbers from
 OVAT's own telemetry sources, and every card from an event on the agent's bus:
 
-<div align="center">
-<img src="assets/screens/agent-tui/hero-agent-start.png" width="820px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.2.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 4 subagents. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.2.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 4 subagents. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
+</p>
+
 
 Three layers, each talking to the next through a small interface:
 
-<img src="assets/diagrams/agent-tui.svg" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
+<p align="center">
+<img src="assets/diagrams/agent-tui.svg" width="860px" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
+</p>
 
 - **The client** (`ovat/tui/vibe/`) is a copied terminal client: widgets,
   layout, keys, the slash-command menu. See `NOTICE`. It knows nothing about
@@ -920,14 +953,17 @@ that replaces the target, so a failure leaves the old file.
 worker and shows one panel (the approval broker below); `/agents` is the live
 list of subagent calls; `/trace` is the engine's own trace, drawn as text:
 
-<div align="center">
-<img src="assets/screens/agent-tui/hero-agent-agents-table.png" width="820px" alt="The /agents screen: the A2A server is serving, four configured subagents, and a table with the team_docs call finished ok in 12.51 seconds with 1663 tokens.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/hero-agent-agents-table.png" width="860px" alt="The /agents screen: the A2A server is serving, four configured subagents, and a table with the team_docs call finished ok in 12.51 seconds with 1663 tokens.">
+</p>
+
 
 **Subagents.** `subagents:` in the YAML become one `delegate(agent, task)`
 tool with three kinds behind it:
 
-<img src="assets/diagrams/subagents.svg" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
+<p align="center">
+<img src="assets/diagrams/subagents.svg" width="860px" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
+</p>
 
 **Permissions.** Each tool is `allow`, `ask` or `deny`
 (`ovat/agent/permissions.py`). The check runs inside the one tool wrapper, so
@@ -939,9 +975,10 @@ to ask, `ask` means no.
 row says where its value is set, and a save goes through the all-or-nothing
 writer that keeps the file's comments.
 
-<div align="center">
-<img src="assets/screens/agent-tui/hero-agent-config-settings.png" width="820px" alt="The /config settings screen: active model, device, engine, enable_thinking and theme, then temperature, max_tokens, request_timeout, max_iterations, the system prompt and the permission of each tool and subagent.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/hero-agent-config-settings.png" width="860px" alt="The /config settings screen: active model, device, engine, enable_thinking and theme, then temperature, max_tokens, request_timeout, max_iterations, the system prompt and the permission of each tool and subagent.">
+</p>
+
 
 **The user folder.** "Always" answers and the A2A server token live in
 `~/.ovat/` (`ovat/userdata.py`), keyed by project, not in the project's own
@@ -950,7 +987,9 @@ writer that keeps the file's comments.
 
 One wrapper decides, for every engine:
 
-<img src="assets/diagrams/approval-flow.svg" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+<p align="center">
+<img src="assets/diagrams/approval-flow.svg" width="860px" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+</p>
 
 **A2A approvals.** A remote caller that says it can approve may answer a
 tool's question on the serving machine. In `ovat/a2a/service.py`:
@@ -986,7 +1025,9 @@ neither has the plain `openvino_model.xml` that marks a text LLM. So OVAT reads
 **Diagram: how a model folder is classified.** What this shows: how
 `model_scout` tells a text LLM, a vision-only model and a unified model apart.
 
-<img src="assets/diagrams/model-scout.svg" alt="If a folder has openvino_vision or openvino_language_model files and its model_type is a unified type (qwen3_5, qwen3_5_text, qwen3_6), its kind is unified and one VLMPipeline answers both filters. Other vision models (qwen2_vl, internvl_chat, phi3_v) are vlm. Folders without those files go to the other checks: whisper, embeddings, or an LLM.">
+<p align="center">
+<img src="assets/diagrams/model-scout.svg" width="860px" alt="If a folder has openvino_vision or openvino_language_model files and its model_type is a unified type (qwen3_5, qwen3_5_text, qwen3_6), its kind is unified and one VLMPipeline answers both filters. Other vision models (qwen2_vl, internvl_chat, phi3_v) are vlm. Folders without those files go to the other checks: whisper, embeddings, or an LLM.">
+</p>
 
 `?` cards are the checks; `✓` and the other output cards are the resulting model kinds.
 
@@ -1035,7 +1076,9 @@ nothing. Each is detected and named in the trace.
 native loop decides whether a reply with no decoded tool call is a real
 answer, a truncated reply, an undecoded tool call, or an empty answer.
 
-<img src="assets/diagrams/reply-check.svg" alt="If tool markup is still in the text and finish_reason is length, the reply was cut at max_tokens and the markup is a truncated fragment. Markup without length is undecoded_tool_call: the server did not decode it. No markup and nothing after the reasoning is empty_answer. Otherwise it is a real answer.">
+<p align="center">
+<img src="assets/diagrams/reply-check.svg" width="860px" alt="If tool markup is still in the text and finish_reason is length, the reply was cut at max_tokens and the markup is a truncated fragment. Markup without length is undecoded_tool_call: the server did not decode it. No markup and nothing after the reasoning is empty_answer. Otherwise it is a real answer.">
+</p>
 
 `✕` cards with a dashed border set a flag in the trace; `✓` is a normal answer.
 
@@ -1079,7 +1122,9 @@ outside OVAT, and OVAT has no OpenTelemetry dependency of its own.
 **Diagram: the plano request path.** What this shows: where plano and the id
 bridge sit between `ovat run` and OVMS, and where its spans go.
 
-<img src="assets/diagrams/plano.svg" alt="ovat run points ovms_url at :8000/v1, where plano (Envoy) listens and records OpenTelemetry spans. Requests pass through ovms_id_bridge.py on :8001 to OVMS on :8002/v3, the port in model.ovms_port. planoai obs shows latency, time to first token and tokens.">
+<p align="center">
+<img src="assets/diagrams/plano.svg" width="860px" alt="ovat run points ovms_url at :8000/v1, where plano (Envoy) listens and records OpenTelemetry spans. Requests pass through ovms_id_bridge.py on :8001 to OVMS on :8002/v3, the port in model.ovms_port. planoai obs shows latency, time to first token and tokens.">
+</p>
 
 Solid arrows carry each request; the dashed arrow is the trace data plano reports on the side.
 

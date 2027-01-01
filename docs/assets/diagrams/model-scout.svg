@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 66 880 268" width="880" height="268" role="img" aria-labelledby="tmodelscout dmodelscout">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 62 872 276" width="872" height="276" role="img" aria-labelledby="tmodelscout dmodelscout">
 <title id="tmodelscout">How a model folder is classified</title><desc id="dmodelscout">If a folder has openvino_vision or openvino_language_model files and its model_type is a unified type (qwen3_5, qwen3_5_text, qwen3_6), its kind is unified and one VLMPipeline answers both filters. Other vision models (qwen2_vl, internvl_chat, phi3_v) are vlm. Folders without those files go to the other checks: whisper, embeddings, or an LLM.</desc>
 <defs><marker id="amodelscout" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="66" width="880" height="268" fill="#ffffff"/>
+<rect x="6" y="62" width="872" height="276" fill="#ffffff"/>
 <path d="M174 124 L204 124" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#amodelscout)"/>
 <path d="M329 168 L329 220" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#amodelscout)"/>
 <path d="M454 124 L500 124" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#amodelscout)"/>

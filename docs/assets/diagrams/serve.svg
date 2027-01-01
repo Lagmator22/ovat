@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 66 960 352" width="960" height="352" role="img" aria-labelledby="tserve dserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 62 948 360" width="948" height="360" role="img" aria-labelledby="tserve dserve">
 <title id="tserve">What ovat serve does</title><desc id="dserve">find_ovms() looks in the config, OVAT_OVMS, PATH and known folders. If OVMS is missing it offers ovat setup at a terminal and refuses otherwise. If found, ovms_env() sets the environment, Popen starts OVMS with logs to a file, and wait_until_ready() watches for progress: ready on health 200, a report if the process exits, a still-running note after 300 s with no progress.</desc>
 <defs><marker id="aserve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="66" width="960" height="352" fill="#ffffff"/>
+<rect x="6" y="62" width="948" height="360" fill="#ffffff"/>
 <path d="M144 112 L172 112" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aserve)"/>
 <path d="M342 112 L380 112" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aserve)"/>
 <path d="M419 144 L419 172 L325 172 L325 200" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aserve)"/>

@@ -3,9 +3,10 @@
 *OVAT, the OpenVINO Agentic Toolkit, turns the boilerplate of a tool-calling
 agent into a config file, and runs the whole thing on your own hardware.*
 
-<div align="center">
-<img src="assets/ovat-banner.png" width="820px" alt="OpenVINO Agentic Toolkit for AIPC">
-</div>
+<p align="center">
+<img src="assets/ovat-banner.png" width="860px" alt="OpenVINO Agentic Toolkit for AIPC">
+</p>
+
 
 ---
 
@@ -117,7 +118,9 @@ ovat serve workflow.yml                       # start the model server
 ovat run workflow.yml -i "what tools do you have?"
 ```
 
-<img src="assets/diagrams/core-flow.svg" alt="workflow.yml is checked against a strict schema, the agent factory wires the model, tools and search, one of four engines runs the loop, and the model runs on an OVMS server or locally through openvino_genai, on an Intel CPU, GPU or NPU. The answer comes back with its sources.">
+<p align="center">
+<img src="assets/diagrams/core-flow.svg" width="860px" alt="workflow.yml is checked against a strict schema, the agent factory wires the model, tools and search, one of four engines runs the loop, and the model runs on an OVMS server or locally through openvino_genai, on an Intel CPU, GPU or NPU. The answer comes back with its sources.">
+</p>
 
 That is the whole setup. Without a `rag:` block, `search_docs` runs in stub mode so you can check the wiring first; Section 5 adds real document retrieval. The loop, schemas, history, retries and error messages belong to OVAT. Twelve CLI commands and the `ovat a2a` group (plus running bare `ovat` to open the terminal UI) cover the lifecycle:
 
@@ -136,7 +139,9 @@ That is the whole setup. Without a `rag:` block, `search_docs` runs in stub mode
 | `ovat` / `ovat agent` | open the full-screen terminal agent UI (`ovat tui` is an alias) |
 | `ovat a2a serve` | offer a workflow to other agents over A2A |
 
-<img src="assets/diagrams/agent-loop.svg" alt="The question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.">
+<p align="center">
+<img src="assets/diagrams/agent-loop.svg" width="860px" alt="The question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.">
+</p>
 
 ---
 
@@ -180,7 +185,9 @@ whatever you set there wins. No device runs tools, either: the device
 generates text, and the agent loop reads the tool call out of it and runs the
 Python function itself.
 
-<img src="assets/diagrams/devices.svg" alt="On an AI PC the agent model and vision go to the GPU, embeddings to the NPU, and speech to text to the CPU. With only a CPU, everything runs on the CPU.">
+<p align="center">
+<img src="assets/diagrams/devices.svg" width="860px" alt="On an AI PC the agent model and vision go to the GPU, embeddings to the NPU, and speech to text to the CPU. With only a CPU, everything runs on the CPU.">
+</p>
 
 **Where the models come from.** OpenVINO publishes models already converted
 and optimised for its CPU, GPU and NPU targets on Hugging Face, in the
@@ -258,9 +265,10 @@ optional frameworks are not installed, there is no document index, and the
 server is not running yet. Yellow is a hint. Only a red row has to be fixed
 first. Here it is once the RAG example is set up and its server is running:
 
-<div align="center">
-<img src="assets/screens/doctor.png" width="720px" alt="ovat doctor on Windows with examples/rag/workflow.yml: twelve checks ok, including OpenVINO devices CPU, GPU and NPU, device routing, OVMS serving and OVMS reachable">
-</div>
+<p align="center">
+<img src="assets/screens/doctor.png" width="860px" alt="ovat doctor on Windows with examples/rag/workflow.yml: twelve checks ok, including OpenVINO devices CPU, GPU and NPU, device routing, OVMS serving and OVMS reachable">
+</p>
+
 
 That is a real capture on an Intel AI PC. Note the
 `OpenVINO devices` and `Device routing` rows.
@@ -312,7 +320,9 @@ The index also remembers when it read each file. Edit a document afterwards
 and the next `ovat run` or `ovat chat` names it in a warning, because an old
 index answers just as confidently from text that is no longer there.
 
-<img src="assets/diagrams/rag.svg" alt="Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.">
+<p align="center">
+<img src="assets/diagrams/rag.svg" width="860px" alt="Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.">
+</p>
 
 The config that does this is fifteen lines:
 
@@ -358,7 +368,9 @@ agent:
 - **`llamaindex`**. LlamaIndex `FunctionAgent` + `OpenAILike`.
 - **`openai-agents`**. The OpenAI Agents SDK, pointed at the local server.
 
-<img src="assets/diagrams/engines.svg" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
+<p align="center">
+<img src="assets/diagrams/engines.svg" width="860px" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
+</p>
 
 The model, the tools and the prompt stay the same. `ovat bench` compares
 them on your own question:
@@ -370,9 +382,10 @@ ovat bench examples/rag/workflow.yml -i "What is OVAT's memory budget?" --out re
 One question, every engine, one server, side by side. This capture is from the
 RAG example on an Intel AI PC:
 
-<div align="center">
-<img src="assets/screens/bench-tokens-all-four.png" width="820px" alt="ovat bench on examples/rag/workflow.yml on the Intel AI PC: native, react, llamaindex and openai-agents all answer ok, and every engine reports its tokens in and out and its tool calls.">
-</div>
+<p align="center">
+<img src="assets/screens/bench-tokens-all-four.png" width="860px" alt="ovat bench on examples/rag/workflow.yml on the Intel AI PC: native, react, llamaindex and openai-agents all answer ok, and every engine reports its tokens in and out and its tool calls.">
+</p>
+
 
 You get build time, answer time, peak memory, and token and tool-call counts.
 `Peak MB` is OVAT's own process; the model's memory is in the OVMS process. One
@@ -451,11 +464,13 @@ Security boundaries are kept outside the repository: an untrusted directory's
 "Always allow" rules live in `~/.ovat/permissions.json` rather than inside the
 project tree.
 
-<div align="center">
-<img src="assets/screens/agent-tui/hero-agent-start.png" width="820px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
+</p>
 
-<img src="assets/diagrams/agent-tui.svg" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
+<p align="center">
+<img src="assets/diagrams/agent-tui.svg" width="860px" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
+</p>
 
 A workflow can also name subagents, other agents it may hand a task to: another OVAT workflow, a model behind
 any OpenAI-compatible API, or an agent running somewhere else and reached over
@@ -464,34 +479,41 @@ open workflow over A2A, and the same TUI then asks it a question through the
 `team_docs` subagent. The answer comes back over A2A, and the bar says
 `a2a serving`.
 
-<div align="center">
-<img src="assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="820px" alt="The agent TUI after /serve: the A2A server listens on 127.0.0.1 port 9100 and prints its card address, the exposed tool search_docs, and that delegate is not exposed. A question to the team_docs subagent is answered over A2A, and the bar shows a2a serving.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="The agent TUI after /serve: the A2A server listens on 127.0.0.1 port 9100 and prints its card address, the exposed tool search_docs, and that delegate is not exposed. A question to the team_docs subagent is answered over A2A, and the bar shows a2a serving.">
+</p>
 
-<img src="assets/diagrams/subagents.svg" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
+<p align="center">
+<img src="assets/diagrams/subagents.svg" width="860px" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
+</p>
 
 Two details matter here. The served agent is built with only the tools you
 chose to expose, and `delegate` is deliberately not one of them, so a remote
 caller cannot make your agent hand its work on to yet another agent.
 
-<img src="assets/diagrams/a2a-flow.svg" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
+<p align="center">
+<img src="assets/diagrams/a2a-flow.svg" width="860px" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
+</p>
 
 And a call that leaves the agent asks first:
 
-<div align="center">
-<img src="assets/screens/agent-tui/agent-approval-local-api.png" width="760px" alt="The approval panel for the local_api subagent: it warns that the task is sent to http://localhost:8000/v3 and offers Allow once, Allow for the remainder of the session, Always allow this tool in this project, and Deny.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/agent-approval-local-api.png" width="860px" alt="The approval panel for the local_api subagent: it warns that the task is sent to http://localhost:8000/v3 and offers Allow once, Allow for the remainder of the session, Always allow this tool in this project, and Deny.">
+</p>
 
-<img src="assets/diagrams/approval-flow.svg" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+<p align="center">
+<img src="assets/diagrams/approval-flow.svg" width="860px" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+</p>
 
 Afterwards you can see exactly what happened. `/trace` lists each turn of the
 last answer, the tool that ran in it, how long it took and how many tokens
 went in and out. In this run the model handed the question to the `researcher`
 subagent, which took 13 of the 26 seconds.
 
-<div align="center">
-<img src="assets/screens/agent-tui/agent-trace.png" width="760px" alt="A question handed to the researcher subagent, its answer, and the /trace of it: two turns, the delegate call and their times and token counts.">
-</div>
+<p align="center">
+<img src="assets/screens/agent-tui/agent-trace.png" width="860px" alt="A question handed to the researcher subagent, its answer, and the /trace of it: two turns, the delegate call and their times and token counts.">
+</p>
+
 
 One rule shaped how all of this is built: **the CLI must work with no TUI
 installed.** `textual`
@@ -656,7 +678,9 @@ OVAT launches the server, asks what tools it advertises, and hands them to the
 agent exactly like built-ins. A server that is already running is reached with
 `type: mcp_http` or `type: mcp_sse` and a `url:`.
 
-<img src="assets/diagrams/tool-source.svg" alt="A tool is either builtin, with its schema from SCHEMA and a function bound by the factory, or mcp_stdio, where MCPStdioServer launches the server, lists its tools and calls them. Both reach the agent loop in the same shape, so the loop cannot tell them apart.">
+<p align="center">
+<img src="assets/diagrams/tool-source.svg" width="860px" alt="A tool is either builtin, with its schema from SCHEMA and a function bound by the factory, or mcp_stdio, where MCPStdioServer launches the server, lists its tools and calls them. Both reach the agent loop in the same shape, so the loop cannot tell them apart.">
+</p>
 
 An MCP server starts with only a few of your environment variables, so a
 server you did not write cannot read every secret in your shell. If one needs
