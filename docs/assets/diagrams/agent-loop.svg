@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 76 880 244" width="880" height="244" role="img" aria-labelledby="tagentloop dagentloop">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 72 872 252" width="872" height="252" role="img" aria-labelledby="tagentloop dagentloop">
 <title id="tagentloop">The agent loop</title><desc id="dagentloop">The question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.</desc>
 <defs><marker id="aagentloop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="76" width="880" height="244" fill="#ffffff"/>
+<rect x="6" y="72" width="872" height="252" fill="#ffffff"/>
 <path d="M174 130 L236 130" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aagentloop)"/>
 <path d="M416 130 L480 130" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aagentloop)"/>
 <path d="M570 164 L570 220" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aagentloop)"/>

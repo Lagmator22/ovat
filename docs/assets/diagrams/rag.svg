@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 880 296" width="880" height="296" role="img" aria-labelledby="trag drag">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 46 872 304" width="872" height="304" role="img" aria-labelledby="trag drag">
 <title id="trag">RAG in two steps</title><desc id="drag">Index once: files are cut into chunks, turned into 384 numbers each by bge-small, and stored in a sqlite-vec file. Every question: the question is turned into numbers, the closest chunks are found, and the model answers from them and names the source files.</desc>
 <defs><marker id="arag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="50" width="880" height="296" fill="#ffffff"/>
+<rect x="6" y="46" width="872" height="304" fill="#ffffff"/>
 <rect x="24" y="64" width="836" height="118" rx="7" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
 <rect x="32" y="68" width="74" height="17" fill="#ffffff"/>
 <text x="36" y="81" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">Index once</text>

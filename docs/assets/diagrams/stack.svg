@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 880 468" width="880" height="468" role="img" aria-labelledby="tstack dstack">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 46 872 476" width="872" height="476" role="img" aria-labelledby="tstack dstack">
 <title id="tstack">The OVAT stack</title><desc id="dstack">Six layers: interfaces, configuration, agent engines, providers and tools, serving and runtime, Intel hardware. Telemetry reads the engines, serving and hardware alongside the stack. A plano gateway is optional and outside OVAT.</desc>
 <defs><marker id="astack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="50" width="880" height="468" fill="#ffffff"/>
+<rect x="6" y="46" width="872" height="476" fill="#ffffff"/>
 <rect x="24" y="64" width="636" height="60" rx="7" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
 <rect x="32" y="68" width="93.8" height="17" fill="#ffffff"/>
 <text x="36" y="81" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">1  Interfaces</text>

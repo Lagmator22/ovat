@@ -57,7 +57,9 @@ OVAT sends your question to the model. If the reply asks for a tool, OVAT runs
 the tool and sends the result back. When a reply asks for nothing, that is the
 answer.
 
-<img src="docs/assets/diagrams/agent-loop.svg" alt="The agent loop: the question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.">
+<p align="center">
+<img src="docs/assets/diagrams/agent-loop.svg" width="860px" alt="The agent loop: the question goes to the model; a reply that asks for a tool makes the tool run as Python on your machine; the result goes back to the model; a reply with no tool call is the answer, shown with its sources. The loop stops after max_iterations rounds.">
+</p>
 
 This is a whole agent:
 
@@ -153,7 +155,9 @@ Searching and reading run freely. Writing files, running commands, fetching web
 pages and sending work to an agent elsewhere ask first. When nobody is there to
 answer, as in `ovat run`, asking means no.
 
-<img src="docs/assets/diagrams/approval-flow.svg" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+<p align="center">
+<img src="docs/assets/diagrams/approval-flow.svg" width="860px" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
+</p>
 
 Two things to know: an approved shell command runs with your full rights, there
 is no sandbox. And `ovat` does not load a cloned project's `workflow.yml` until

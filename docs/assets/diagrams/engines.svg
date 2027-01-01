@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 56 880 266" width="880" height="266" role="img" aria-labelledby="tengines dengines">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 52 872 274" width="872" height="274" role="img" aria-labelledby="tengines dengines">
 <title id="tengines">One config, four agent engines</title><desc id="dengines">agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.</desc>
 <defs><marker id="aengines" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="56" width="880" height="266" fill="#ffffff"/>
+<rect x="6" y="52" width="872" height="274" fill="#ffffff"/>
 <path d="M210 178 L250 178 L250 96 L290 96" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aengines)"/>
 <path d="M210 178 L250 178 L250 158 L290 158" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aengines)"/>
 <path d="M210 178 L250 178 L250 220 L290 220" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#aengines)"/>

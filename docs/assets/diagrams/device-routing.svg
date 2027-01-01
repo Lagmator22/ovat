@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 880 370" width="880" height="370" role="img" aria-labelledby="tdevicerouting ddevicerouting">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 46 872 378" width="872" height="378" role="img" aria-labelledby="tdevicerouting ddevicerouting">
 <title id="tdevicerouting">Device routing as a decision</title><desc id="ddevicerouting">At startup OVAT checks the devices. CPU only: everything on the CPU. CPU and GPU: the LLM on the GPU, embeddings and whisper on the CPU. CPU, GPU and NPU: the LLM on the GPU, embeddings on the NPU, whisper on the CPU. Serving an LLM on the NPU needs an int4-cw-ov export, a capped prompt, no batching or beam search, and ignores KV cache settings.</desc>
 <defs><marker id="adevicerouting" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="50" width="880" height="370" fill="#ffffff"/>
+<rect x="6" y="46" width="872" height="378" fill="#ffffff"/>
 <path d="M164 170 L200 170" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#adevicerouting)"/>
 <path d="M330 158.8 L355 158.8 L355 94 L380 94" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#adevicerouting)"/>
 <path d="M330 170 L380 170" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#adevicerouting)"/>

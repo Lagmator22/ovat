@@ -16,7 +16,9 @@ work together, and the exact steps to run it on a Windows AI PC.
 
 ## How a request travels
 
-<img src="../../docs/assets/diagrams/plano.svg" alt="ovat run points ovms_url at :8000/v1, where plano (Envoy) listens and records OpenTelemetry spans. Requests pass through ovms_id_bridge.py on :8001 to OVMS on :8002/v3, the port in model.ovms_port. planoai obs shows latency, time to first token and tokens.">
+<p align="center">
+<img src="../../docs/assets/diagrams/plano.svg" width="860px" alt="ovat run points ovms_url at :8000/v1, where plano (Envoy) listens and records OpenTelemetry spans. Requests pass through ovms_id_bridge.py on :8001 to OVMS on :8002/v3, the port in model.ovms_port. planoai obs shows latency, time to first token and tokens.">
+</p>
 
 The ports, and why each hop has the one it has:
 

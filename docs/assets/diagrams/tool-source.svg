@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 880 316" width="880" height="316" role="img" aria-labelledby="ttoolsource dtoolsource">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 46 872 324" width="872" height="324" role="img" aria-labelledby="ttoolsource dtoolsource">
 <title id="ttoolsource">Where a tool comes from</title><desc id="dtoolsource">A tool is either builtin, with its schema from SCHEMA and a function bound by the factory, or an MCP server (mcp_stdio, mcp_http or mcp_sse), whose tools OVAT lists and calls. Both reach the agent loop in the same shape, so the loop cannot tell them apart.</desc>
 <defs><marker id="atoolsource" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
-<rect x="0" y="50" width="880" height="316" fill="#ffffff"/>
+<rect x="6" y="46" width="872" height="324" fill="#ffffff"/>
 <path d="M194 170 L232 170" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#atoolsource)"/>
 <path d="M352 158 L386 158 L386 110 L420 110" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#atoolsource)"/>
 <path d="M352 182 L386 182 L386 230 L420 230" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#atoolsource)"/>

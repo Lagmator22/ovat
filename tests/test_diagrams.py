@@ -105,3 +105,17 @@ def test_every_local_image_a_doc_names_exists(doc):
         if not (doc.parent / ref).exists():
             missing.append(ref)
     assert not missing, f"{doc.name} points at files that are not there: {missing}"
+
+
+@pytest.mark.parametrize("doc", list(_docs_with_images()), ids=lambda p: str(p.relative_to(ROOT)))
+def test_every_image_is_centred_the_same_way(doc):
+    """A bare <img> sits on the left on GitHub, next to centred ones, and a
+    <div align="center"> leaves no space under the image. So every image is in
+    its own <p align="center">. The README's header is the one exception."""
+    text = doc.read_text(encoding="utf-8")
+    if doc == ROOT / "README.md":
+        text = text.split("</div>", 1)[1]
+    outside = re.sub(r'^<p align="center">\n.*?^</p>$', "", text, flags=re.S | re.M)
+    assert "<img" not in outside, f"{doc.name}: put this image in a <p align=\"center\">"
+    widths = set(re.findall(r'<img src="[^"]+"([^>]*?) alt=', text))
+    assert widths <= {' width="860px"', ' width="420px"'}, f"{doc.name}: {widths}"

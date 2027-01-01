@@ -36,6 +36,7 @@ FILLS = {
     "fail": ("#fee2e2", "#991b1b", "#7f1d1d"),
     "agent": ("#f3e8ff", "#6b21a8", "#581c87"),     # another agent
 }
+MARGIN = 18
 KINDS = {"q": "file", "ok": "ok", "warn": "warn", "fail": "fail"}
 
 SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif"
@@ -175,13 +176,15 @@ def check_fit(spec: dict) -> None:
                 f"{spec['id']}: '{text}' is too wide for {n['id']} ({width:.0f} > {n['w'] - pad})"
             )
         ch = (15 if n.get("k") else 0) + tsz * 0.75 + (7 + len(subs) * 16 - 4 if subs else 0)
-        assert ch <= n["h"], (
+        assert ch + 14 <= n["h"], (
             f"{spec['id']}: card {n['id']} is too short for its lines ({ch:.1f} > {n['h']})"
         )
 
 
 def label_boxes(spec: dict) -> list[dict]:
-    """Where the words on the arrows go: {x, y, w, h, lines}, centred on (x, y)."""
+    """Where the words on the arrows go: {x, y, w, h, lines}, centred on (x, y).
+
+    `left` is set when the words start next to an arrow instead."""
     nodes_by_id = {n["id"]: n for n in spec.get("nodes") or []}
     out = []
     for e in spec.get("edges") or []:
@@ -197,7 +200,8 @@ def label_boxes(spec: dict) -> list[dict]:
             x, y = (a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2
             # On an arrow too short to be cut in two, the words go next to it.
             if a["x"] == b["x"] and abs(a["y"] - b["y"]) < h + 30:
-                x += w / 2 + 5
+                out.append({"x": x + 7 + w / 2, "y": y, "w": w, "h": h, "lines": lines, "left": x + 7})
+                continue
             elif a["y"] == b["y"] and abs(a["x"] - b["x"]) < w + 34:
                 y -= 13
         out.append({"x": x, "y": y, "w": w, "h": h, "lines": lines})
@@ -246,14 +250,18 @@ def build_svg(spec: dict) -> str:
     ys += [p["y"] for _, pts in routes for p in pts]
     ys += [v for b in labels for v in (b["y"] - b["h"] / 2, b["y"] + b["h"] / 2)]
     ys += [v for t in spec.get("texts") or [] for v in (t["y"] - 12, t["y"] + 4)]
-    top, bottom, w = min(ys) - 14, max(ys) + 14, spec["w"]
+    xs = [v for b in nodes + groups for v in (b["x"], b["x"] + b["w"])]
+    xs += [p["x"] for _, pts in routes for p in pts] + [t["x"] for t in spec.get("texts") or []]
+    # The same margin on all four sides, so a diagram is centred when its image is.
+    top, bottom = min(ys) - MARGIN, max(ys) + MARGIN
+    left, w = min(xs) - MARGIN, max(xs) - min(xs) + 2 * MARGIN
 
-    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {f(top)} {w} {f(bottom - top)}" '
-         f'width="{w}" height="{f(bottom - top)}" role="img" aria-labelledby="t{sid} d{sid}">',
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{f(left)} {f(top)} {f(w)} {f(bottom - top)}" '
+         f'width="{f(w)}" height="{f(bottom - top)}" role="img" aria-labelledby="t{sid} d{sid}">',
          f'<title id="t{sid}">{esc(spec["title"])}</title><desc id="d{sid}">{esc(spec["desc"])}</desc>',
          f'<defs><marker id="a{sid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '
          f'orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{LINE}"/></marker></defs>',
-         f'<rect x="0" y="{f(top)}" width="{w}" height="{f(bottom - top)}" fill="#ffffff"/>']
+         f'<rect x="{f(left)}" y="{f(top)}" width="{f(w)}" height="{f(bottom - top)}" fill="#ffffff"/>']
     for ln in spec.get("lines") or []:
         o.append(f'<path d="M{_num(ln["x1"])} {_num(ln["y1"])}L{_num(ln["x2"])} {_num(ln["y2"])}" stroke="#94a3b8" stroke-dasharray="4 4"/>')
     for g in groups:
@@ -275,7 +283,8 @@ def build_svg(spec: dict) -> str:
     for b in labels:
         o.append(f'<rect x="{f(b["x"] - b["w"] / 2)}" y="{f(b["y"] - b["h"] / 2)}" width="{f(b["w"])}" height="{f(b["h"])}" fill="#ffffff"/>')
         for i, line in enumerate(b["lines"]):
-            o.append(_text(b["x"], b["y"] - b["h"] / 2 + 13 + i * 14, line, 12, INK, 600, anchor="middle"))
+            o.append(_text(b.get("left", b["x"]), b["y"] - b["h"] / 2 + 13 + i * 14, line, 12, INK, 600,
+                           anchor="start" if "left" in b else "middle"))
     for n in nodes:
         o += _box(n)
     o.append("</svg>")
@@ -1081,33 +1090,33 @@ SPECS_README = [{'id': 'core-flow',
              'size': 13},
             {'id': 'd1',
              'x': 180,
-             'y': 72,
+             'y': 66,
              'w': 150,
-             'h': 72,
+             'h': 84,
              'k': 'door 1',
              'title': 'Host + size',
              'sub': ['our Host header,', 'a small body']},
             {'id': 'd2',
              'x': 350,
-             'y': 72,
+             'y': 66,
              'w': 150,
-             'h': 72,
+             'h': 84,
              'k': 'door 2',
              'title': 'Bearer token',
              'sub': ['always, even on', '127.0.0.1']},
             {'id': 'd3',
              'x': 520,
-             'y': 72,
+             'y': 66,
              'w': 150,
-             'h': 72,
+             'h': 84,
              'k': 'door 3',
              'title': 'Admission',
              'sub': ['queue, rate,', 'turns, hops']},
             {'id': 'd4',
              'x': 690,
-             'y': 72,
+             'y': 66,
              'w': 166,
-             'h': 72,
+             'h': 84,
              'k': 'door 4',
              'title': 'Its own agent',
              'sub': ['per caller and', 'conversation']},
