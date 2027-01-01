@@ -36,12 +36,16 @@ agent is offered to others. Type `/` to open the command menu.
 <img src="assets/screens/agent-tui/hero-agent-start.png" width="860px" alt="The OVAT agent TUI right after start on an Intel AI PC: the banner says OVAT v1.6.0, Qwen3.5-4B-int4-ov on GPU, native engine, 1 tool and 3 subagents. A warning says the folder is not trusted yet and names /trust. The slash menu is open, and the bar shows live CPU, GPU, NPU and RAM.">
 </div>
 
+The yellow lines say that this folder is not trusted yet. Loading a workflow
+can start the tools it lists, and a cloned repository should not get to do that
+on its own. So `ovat` loads the `workflow.yml` of a folder only after you trust
+the folder: run `/trust`, start with `ovat agent --trust`, or name the file
+yourself (`ovat agent workflow.yml`). `ovat init` trusts the folder it writes
+into. The list is in `~/.ovat/trusted.json`, never in the project.
+
 Behind the screen are three layers, and every tool call passes one wrapper:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/agent-tui-dark.svg">
-  <img src="assets/diagrams/agent-tui-light.svg" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
-</picture>
+<img src="assets/diagrams/agent-tui.svg" alt="You type in the terminal client. It sends a JSON-RPC request to OVAT's app server, which starts a turn on AgentSession. AgentSession runs the chosen engine on a worker thread; the engine asks the model on OVMS, and every tool call goes through one wrapper that reports events. The events travel back up the same layers and the client draws them.">
 
 `/help` lists every key and every command:
 
@@ -58,10 +62,7 @@ another OVAT workflow (here `researcher`), an agent reached over A2A (here
 `team_docs`), or a model behind an OpenAI-compatible API (`cloud`,
 `local_api`).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/subagents-dark.svg">
-  <img src="assets/diagrams/subagents-light.svg" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
-</picture>
+<img src="assets/diagrams/subagents.svg" alt="The main agent gets one tool, delegate(agent, task). A subagent is another OVAT workflow in this process, a model behind an OpenAI-compatible API, or an agent reached over A2A. Answers come back framed as information. Progress is reported as events and shown in the /agents table.">
 
 <div align="center">
 <img src="assets/screens/agent-tui/agent-subagent-answers.png" width="860px" alt="Two answers in the agent TUI. The team_docs subagent, reached over A2A, answers that OVAT targets a peak resident set of under 8 GB. The researcher subagent, a workflow, gives the same answer with its source file ovat-facts.md. The list under the prompt shows each subagent and its token count.">
@@ -104,6 +105,16 @@ on, and `r` refreshes.
 - `Esc Esc` on an empty prompt opens rewind. The left arrow picks an older
   message, `Esc` closes it.
 
+## Sessions and shortcuts
+
+- Conversations are saved. `ovat agent --continue` opens the last one, and
+  `--resume <id>` or `/resume` any other. `/branch` makes a copy to try
+  something in, and `/compact` summarizes a long one.
+- `!cmd` runs a shell command, `/todo` shows the task list, `/theme` changes the
+  look and `/mcp` lists the MCP servers.
+- Set `agent.project_context: true` and the project's `AGENTS.md` or `OVAT.md`
+  is added to the prompt.
+
 ## Long tasks
 
 A task on a real project reads many files, and the conversation fills up. OVAT
@@ -141,8 +152,11 @@ stopped, and a file that is too long for one reply is written in parts.
   search everything, put the files in a folder and run `ovat index`.
 - Over SSH a dragged file is on your own computer, not where OVAT runs. OVAT
   says so; copy it over first.
-- `/voice`, then `Ctrl+R`, dictates with a local Whisper. It uses the microphone
-  of the machine OVAT runs on, so over SSH there is none. Run OVAT on your own
+- `/voice`, then `Ctrl+R`, dictates with a local Whisper. It listens until you
+  press `Ctrl+R` again or 10 seconds pass without speech; `Esc` cancels. The
+  model comes from the workflow's `transcribe` tool or `OVAT_WHISPER_MODEL`; with
+  neither, OVAT takes the best Whisper it finds in `models` or `~/models`.
+- Voice uses the microphone of the machine OVAT runs on, so over SSH there is none. Run OVAT on your own
   computer and let it use the AI PC's model server instead:
   `ssh -L 8000:127.0.0.1:8000 <your AI PC>`.
 
@@ -155,10 +169,7 @@ exposed: a remote caller cannot make your agent hand its work on to a third
 one. The token is generated for the project and kept in your own folder, not
 in the project. The model server must already be running.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/a2a-flow-dark.svg">
-  <img src="assets/diagrams/a2a-flow-light.svg" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
-</picture>
+<img src="assets/diagrams/a2a-flow.svg" alt="A caller sends a message. The server checks the host, the body size and the bearer token, then admission limits, then gives each caller and conversation its own agent. A run takes the conversation lock and then the one-model gate, runs only the exposed tools, and the answer comes back as a task update.">
 
 <div align="center">
 <img src="assets/screens/agent-tui/hero-agent-serve-and-a2a-answer.png" width="860px" alt="After /serve the A2A server listens on 127.0.0.1 port 9100, the TUI asks it a question through the team_docs subagent and gets an answer, and the bar shows a2a serving.">
@@ -173,13 +184,13 @@ The same server can run on its own from a second terminal:
 ## Approvals
 
 Anything that leaves the agent, writes a file or runs a command asks first.
-The panel says what would happen and where the data would go. Every tool call
-takes the same path:
+The panel says what would happen and where the data would go. MCP servers over
+stdio, and MCP or A2A servers on localhost, are allowed by default; give them
+`permission: ask` to be asked. "Always allow" is kept in
+`~/.ovat/permissions.json`, one entry per project. Every tool call takes the
+same path:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/approval-flow-dark.svg">
-  <img src="assets/diagrams/approval-flow-light.svg" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
-</picture>
+<img src="assets/diagrams/approval-flow.svg" alt="The model asks for a tool. One wrapper, events.observed, checks the permission of that tool or subagent. Allow runs it. Ask opens an approval panel with once, session, always and deny when someone is there to answer, and counts as no when nobody is. Deny sends the model a plain sentence.">
 
 
 <div align="center">

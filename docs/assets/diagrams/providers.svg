@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 880 298" width="880" height="298" role="img" aria-labelledby="tproviders dproviders">
+<title id="tproviders">The provider interfaces</title><desc id="dproviders">Four interfaces with their backends. LLMProvider: OVMS over the OpenAI SDK, which does tool calling, or openvino_genai in-process, which does not. EmbeddingsProvider: a local TextEmbeddingPipeline or OVMS /v3/embeddings. RetrieverProvider: sqlite-vec on disk or numpy in memory. VLMProvider: openvino_genai VLMPipeline.</desc>
+<defs><marker id="aproviders" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
+<rect x="0" y="50" width="880" height="298" fill="#ffffff"/>
+<rect x="24" y="64" width="200" height="270" rx="7" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
+<rect x="32" y="68" width="80.6" height="17" fill="#ffffff"/>
+<text x="36" y="81" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">LLMProvider</text>
+<rect x="236" y="64" width="200" height="270" rx="7" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
+<rect x="244" y="68" width="126.8" height="17" fill="#ffffff"/>
+<text x="248" y="81" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">EmbeddingsProvider</text>
+<rect x="448" y="64" width="200" height="270" rx="7" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
+<rect x="456" y="68" width="120.2" height="17" fill="#ffffff"/>
+<text x="460" y="81" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">RetrieverProvider</text>
+<rect x="660" y="64" width="200" height="270" rx="7" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
+<rect x="668" y="68" width="80.6" height="17" fill="#ffffff"/>
+<text x="672" y="81" text-anchor="start" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#1d4ed8">VLMProvider</text>
+<rect x="36" y="92" width="176" height="104" rx="5" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.3"/>
+<text x="124" y="131.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">OVMS</text>
+<text x="124" y="150.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">OpenAI SDK to /v3</text>
+<text x="124" y="166.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">does tool calling</text>
+<rect x="36" y="212" width="176" height="104" rx="5" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.3"/>
+<text x="124" y="251.38" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" fill="#1e3a8a">openvino_genai</text>
+<text x="124" y="270.38" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">in-process</text>
+<text x="124" y="286.38" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">no tool calling</text>
+<rect x="248" y="92" width="176" height="104" rx="5" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.3"/>
+<text x="336" y="131.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">Local</text>
+<text x="336" y="150.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">TextEmbeddingPipeline</text>
+<text x="336" y="166.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">on this machine</text>
+<rect x="248" y="212" width="176" height="104" rx="5" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.3"/>
+<text x="336" y="259.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">OVMS</text>
+<text x="336" y="278.75" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="400" fill="#1f2937">/v3/embeddings</text>
+<rect x="460" y="92" width="176" height="104" rx="5" fill="#fef9c3" stroke="#854d0e" stroke-width="1.3"/>
+<text x="548" y="139.38" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" fill="#713f12">sqlite-vec</text>
+<text x="548" y="158.38" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">saved to disk</text>
+<rect x="460" y="212" width="176" height="104" rx="5" fill="#fef9c3" stroke="#854d0e" stroke-width="1.3"/>
+<text x="548" y="251.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#713f12">In memory</text>
+<text x="548" y="270.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">numpy,</text>
+<text x="548" y="286.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">nothing on disk</text>
+<rect x="672" y="92" width="176" height="104" rx="5" fill="#dbeafe" stroke="#1e3a8a" stroke-width="1.3"/>
+<text x="760" y="139.38" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" fill="#1e3a8a">openvino_genai</text>
+<text x="760" y="158.38" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">VLMPipeline</text>
+</svg>

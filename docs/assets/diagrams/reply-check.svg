@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 58 880 348" width="880" height="348" role="img" aria-labelledby="treplycheck dreplycheck">
+<title id="treplycheck">A reply with no tool calls</title><desc id="dreplycheck">If tool markup is still in the text and finish_reason is length, the reply was cut at max_tokens and the markup is a truncated fragment. Markup without length is undecoded_tool_call: the server did not decode it. No markup and nothing after the reasoning is empty_answer. Otherwise it is a real answer.</desc>
+<defs><marker id="areplycheck" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#374151"/></marker></defs>
+<rect x="0" y="58" width="880" height="348" fill="#ffffff"/>
+<path d="M174 116 L200 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<path d="M390 116 L440 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<path d="M640 116 L680 116" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<path d="M540 152 L540 178 L770 178 L770 200" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<path d="M295 152 L295 200" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<path d="M295 272 L295 320" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<path d="M390 236 L440 236" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#areplycheck)"/>
+<rect x="400.65" y="94" width="28.7" height="18" fill="#ffffff"/>
+<text x="415" y="107" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">yes</text>
+<rect x="645.65" y="94" width="28.7" height="18" fill="#ffffff"/>
+<text x="660" y="107" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">yes</text>
+<rect x="599.1" y="169" width="21.8" height="18" fill="#ffffff"/>
+<text x="610" y="182" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
+<rect x="284.1" y="167" width="21.8" height="18" fill="#ffffff"/>
+<text x="295" y="180" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
+<rect x="284.1" y="287" width="21.8" height="18" fill="#ffffff"/>
+<text x="295" y="300" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">no</text>
+<rect x="400.65" y="214" width="28.7" height="18" fill="#ffffff"/>
+<text x="415" y="227" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="600" fill="#1f2937">yes</text>
+<rect x="24" y="96" width="150" height="40" rx="20" fill="#ffffff" stroke="#374151" stroke-width="1.3"/>
+<text x="99" y="120.69" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="700" fill="#1f2937">no tool_calls</text>
+<rect x="200" y="80" width="190" height="72" rx="5" fill="#fef9c3" stroke="#854d0e" stroke-width="1.3"/>
+<text x="295" y="103.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#713f12">Markup left?</text>
+<text x="295" y="122.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">tool markup still</text>
+<text x="295" y="138.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">in the text</text>
+<rect x="440" y="80" width="200" height="72" rx="5" fill="#fef9c3" stroke="#854d0e" stroke-width="1.3"/>
+<text x="540" y="111.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#713f12">Cut at length?</text>
+<text x="540" y="130.75" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="400" fill="#1f2937">finish_reason</text>
+<rect x="680" y="72" width="180" height="88" rx="5" fill="#fee2e2" stroke="#991b1b" stroke-width="1.3"/>
+<text x="770" y="103.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#7f1d1d">Truncated</text>
+<text x="770" y="122.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">cut at max_tokens,</text>
+<text x="770" y="138.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">markup is a fragment</text>
+<rect x="680" y="200" width="180" height="84" rx="5" fill="#fee2e2" stroke="#991b1b" stroke-width="1.3"/>
+<text x="770" y="228.81" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" font-weight="700" fill="#7f1d1d">undecoded_tool_call</text>
+<text x="770" y="247.81" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">the server did not</text>
+<text x="770" y="263.81" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">decode the markup</text>
+<rect x="200" y="200" width="190" height="72" rx="5" fill="#fef9c3" stroke="#854d0e" stroke-width="1.3"/>
+<text x="295" y="223.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#713f12">Answer left?</text>
+<text x="295" y="242.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">anything after</text>
+<text x="295" y="258.75" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">the reasoning?</text>
+<rect x="440" y="204" width="200" height="64" rx="5" fill="#dcfce7" stroke="#166534" stroke-width="1.3"/>
+<text x="540" y="241.25" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="14" font-weight="700" fill="#14532d">A real answer</text>
+<rect x="200" y="320" width="190" height="72" rx="5" fill="#fee2e2" stroke="#991b1b" stroke-width="1.3"/>
+<text x="295" y="343.38" text-anchor="middle" font-family="Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="700" fill="#7f1d1d">empty_answer</text>
+<text x="295" y="362.38" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">the parser swallowed</text>
+<text x="295" y="378.38" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="400" fill="#1f2937">the reply</text>
+</svg>

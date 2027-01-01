@@ -1,9 +1,10 @@
-"""The animated diagrams and the images the docs point at.
+"""The diagrams and charts, and the images the docs point at.
 
-All 21 animated SVG diagram pairs under docs/assets/diagrams/ are written by
-scripts/gen_agent_diagrams.py from one spec each. If someone edits an SVG by
-hand, or edits the spec and forgets to run the script, the committed file no
-longer says what the spec says; this test fails then.
+Every flowchart under docs/assets/diagrams/ is written by
+scripts/gen_agent_diagrams.py from one spec, and the charts by
+scripts/gen_charts.py. If someone edits an SVG by hand, or edits the spec and
+forgets to run the script, the committed file no longer says what the spec
+says; this test fails then.
 """
 import importlib.util
 import re
@@ -12,17 +13,37 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("gen_agent_diagrams", ROOT / "scripts" / "gen_agent_diagrams.py")
-gen = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gen)
+DIAGRAM_DIR = ROOT / "docs" / "assets" / "diagrams"
+
+
+def _script(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+gen = _script("gen_agent_diagrams")
+charts = _script("gen_charts")
 
 
 @pytest.mark.parametrize("diagram", gen.DIAGRAMS, ids=lambda d: d["id"])
-@pytest.mark.parametrize("theme", ["light", "dark"])
-def test_the_committed_svg_is_what_the_script_writes(diagram, theme):
-    path = ROOT / "docs" / "assets" / "diagrams" / f"{diagram['id']}-{theme}.svg"
-    assert path.read_text(encoding="utf-8") == gen.build_svg(diagram, theme), (
+def test_the_committed_svg_is_what_the_script_writes(diagram):
+    path = DIAGRAM_DIR / f"{diagram['id']}.svg"
+    assert path.read_text(encoding="utf-8") == gen.build_svg(diagram), (
         f"{path.name} is stale: run python scripts/gen_agent_diagrams.py")
+
+
+@pytest.mark.parametrize("name", charts.CHARTS)
+def test_the_committed_chart_is_what_the_script_writes(name):
+    path = DIAGRAM_DIR / f"{name}.svg"
+    assert path.read_text(encoding="utf-8") == charts.CHARTS[name](), (
+        f"{path.name} is stale: run python scripts/gen_charts.py")
+
+
+def test_no_diagram_is_left_without_a_script():
+    written = {d["id"] for d in gen.DIAGRAMS} | set(charts.CHARTS)
+    assert {p.stem for p in DIAGRAM_DIR.glob("*.svg")} == written
 
 
 @pytest.mark.parametrize("diagram", gen.DIAGRAMS, ids=lambda d: d["id"])
@@ -57,28 +78,15 @@ def test_a_line_too_wide_for_its_card_is_refused():
         gen.check_fit(bad)
 
 
-# The pill behind an edge label is the one rect with this corner. The words sit
-# 7 px inside its left and right edges and 4 px inside its top and bottom.
-_PILL = re.compile(r'<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" rx="9"')
-
-
 @pytest.mark.parametrize("diagram", gen.DIAGRAMS, ids=lambda d: d["id"])
-def test_no_card_covers_the_text_of_an_edge_label(diagram):
-    """Cards are drawn over the labels, so an overlap cuts the words off."""
-    for x, y, w, h in (map(float, m) for m in _PILL.findall(gen.build_svg(diagram, "light"))):
-        x, y, w, h = x + 7, y + 4, w - 14, h - 8
+def test_no_box_covers_the_words_on_an_arrow(diagram):
+    """Boxes are drawn over the labels, so an overlap cuts the words off."""
+    for b in gen.label_boxes(diagram):
+        w, h = b["w"] - 8, b["h"] - 6          # the words, without their margin
         for n in diagram.get("nodes") or []:
-            over_x = min(x + w, n["x"] + n["w"]) - max(x, n["x"])
-            over_y = min(y + h, n["y"] + n["h"]) - max(y, n["y"])
-            assert over_x < 1 or over_y < 1, (diagram["id"], n["id"], (x, y, w, h))
-
-
-def test_the_progress_strip_is_hidden_when_motion_is_reduced():
-    """The summary line is drawn in its place then, and ran through it."""
-    svg = gen.build_svg(gen.DIAGRAMS[0], "light")
-    reduced = svg.split("prefers-reduced-motion", 1)[1].split("</style>", 1)[0]
-    assert ".tb{opacity:0!important}" in reduced
-    assert svg.count('<rect class="tb"') == len(gen.DIAGRAMS[0]["steps"])
+            over_x = min(b["x"] + w / 2, n["x"] + n["w"]) - max(b["x"] - w / 2, n["x"])
+            over_y = min(b["y"] + h / 2, n["y"] + n["h"]) - max(b["y"] - h / 2, n["y"])
+            assert over_x < 1 or over_y < 1, (diagram["id"], n["id"], b)
 
 
 def _docs_with_images():
