@@ -259,15 +259,22 @@ as always `"stop"`.
   `docs/workflow_yaml_reference.md` from the schema. Never hand-edit the
   generated file; a test fails when it is stale.
 - `docs/ARCHITECTURE.md` (layers 1-9, the design record the mentors asked
-  for), `docs/BLOG.md`, `examples/` (minimal, rag, react, audio-multimodal,
-  document-qa, document-qa-npu, plano).
-- `docs/assets/diagrams/`: 21 animated Nocturne SVG diagrams, each as `-light`
-  and `-dark` picked with `<picture>`. All 21 come from
-  `scripts/gen_agent_diagrams.py` (nine for README and examples, twelve for
-  `docs/ARCHITECTURE.md`): change the spec there and run it (`--site-out DIR`
-  also writes the interactive version that the docs site uses). Do not
-  hand-edit the SVGs; `tests/test_diagrams.py` checks every one against the
-  generator.
+  for), `docs/BLOG.md` (the walkthrough), `docs/GSOC_2026.md` (the story, the
+  measurements and the agent failure modes; the Medium post is the same text),
+  `examples/` (minimal, rag, react, audio-multimodal, document-qa,
+  document-qa-npu, plano, agent, coding).
+- `docs/assets/diagrams/`: 21 plain flowcharts from
+  `scripts/gen_agent_diagrams.py` and two charts from `scripts/gen_charts.py`.
+  One white SVG each. The style is the owner's choice (2027-01-01): a
+  hand-drawn engineering flowchart with dark outlines, flat fills that mean
+  something and straight arrows; no gradients, animation or dark variant.
+  Change the spec and run the script; never hand-edit an SVG,
+  `tests/test_diagrams.py` compares them. `--site-out DIR` writes the
+  interactive version that the docs site uses.
+- `evals/ovms-2026-10/`: the questions, answers and grading behind the OVMS
+  2026.2.1 against 2026.4.1 numbers. `analyse.py` recomputes every one of them
+  (stdlib only) and `tests/test_evals.py` pins them. The text of D3 and N2 is
+  withheld on purpose (private local notes); never add it.
 - The documentation site lives in its OWN repo, Lagmator22/ovat-navigate
   (local folder ~/ovat_navigate, GitHub Pages:
   https://lagmator22.github.io/ovat-navigate/). Never add its files here;

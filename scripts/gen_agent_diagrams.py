@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Draw OVAT's animated Nocturne SVG diagrams for README, docs, and site.
+"""Draw the diagrams for the README, the docs and the docs site.
 
-One spec per diagram makes three artifacts, so they cannot drift apart:
-  docs/assets/diagrams/<name>-light.svg and -dark.svg   animated, for GitHub
-  a <figure data-seq> block for the docs site (ovat-navigate)
+One spec per diagram makes two artifacts, so they cannot drift apart:
+  docs/assets/diagrams/<name>.svg   a plain flowchart, for GitHub
+  a <figure data-seq> block         the step by step version, for ovat-navigate
+
+The style is the one of a hand-drawn engineering flowchart: white background,
+dark outlines, flat fills that mean something, straight arrows. No gradients,
+no animation, no decoration.
 
 Usage:
-    python scripts/gen_agent_diagrams.py                 # write all 42 SVGs
-    python scripts/gen_agent_diagrams.py --site-out F    # also write site HTML
+    python scripts/gen_agent_diagrams.py                 # write the SVGs
+    python scripts/gen_agent_diagrams.py --site-out DIR  # also write site HTML
 
 Every fact in a diagram is verified against the code or AGENTS.md. If a name
 stops being accurate, update its spec here and run this script again.
@@ -21,25 +25,21 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "docs" / "assets" / "diagrams"
 
-THEMES = {
-    "dark": {
-        "bg": "#161826", "bg2": "#1f2236", "frame": "#292b31", "dot": "#262836",
-        "surface": "#232532", "border": "#3f424d", "edge": "#75798c",
-        "text": "#e9e9ed", "sub": "#b2b6ca", "muted": "#9397ab",
-        "accent": "#9184d9", "accentText": "#d2cefd", "trail": "#5d5294",
-        "tint": "#2b2741", "group": "#1b1d2b",
-    },
-    "light": {
-        "bg": "#f3f5fe", "bg2": "#f9faff", "frame": "#cfd3e5", "dot": "#dde0ee",
-        "surface": "#f9faff", "border": "#b2b6ca", "edge": "#75798c",
-        "text": "#292b31", "sub": "#595d6c", "muted": "#75798c",
-        "accent": "#796cbf", "accentText": "#5d5294", "trail": "#b5abfc",
-        "tint": "#e7e5fe", "group": "#e9ecf8",
-    },
+INK, GREY, LINE = "#1f2937", "#4b5563", "#374151"
+# (fill, outline, title color). The fill says what a box is.
+FILLS = {
+    "plain": ("#ffffff", LINE, INK),
+    "file": ("#fef9c3", "#854d0e", "#713f12"),      # a file, or a question
+    "model": ("#dbeafe", "#1e3a8a", "#1e3a8a"),     # a model or its server
+    "ok": ("#dcfce7", "#166534", "#14532d"),        # a tool that runs, a good end
+    "warn": ("#ffedd5", "#9a3412", "#7c2d12"),
+    "fail": ("#fee2e2", "#991b1b", "#7f1d1d"),
+    "agent": ("#f3e8ff", "#6b21a8", "#581c87"),     # another agent
 }
+KINDS = {"q": "file", "ok": "ok", "warn": "warn", "fail": "fail"}
 
-SANS = "Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif"
-MONO = "ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace"
+SANS = "'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif"
+MONO = "Menlo, Consolas, 'Liberation Mono', monospace"
 
 
 def esc(text: object) -> str:
@@ -93,6 +93,14 @@ def route(edge: dict, nodes_by_id: dict[str, dict]) -> list[dict]:
     dst = nodes_by_id[edge["to"]]
     p_start = port(src, edge.get("fs") or "r", edge.get("ft"))
     q_end = port(dst, edge.get("ts") or "l", edge.get("tt"))
+    if p_start["d"] == q_end["d"] == "h" and abs(p_start["y"] - q_end["y"]) < 12:
+        # Nearly level: draw one straight arrow instead of one with a kink.
+        low = max(src["y"], dst["y"]) + 8
+        high = min(src["y"] + src["h"], dst["y"] + dst["h"]) - 8
+        if low <= p_start["y"] <= high:
+            q_end["y"] = p_start["y"]
+        elif low <= q_end["y"] <= high:
+            p_start["y"] = q_end["y"]
     pts = [p_start]
     for v in edge.get("via") or []:
         pts.append({"x": v[0], "y": v[1]})
@@ -172,319 +180,106 @@ def check_fit(spec: dict) -> None:
         )
 
 
-def build_svg(spec: dict, theme: str) -> str:
-    """Render one animated Nocturne SVG for the given theme ('dark' or 'light')."""
-    check_fit(spec)
-    c = THEMES[theme]
-    w, h = spec["w"], spec["h"]
-    sid = re.sub(r"[^a-z0-9]", "", spec["id"], flags=re.I)
+def label_boxes(spec: dict) -> list[dict]:
+    """Where the words on the arrows go: {x, y, w, h, lines}, centred on (x, y)."""
     nodes_by_id = {n["id"]: n for n in spec.get("nodes") or []}
-    edges_by_id = {e["id"]: e for e in spec.get("edges") or []}
-    steps = spec.get("steps") or []
-    fade, tr = 0.3, 0.75
-    hold = spec["hold"] if spec.get("hold") is not None else 1.6
-
-    t = 0.0
-    step_starts: list[float] = []
-    for s in steps:
-        step_starts.append(t)
-        t += s.get("d") or 3
-    total = t + hold
-
-    def pct(x: float) -> str:
-        clamped = max(0.0, min(total, x))
-        return f"{clamped / total * 100:.3f}%"
-
-    css: list[str] = []
-    kf = 0
-
-    def anim(cls: str, frames: str) -> None:
-        nonlocal kf
-        nm = f"k{kf}"
-        kf += 1
-        css.append(f"@keyframes {nm}{{{frames}}}.{cls}{{animation:{nm} {f(total)}s linear infinite}}")
-
-    def op_frames(wins: list[tuple[float, float]]) -> str:
-        out = ["0%{opacity:0}"]
-        for a, b in wins:
-            out.extend([
-                f"{pct(a)}{{opacity:0}}",
-                f"{pct(a + fade)}{{opacity:1}}",
-                f"{pct(b - fade)}{{opacity:1}}",
-                f"{pct(b)}{{opacity:0}}",
-            ])
-        out.append("100%{opacity:0}")
-        return "".join(out)
-
-    act: dict[str, list[tuple[float, float]]] = {}
-    first: dict[str, float] = {}
-    edge_occ: list[tuple[str, float]] = []
-    for i, s in enumerate(steps):
-        s_start = step_starts[i]
-        end = total - fade if i == len(steps) - 1 else s_start + (s.get("d") or 3)
-        st = s_start + (tr * 0.8 if s.get("e") else 0.0)
-        for nid in s.get("n") or []:
-            act.setdefault(nid, []).append((st, end))
-            if nid not in first:
-                first[nid] = st
-        for eid in s.get("e") or []:
-            edge_occ.append((eid, s_start))
-
-    o: list[str] = []
-    o.append(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" '
-        f'width="{w}" height="{h}" role="img" aria-labelledby="t{sid} d{sid}">'
-    )
-    o.append(f'<title id="t{sid}">{esc(spec["title"])}</title><desc id="d{sid}">{esc(spec["desc"])}</desc>')
-    o.append(
-        "<defs>"
-        f'<radialGradient id="bg{sid}" cx="0.12" cy="0" r="1.1">'
-        f'<stop offset="0" stop-color="{c["bg2"]}"/><stop offset="0.7" stop-color="{c["bg"]}"/></radialGradient>'
-        f'<linearGradient id="rule{sid}" x1="0" x2="1">'
-        f'<stop offset="0" stop-color="{c["border"]}" stop-opacity="0"/>'
-        f'<stop offset="0.08" stop-color="{c["border"]}"/>'
-        f'<stop offset="0.92" stop-color="{c["border"]}"/>'
-        f'<stop offset="1" stop-color="{c["border"]}" stop-opacity="0"/></linearGradient>'
-        f'<pattern id="dp{sid}" width="16" height="16" patternUnits="userSpaceOnUse">'
-        f'<circle cx="1" cy="1" r="0.9" fill="{c["dot"]}"/></pattern>'
-        f'<marker id="ah{sid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-        f'<path d="M1 1.5L8.5 5L1 8.5" fill="none" stroke="{c["edge"]}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>'
-        "</defs>"
-    )
-    o.append(f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="8" fill="url(#bg{sid})" stroke="{c["frame"]}"/>')
-    o.append(f'<rect x="12" y="48" width="{w - 24}" height="{h - 108}" fill="url(#dp{sid})"/>')
-    o.append(f'<text x="28" y="34" style="font:500 11px {MONO};letter-spacing:.14em" fill="{c["accent"]}">OVAT</text>')
-    o.append(f'<text x="72" y="34" style="font:500 11px {MONO};letter-spacing:.14em" fill="{c["sub"]}">{esc(spec["kicker"].upper())}</text>')
-    if spec.get("cmd"):
-        o.append(f'<text x="{w - 28}" y="34" text-anchor="end" style="font:400 11.5px {MONO}" fill="{c["muted"]}">{esc(spec["cmd"])}</text>')
-
-    for g in spec.get("groups") or []:
-        o.append(
-            f'<rect x="{_num(g["x"])}" y="{_num(g["y"])}" width="{_num(g["w"])}" height="{_num(g["h"])}" '
-            f'rx="8" fill="{c["group"]}" stroke="{c["border"]}" stroke-width="0.8" stroke-dasharray="1 3"/>'
-        )
-        if g.get("label"):
-            o.append(
-                f'<text x="{_num(g["x"] + 12)}" y="{_num(g["y"] + 18)}" '
-                f'style="font:500 10.5px {MONO};letter-spacing:.12em" fill="{c["muted"]}">{esc(g["label"].upper())}</text>'
-            )
-        if g.get("text"):
-            sub_span = (
-                f'<tspan dx="12" style="font-weight:400;font-size:12.5px" fill="{c["sub"]}">{esc(g["sub"])}</tspan>'
-                if g.get("sub") else ""
-            )
-            o.append(
-                f'<text x="{_num(g["x"] + 16)}" y="{_num(g["y"] + g["h"] / 2 + 5)}" '
-                f'style="font:500 13.5px {SANS}" fill="{c["text"]}">{esc(g["text"])}{sub_span}</text>'
-            )
-
-    for ln in spec.get("lines") or []:
-        dash = ln.get("dash") or "2 5"
-        o.append(f'<path d="M{_num(ln["x1"])} {_num(ln["y1"])} L{_num(ln["x2"])} {_num(ln["y2"])}" stroke="{c["border"]}" stroke-width="1" stroke-dasharray="{dash}" fill="none"/>')
-
-    for x in spec.get("texts") or []:
-        st = (
-            f'font:400 {x.get("size") or 11.5}px {MONO}'
-            if x.get("mono")
-            else f'font:{x.get("weight") or 400} {x.get("size") or 12.5}px {SANS}'
-        )
-        ls = f';letter-spacing:{x["ls"]}' if x.get("ls") else ""
-        anc = f' text-anchor="{x["anchor"]}"' if x.get("anchor") else ""
-        o.append(f'<text x="{_num(x["x"])}" y="{_num(x["y"])}"{anc} style="{st}{ls}" fill="{c[x.get("color") or "sub"]}">{esc(x["s"])}</text>')
-
-    routed: dict[str, list[dict]] = {}
-    for e in spec.get("edges") or []:
-        pts = route(e, nodes_by_id)
-        routed[e["id"]] = pts
-        d = path_d(pts, e.get("r"))
-        dash_attr = ' stroke-dasharray="3 4"' if e.get("dashed") else ""
-        arrow_attr = "" if e.get("noArrow") else f' marker-end="url(#ah{sid})"'
-        o.append(f'<path d="{d}" fill="none" stroke="{c["edge"]}" stroke-width="1.3"{dash_attr}{arrow_attr}/>')
-
-    for i, (eid, occ_s) in enumerate(edge_occ):
-        pts = routed.get(eid)
-        if not pts:
-            continue
-        d = path_d(pts, edges_by_id[eid].get("r"))
-        length = plen(pts) + 4
-        seg = min(46.0, length * 0.6)
-        tc, cc = f"tr{i}", f"cm{i}"
-        o.append(
-            f'<path class="tr {tc}" d="{d}" fill="none" stroke="{c["trail"]}" '
-            f'stroke-width="1.8" stroke-dasharray="{f(length)} {f(length)}" stroke-dashoffset="{f(length)}"/>'
-        )
-        anim(
-            tc,
-            f"0%{{stroke-dashoffset:{f(length)};opacity:1}}"
-            f"{pct(occ_s)}{{stroke-dashoffset:{f(length)};opacity:1}}"
-            f"{pct(occ_s + tr)}{{stroke-dashoffset:0}}"
-            f"{pct(total - fade)}{{stroke-dashoffset:0;opacity:1}}"
-            f"100%{{stroke-dashoffset:0;opacity:0}}",
-        )
-        o.append(
-            f'<path class="cmt {cc}" d="{d}" fill="none" stroke="{c["accent"]}" '
-            f'stroke-width="2.6" stroke-linecap="round" stroke-dasharray="{f(seg)} {f(length + seg + 20)}" stroke-dashoffset="{f(seg)}" opacity="0"/>'
-        )
-        anim(
-            cc,
-            f"0%{{stroke-dashoffset:{f(seg)};opacity:0}}"
-            f"{pct(occ_s)}{{stroke-dashoffset:{f(seg)};opacity:0}}"
-            f"{pct(occ_s + 0.02)}{{opacity:1}}"
-            f"{pct(occ_s + tr)}{{stroke-dashoffset:{f(-length)};opacity:1}}"
-            f"{pct(occ_s + tr + 0.05)}{{stroke-dashoffset:{f(-length)};opacity:0}}"
-            f"100%{{stroke-dashoffset:{f(-length)};opacity:0}}",
-        )
-
+    out = []
     for e in spec.get("edges") or []:
         if not e.get("label"):
             continue
-        pts = routed[e["id"]]
-        if e.get("lx") is not None:
-            lx, ly = e["lx"], e["ly"]
-        else:
-            bi, bl = 1, 0.0
-            for i in range(1, len(pts)):
-                seg_len = math.hypot(pts[i]["x"] - pts[i - 1]["x"], pts[i]["y"] - pts[i - 1]["y"])
-                if seg_len > bl:
-                    bl = seg_len
-                    bi = i
-            lx = (pts[bi]["x"] + pts[bi - 1]["x"]) / 2
-            ly = (pts[bi]["y"] + pts[bi - 1]["y"]) / 2
         lines = e["label"] if isinstance(e["label"], list) else [e["label"]]
-        wd = max(len(line) for line in lines) * 6.7 + 14
-        ht = len(lines) * 14 + 8
-        o.append(
-            f'<rect x="{f(lx - wd / 2)}" y="{f(ly - ht / 2)}" width="{f(wd)}" height="{_num(ht)}" '
-            f'rx="{_num(min(ht / 2, 9))}" fill="{c["bg"]}" stroke="{c["border"]}" stroke-width="0.8"/>'
-        )
-        for i, line in enumerate(lines):
-            o.append(
-                f'<text x="{f(lx)}" y="{f(ly - ht / 2 + 4 + 11 + i * 14)}" '
-                f'text-anchor="middle" style="font:400 11px {MONO}" fill="{c["sub"]}">{esc(line)}</text>'
-            )
+        w, h = max(map(len, lines)) * 6.9 + 8, len(lines) * 14 + 4
+        if e.get("lx") is not None:
+            x, y = e["lx"], e["ly"]
+        else:
+            pts = route(e, nodes_by_id)
+            a, b = max(zip(pts, pts[1:]), key=lambda s: math.hypot(s[1]["x"] - s[0]["x"], s[1]["y"] - s[0]["y"]))
+            x, y = (a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2
+            # On an arrow too short to be cut in two, the words go next to it.
+            if a["x"] == b["x"] and abs(a["y"] - b["y"]) < h + 30:
+                x += w / 2 + 5
+            elif a["y"] == b["y"] and abs(a["x"] - b["x"]) < w + 34:
+                y -= 13
+        out.append({"x": x, "y": y, "w": w, "h": h, "lines": lines})
+    return out
 
-    gly = {"q": "?", "ok": "\u2713", "fail": "\u2715", "warn": "!"}
-    for n in spec.get("nodes") or []:
-        rx = n["h"] / 2 if n.get("pill") else 6
-        kind = n.get("kind")
-        dash = kind in ("fail", "warn") or n.get("optional")
-        clean_nid = re.sub(r"[^a-z0-9]", "", n["id"], flags=re.I)
-        vc, ac = f"v{clean_nid}", f"a{clean_nid}"
-        o.append("<g>")
-        fill_col = c["group"] if kind == "q" else c["surface"]
-        dash_attr = ' stroke-dasharray="4 3"' if dash else ""
-        o.append(
-            f'<rect x="{_num(n["x"])}" y="{_num(n["y"])}" width="{_num(n["w"])}" height="{_num(n["h"])}" '
-            f'rx="{_num(rx)}" fill="{fill_col}" stroke="{c["border"]}" stroke-width="1"{dash_attr}/>'
-        )
-        if n["id"] in act:
-            o.append(
-                f'<rect class="v {vc}" x="{_num(n["x"])}" y="{_num(n["y"])}" width="{_num(n["w"])}" height="{_num(n["h"])}" '
-                f'rx="{_num(rx)}" fill="{c["tint"]}" stroke="{c["trail"]}" stroke-width="1.2" opacity="0"/>'
-            )
-            anim(
-                vc,
-                f"0%{{opacity:0}}{pct(first[n['id']])}{{opacity:0}}"
-                f"{pct(first[n['id']] + fade)}{{opacity:1}}"
-                f"{pct(total - fade)}{{opacity:1}}100%{{opacity:0}}",
-            )
-            corner = (
-                ""
-                if n.get("pill")
-                else (
-                    f'<path d="M{_num(n["x"])} {_num(n["y"] + 14)} V{_num(n["y"] + 6)} '
-                    f'Q{_num(n["x"])} {_num(n["y"])} {_num(n["x"] + 6)} {_num(n["y"])} H{_num(n["x"] + 16)}" '
-                    f'fill="none" stroke="{c["accent"]}" stroke-width="3.5" stroke-linecap="square"/>'
-                )
-            )
-            o.append(
-                f'<g class="{ac}" opacity="0">'
-                f'<rect x="{_num(n["x"])}" y="{_num(n["y"])}" width="{_num(n["w"])}" height="{_num(n["h"])}" '
-                f'rx="{_num(rx)}" fill="none" stroke="{c["accent"]}" stroke-width="1.8"/>{corner}</g>'
-            )
-            anim(ac, op_frames(act[n["id"]]))
 
-        subs = n.get("sub") if n.get("sub") else []
-        if not isinstance(subs, list):
-            subs = [subs]
-        k = n.get("k")
-        mono = n.get("mono")
-        center = n.get("center") or n.get("pill")
-        tsz = n.get("size") or (13 if mono else 14)
-        ch = (15 if k else 0) + tsz * 0.75 + (7 + len(subs) * 16 - 4 if subs else 0)
-        y0 = n["y"] + (n["h"] - ch) / 2
-        tx = n["x"] + n["w"] / 2 if center else n["x"] + 14
-        anc = ' text-anchor="middle"' if center else ""
-        if k:
-            o.append(
-                f'<text x="{_num(tx)}" y="{f(y0 + 8)}"{anc} '
-                f'style="font:500 10px {MONO};letter-spacing:.12em" fill="{c["muted"]}">{esc(k.upper())}</text>'
-            )
-        tb = y0 + (15 if k else 0) + tsz * 0.75
-        tl = n["title"] if isinstance(n["title"], list) else [n["title"]]
-        title_font = f"500 {_num(tsz)}px {MONO}" if mono else f"500 {_num(tsz)}px {SANS}"
-        title_ls = "0" if mono else "-.01em"
-        title_fill = c["accentText"] if kind == "ok" else c["text"]
-        o.append(
-            f'<text x="{_num(tx)}" y="{f(tb)}"{anc} '
-            f'style="font:{title_font};letter-spacing:{title_ls}" fill="{title_fill}">{esc(tl[0])}</text>'
-        )
-        for i, s in enumerate(subs):
-            is_code = isinstance(s, dict)
-            str_s = s["c"] if is_code else s
-            sub_font = f"11.5px {MONO}" if is_code else f"12.5px {SANS}"
-            sub_fill = c["accentText"] if is_code else c["sub"]
-            o.append(
-                f'<text x="{_num(tx)}" y="{f(tb + 7 + 12 + i * 16)}"{anc} '
-                f'style="font:400 {sub_font}" fill="{sub_fill}">{esc(str_s)}</text>'
-            )
-        if kind in gly and not n.get("pill"):
-            gx, gy = n["x"] + n["w"] - 16, n["y"] + 16
-            circle_stroke = c["accent"] if kind == "ok" else c["muted"]
-            o.append(f'<circle cx="{_num(gx)}" cy="{_num(gy)}" r="8" fill="none" stroke="{circle_stroke}" stroke-width="1"/>')
-            if kind == "ok":
-                o.append(
-                    f'<path d="M{_num(gx - 3.5)} {_num(gy)} L{_num(gx - 1)} {_num(gy + 2.6)} L{_num(gx + 3.6)} {_num(gy - 2.6)}" '
-                    f'fill="none" stroke="{c["accent"]}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-                )
-            elif kind == "fail":
-                o.append(
-                    f'<path d="M{_num(gx - 2.8)} {_num(gy - 2.8)} L{_num(gx + 2.8)} {_num(gy + 2.8)} '
-                    f'M{_num(gx + 2.8)} {_num(gy - 2.8)} L{_num(gx - 2.8)} {_num(gy + 2.8)}" '
-                    f'fill="none" stroke="{c["sub"]}" stroke-width="1.4" stroke-linecap="round"/>'
-                )
-            else:
-                o.append(
-                    f'<text x="{_num(gx)}" y="{_num(gy + 3.8)}" text-anchor="middle" '
-                    f'style="font:600 10.5px {MONO}" fill="{c["sub"]}">{gly[kind]}</text>'
-                )
-        o.append("</g>")
+def _text(x: float, y: float, s: object, size: float = 12.5, color: str = INK, weight: int = 400,
+          mono: bool = False, anchor: str = "start") -> str:
+    return (f'<text x="{f(x)}" y="{f(y)}" text-anchor="{anchor}" font-family="{MONO if mono else SANS}" '
+            f'font-size="{_num(size)}" font-weight="{weight}" fill="{color}">{esc(s)}</text>')
 
-    cy = h - 26
-    o.append(f'<rect x="28" y="{h - 54}" width="{w - 56}" height="1" fill="url(#rule{sid})"/>')
-    tw, tg = 12, 4
-    tx0 = w - 28 - len(steps) * (tw + tg) + tg
-    for i, s in enumerate(steps):
-        x = tx0 + i * (tw + tg)
-        o.append(f'<rect class="tb" x="{x}" y="{cy - 4}" width="{tw}" height="2" rx="1" fill="{c["border"]}"/>')
-        tc = f"tk{i}"
-        o.append(f'<rect class="{tc}" x="{x}" y="{cy - 4}" width="{tw}" height="2" rx="1" fill="{c["accent"]}" opacity="0"/>')
-        end = total if i == len(steps) - 1 else step_starts[i] + (s.get("d") or 3)
-        anim(tc, op_frames([(step_starts[i], end)]))
-        cc = f"cp{i}"
-        nn = f"{i + 1:02d} / {len(steps):02d}"
-        o.append(
-            f'<g class="cap {cc}" opacity="0">'
-            f'<text x="28" y="{cy}" style="font:500 11px {MONO};letter-spacing:.06em" fill="{c["accent"]}">{nn}</text>'
-            f'<text x="92" y="{cy}" style="font:400 13.5px {SANS}" fill="{c["text"]}">{esc(s["c"])}</text></g>'
-        )
-        anim(cc, op_frames([(step_starts[i], end)]))
 
-    o.append(f'<text class="sum" x="28" y="{cy}" style="font:400 13.5px {SANS}" fill="{c["text"]}" opacity="0">{esc(spec.get("summary") or "")}</text>')
-    css.append("@media (prefers-reduced-motion: reduce){*{animation:none!important}.v{opacity:1!important}.cap,.cmt{opacity:0!important}.sum{opacity:1!important}.tb{opacity:0!important}.tr{stroke-dashoffset:0!important}}")
-    o.insert(3, "<style>" + "\n".join(css) + "</style>")
+def _box(n: dict) -> list[str]:
+    """One box: the outline, a small label over the title, the title, the lines under it."""
+    fill, outline, title_color = FILLS[n.get("fill") or KINDS.get(n.get("kind"), "plain")]
+    dash = ' stroke-dasharray="5 4"' if n.get("optional") else ""
+    out = [f'<rect x="{_num(n["x"])}" y="{_num(n["y"])}" width="{_num(n["w"])}" height="{_num(n["h"])}" '
+           f'rx="{_num(n["h"] / 2 if n.get("pill") else 5)}" fill="{fill}" stroke="{outline}" stroke-width="1.3"{dash}/>']
+    subs = n.get("sub") or []
+    subs = subs if isinstance(subs, list) else [subs]
+    title = n["title"][0] if isinstance(n["title"], list) else n["title"]
+    size = n.get("size") or (13 if n.get("mono") else 14)
+    height = (15 if n.get("k") else 0) + size * 0.75 + (7 + len(subs) * 16 - 4 if subs else 0)
+    x, top = n["x"] + n["w"] / 2, n["y"] + (n["h"] - height) / 2
+    if n.get("k"):
+        out.append(_text(x, top + 8, n["k"], 11, GREY, anchor="middle"))
+    base = top + (15 if n.get("k") else 0) + size * 0.75
+    out.append(_text(x, base, title, size, title_color, 700, bool(n.get("mono")), "middle"))
+    for i, sub in enumerate(subs):
+        code = isinstance(sub, dict)
+        out.append(_text(x, base + 19 + i * 16, sub["c"] if code else sub, 11.5 if code else 12.5, INK, mono=code, anchor="middle"))
+    return out
+
+
+def build_svg(spec: dict) -> str:
+    """One plain flowchart, cropped to what is drawn."""
+    check_fit(spec)
+    sid = re.sub(r"[^a-z0-9]", "", spec["id"], flags=re.I)
+    nodes = spec.get("nodes") or []
+    groups = spec.get("groups") or []
+    nodes_by_id = {n["id"]: n for n in nodes}
+    routes = [(e, route(e, nodes_by_id)) for e in spec.get("edges") or []]
+    labels = label_boxes(spec)
+
+    ys = [v for b in nodes + groups for v in (b["y"], b["y"] + b["h"])]
+    ys += [p["y"] for _, pts in routes for p in pts]
+    ys += [v for b in labels for v in (b["y"] - b["h"] / 2, b["y"] + b["h"] / 2)]
+    ys += [v for t in spec.get("texts") or [] for v in (t["y"] - 12, t["y"] + 4)]
+    top, bottom, w = min(ys) - 14, max(ys) + 14, spec["w"]
+
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {f(top)} {w} {f(bottom - top)}" '
+         f'width="{w}" height="{f(bottom - top)}" role="img" aria-labelledby="t{sid} d{sid}">',
+         f'<title id="t{sid}">{esc(spec["title"])}</title><desc id="d{sid}">{esc(spec["desc"])}</desc>',
+         f'<defs><marker id="a{sid}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" '
+         f'orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{LINE}"/></marker></defs>',
+         f'<rect x="0" y="{f(top)}" width="{w}" height="{f(bottom - top)}" fill="#ffffff"/>']
+    for ln in spec.get("lines") or []:
+        o.append(f'<path d="M{_num(ln["x1"])} {_num(ln["y1"])}L{_num(ln["x2"])} {_num(ln["y2"])}" stroke="#94a3b8" stroke-dasharray="4 4"/>')
+    for g in groups:
+        o.append(f'<rect x="{_num(g["x"])}" y="{_num(g["y"])}" width="{_num(g["w"])}" height="{_num(g["h"])}" rx="7" '
+                 f'fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>')
+        if g.get("label"):
+            o.append(f'<rect x="{_num(g["x"] + 8)}" y="{_num(g["y"] + 4)}" width="{f(len(g["label"]) * 6.6 + 8)}" height="17" fill="#ffffff"/>')
+            o.append(_text(g["x"] + 12, g["y"] + 17, g["label"], 12, "#1d4ed8", 700))
+        if g.get("text"):
+            o.append(_text(g["x"] + 16, g["y"] + g["h"] / 2 + (-2 if g.get("sub") else 5), g["text"], 13.5, "#1d4ed8", 700))
+            if g.get("sub"):
+                o.append(_text(g["x"] + 16, g["y"] + g["h"] / 2 + 15, g["sub"], 12.5, GREY))
+    for e, pts in routes:
+        dash = ' stroke-dasharray="5 4"' if e.get("dashed") else ""
+        arrow = "" if e.get("noArrow") else f' marker-end="url(#a{sid})"'
+        o.append(f'<path d="{path_d(pts, 0)}" fill="none" stroke="{LINE}" stroke-width="1.4"{dash}{arrow}/>')
+    for t in spec.get("texts") or []:
+        o.append(_text(t["x"], t["y"], t["s"], t.get("size") or 12.5, GREY, t.get("weight") or 400, bool(t.get("mono")), t.get("anchor") or "start"))
+    for b in labels:
+        o.append(f'<rect x="{f(b["x"] - b["w"] / 2)}" y="{f(b["y"] - b["h"] / 2)}" width="{f(b["w"])}" height="{f(b["h"])}" fill="#ffffff"/>')
+        for i, line in enumerate(b["lines"]):
+            o.append(_text(b["x"], b["y"] - b["h"] / 2 + 13 + i * 14, line, 12, INK, 600, anchor="middle"))
+    for n in nodes:
+        o += _box(n)
     o.append("</svg>")
-    return "\n".join(o)
+    return "\n".join(o) + "\n"
 
 
 CONTROLS = (
@@ -560,7 +355,7 @@ SPECS_README = [{'id': 'core-flow',
           'back with its sources.',
   'summary': 'workflow.yml, check, agent factory, engine, then OVMS or a local model on an Intel '
              'CPU, GPU or NPU. Answer + sources.',
-  'groups': [{'x': 694, 'y': 64, 'w': 166, 'h': 204, 'label': 'runs the model'},
+  'groups': [{'x': 694, 'y': 64, 'w': 166, 'h': 204, 'label': 'Runs the model'},
              {'x': 24,
               'y': 284,
               'w': 836,
@@ -653,8 +448,8 @@ SPECS_README = [{'id': 'core-flow',
             {'id': 'e3', 'from': 'factory', 'to': 'engine'},
             {'id': 'e4', 'from': 'engine', 'to': 'ovms', 'ft': 0.4},
             {'id': 'e5', 'from': 'engine', 'to': 'local', 'ft': 0.75, 'tt': 0.3},
-            {'id': 'e6', 'from': 'local', 'to': 'gpu', 'fs': 'b', 'ts': 't', 'ft': 0.5, 'my': 274},
-            {'id': 'e7', 'pts': [[706, 231], [164, 231]]}],
+            {'id': 'e6', 'pts': [[777, 268], [777, 284]]},
+            {'id': 'e7', 'pts': [[592, 188], [592, 231], [164, 231]]}],
   'steps': [{'n': ['yaml'],
              'c': 'You write one file, workflow.yml: the model, its device, the tools and the '
                   'engine.'},
@@ -751,7 +546,7 @@ SPECS_README = [{'id': 'core-flow',
             {'id': 'l2', 'from': 'dec', 'to': 'tool', 'fs': 'b', 'ts': 't', 'label': 'yes'},
             {'id': 'l3', 'from': 'tool', 'to': 'result', 'fs': 'l', 'ts': 'r'},
             {'id': 'l4', 'from': 'result', 'to': 'model', 'fs': 't', 'ts': 'b'},
-            {'id': 'l5', 'from': 'dec', 'to': 'answer', 'label': 'no', 'lx': 686, 'ly': 130}],
+            {'id': 'l5', 'from': 'dec', 'to': 'answer', 'label': 'no'}],
   'steps': [{'n': ['q'], 'c': 'You ask a question.', 'd': 2.2},
             {'e': ['qm'],
              'n': ['model'],
@@ -838,8 +633,8 @@ SPECS_README = [{'id': 'core-flow',
             {'id': 'y4', 'from': 'yaml', 'to': 'oai', 'mx': 250},
             {'id': 'o1', 'from': 'native', 'to': 'ovms', 'tt': 0.2, 'mx': 562},
             {'id': 'o2', 'from': 'react', 'to': 'ovms', 'tt': 0.4, 'mx': 562},
-            {'id': 'o3', 'from': 'llama', 'to': 'ovms', 'tt': 0.6, 'mx': 562},
-            {'id': 'o4', 'from': 'oai', 'to': 'ovms', 'tt': 0.8, 'mx': 562}],
+            {'id': 'o3', 'from': 'llama', 'to': 'ovms', 'tt': 0.8, 'mx': 562},
+            {'id': 'o4', 'from': 'oai', 'to': 'ovms', 'tt': 0.95, 'mx': 562}],
   'steps': [{'n': ['yaml'],
              'c': 'agent.type is the one line that picks the engine. Tools and prompt stay as they '
                   'are.'},
@@ -872,8 +667,8 @@ SPECS_README = [{'id': 'core-flow',
           'closest chunks are found, and the model answers from them and names the source files.',
   'summary': 'Index once: files to chunks to 384 numbers to sqlite-vec. Each question: embed, find '
              'the closest chunks, answer with sources.',
-  'groups': [{'x': 24, 'y': 64, 'w': 836, 'h': 118, 'label': 'index once'},
-             {'x': 24, 'y': 198, 'w': 836, 'h': 134, 'label': 'every question'}],
+  'groups': [{'x': 24, 'y': 64, 'w': 836, 'h': 118, 'label': 'Index once'},
+             {'x': 24, 'y': 198, 'w': 836, 'h': 134, 'label': 'Every question'}],
   'nodes': [{'id': 'files',
              'x': 40,
              'y': 92,
@@ -980,8 +775,8 @@ SPECS_README = [{'id': 'core-flow',
           'to text to the CPU. With only a CPU, everything runs on the CPU.',
   'summary': 'AI PC: LLM and vision on GPU, embeddings on NPU, whisper on CPU. CPU only: '
              'everything on CPU.',
-  'groups': [{'x': 24, 'y': 64, 'w': 520, 'h': 268, 'label': 'intel ai pc: cpu + gpu + npu'},
-             {'x': 560, 'y': 64, 'w': 300, 'h': 268, 'label': 'cpu only: a mac, a dev laptop'}],
+  'groups': [{'x': 24, 'y': 64, 'w': 520, 'h': 268, 'label': 'Intel AI PC: CPU + GPU + NPU'},
+             {'x': 560, 'y': 64, 'w': 300, 'h': 268, 'label': 'CPU only: a Mac, a dev laptop'}],
   'nodes': [{'id': 'llm',
              'x': 40,
              'y': 96,
@@ -1471,27 +1266,14 @@ SPECS_README = [{'id': 'core-flow',
             {'id': 'a5',
              'from': 'ask',
              'to': 'panel',
-             'label': 'asked',
-             'lx': 658,
-             'ly': 174},
+             'label': 'asked'},
             {'id': 'a6',
              'from': 'panel',
              'to': 'run',
              'fs': 't',
              'ts': 'b',
-             'label': 'allowed',
-             'lx': 773,
-             'ly': 128},
-            {'id': 'a7',
-             'from': 'ask',
-             'to': 'no',
-             'fs': 'b',
-             'ts': 'l',
-             'ft': 0.5,
-             'tt': 0.3,
-             'label': 'nobody there',
-             'lx': 551,
-             'ly': 236},
+             'label': 'allowed'},
+            {'id': 'a7', 'from': 'ask', 'to': 'no', 'fs': 'b', 'ts': 't', 'my': 234, 'label': 'nobody there'},
             {'id': 'a8', 'from': 'deny', 'to': 'no'}],
   'steps': [{'n': ['model'], 'c': 'The model asks for a tool, or for a subagent.', 'd': 2.4},
             {'e': ['a0'],
@@ -1527,14 +1309,14 @@ SPECS_ARCH = [{'id': 'stack',
           'the stack. A plano gateway is optional and outside OVAT.',
   'summary': 'Interfaces, config, engines, providers and tools, serving, hardware. Telemetry runs '
              'alongside.',
-  'groups': [{'x': 24, 'y': 64, 'w': 636, 'h': 60, 'label': '1  interfaces'},
-             {'x': 24, 'y': 140, 'w': 636, 'h': 60, 'label': '2  configuration'},
-             {'x': 24, 'y': 216, 'w': 636, 'h': 60, 'label': '3  agent engines'},
-             {'x': 24, 'y': 292, 'w': 636, 'h': 60, 'label': '4  providers and tools'},
-             {'x': 24, 'y': 368, 'w': 636, 'h': 60, 'label': '5  serving and runtime'},
-             {'x': 24, 'y': 444, 'w': 636, 'h': 60, 'label': '6  intel hardware'},
-             {'x': 676, 'y': 64, 'w': 184, 'h': 364, 'label': 'telemetry, alongside'},
-             {'x': 676, 'y': 444, 'w': 184, 'h': 60, 'label': 'optional, outside ovat'}],
+  'groups': [{'x': 24, 'y': 64, 'w': 636, 'h': 60, 'label': '1  Interfaces'},
+             {'x': 24, 'y': 140, 'w': 636, 'h': 60, 'label': '2  Configuration'},
+             {'x': 24, 'y': 216, 'w': 636, 'h': 60, 'label': '3  Agent engines'},
+             {'x': 24, 'y': 292, 'w': 636, 'h': 60, 'label': '4  Providers and tools'},
+             {'x': 24, 'y': 368, 'w': 636, 'h': 60, 'label': '5  Serving and runtime'},
+             {'x': 24, 'y': 444, 'w': 636, 'h': 60, 'label': '6  Intel hardware'},
+             {'x': 676, 'y': 64, 'w': 184, 'h': 364, 'label': 'Telemetry, alongside'},
+             {'x': 676, 'y': 444, 'w': 184, 'h': 60, 'label': 'Optional, outside OVAT'}],
   'nodes': [{'id': 'cli',
              'x': 40,
              'y': 88,
@@ -1788,7 +1570,7 @@ SPECS_ARCH = [{'id': 'stack',
           'line and an exit code come back.',
   'summary': 'Load, build, then loop with OVMS and the tools until a reply has no tool calls. '
              'Answer, sources, exit code.',
-  'groups': [{'x': 476, 'y': 308, 'w': 384, 'h': 132, 'label': 'loop, max_iterations'}],
+  'groups': [{'x': 476, 'y': 308, 'w': 384, 'h': 132, 'label': 'Loop, max_iterations'}],
   'lines': [{'x1': 70, 'y1': 104, 'x2': 70, 'y2': 520},
             {'x1': 190, 'y1': 104, 'x2': 190, 'y2': 520},
             {'x1': 310, 'y1': 104, 'x2': 310, 'y2': 520},
@@ -2225,9 +2007,7 @@ SPECS_ARCH = [{'id': 'stack',
              'ts': 'b',
              'tt': 0.2,
              'my': 172,
-             'label': 'yes',
-             'lx': 94,
-             'ly': 172},
+             'label': 'yes'},
             {'id': 'cb', 'from': 'cap', 'to': 'errB', 'fs': 'b', 'ts': 't', 'label': 'no'},
             {'id': 'rl', 'from': 'read', 'to': 'label', 'label': 'no', 'lx': 544, 'ly': 100},
             {'id': 'la', 'from': 'label', 'to': 'errA', 'label': 'yes', 'lx': 756, 'ly': 100},
@@ -2285,10 +2065,10 @@ SPECS_ARCH = [{'id': 'stack',
           'TextEmbeddingPipeline or OVMS /v3/embeddings. RetrieverProvider: sqlite-vec on disk or '
           'numpy in memory. VLMProvider: openvino_genai VLMPipeline.',
   'summary': 'LLM, embeddings, retriever, vision: four interfaces, each with its own backends.',
-  'groups': [{'x': 24, 'y': 64, 'w': 200, 'h': 270, 'label': 'llmprovider'},
-             {'x': 236, 'y': 64, 'w': 200, 'h': 270, 'label': 'embeddingsprovider'},
-             {'x': 448, 'y': 64, 'w': 200, 'h': 270, 'label': 'retrieverprovider'},
-             {'x': 660, 'y': 64, 'w': 200, 'h': 270, 'label': 'vlmprovider'}],
+  'groups': [{'x': 24, 'y': 64, 'w': 200, 'h': 270, 'label': 'LLMProvider'},
+             {'x': 236, 'y': 64, 'w': 200, 'h': 270, 'label': 'EmbeddingsProvider'},
+             {'x': 448, 'y': 64, 'w': 200, 'h': 270, 'label': 'RetrieverProvider'},
+             {'x': 660, 'y': 64, 'w': 200, 'h': 270, 'label': 'VLMProvider'}],
   'nodes': [{'id': 'l1',
              'x': 36,
              'y': 92,
@@ -2368,10 +2148,10 @@ SPECS_ARCH = [{'id': 'stack',
   'kicker': 'where a tool comes from',
   'title': 'Where a tool comes from',
   'desc': 'A tool is either builtin, with its schema from SCHEMA and a function bound by the '
-          'factory, or mcp_stdio, where MCPStdioServer launches the server, lists its tools and '
-          'calls them. Both reach the agent loop in the same shape, so the loop cannot tell them '
+          'factory, or an MCP server (mcp_stdio, mcp_http or mcp_sse), whose tools OVAT lists and '
+          'calls. Both reach the agent loop in the same shape, so the loop cannot tell them '
           'apart.',
-  'summary': 'builtin or mcp_stdio. Both arrive in the same shape, so the loop treats them the '
+  'summary': 'builtin or an MCP server. Both arrive in the same shape, so the loop treats them the '
              'same.',
   'nodes': [{'id': 'need',
              'x': 24,
@@ -2395,9 +2175,8 @@ SPECS_ARCH = [{'id': 'stack',
              'y': 184,
              'w': 210,
              'h': 92,
-             'title': 'mcp_stdio',
-             'mono': True,
-             'sub': ['MCPStdioServer:', 'launch, list_tools,', 'call_tool']},
+             'title': 'MCP server',
+             'sub': [{'c': 'mcp_stdio, mcp_http'}, {'c': 'or mcp_sse'}, 'list_tools, call_tool']},
             {'id': 'loop', 'x': 700, 'y': 140, 'w': 160, 'h': 60, 'title': 'Agent loop'},
             {'id': 'note',
              'x': 420,
@@ -2414,14 +2193,14 @@ SPECS_ARCH = [{'id': 'stack',
             {'id': 'ml', 'from': 'm', 'to': 'loop', 'tt': 0.67, 'mx': 665},
             {'id': 'mn', 'from': 'm', 'to': 'note', 'fs': 'b', 'ts': 't', 'dashed': True}],
   'steps': [{'n': ['need'], 'c': 'The agent needs a tool. Where does it come from?', 'd': 2.6},
-            {'e': ['nt'], 'n': ['type'], 'c': 'Each tool has a type: builtin or mcp_stdio.'},
+            {'e': ['nt'], 'n': ['type'], 'c': 'Each tool has a type: builtin, or one of the three MCP types.'},
             {'e': ['tb'],
              'n': ['b'],
              'c': 'builtin: the schema comes from SCHEMA and the factory binds the function.'},
             {'e': ['bl'], 'n': ['loop'], 'c': 'It goes into the agent loop.', 'd': 2.4},
             {'e': ['tm'],
              'n': ['m'],
-             'c': 'mcp_stdio: MCPStdioServer launches the server, lists its tools and calls them.'},
+             'c': 'MCP: OVAT launches or reaches the server, lists its tools and calls them.'},
             {'e': ['ml'], 'n': ['loop'], 'c': 'It goes into the same loop.', 'd': 2.4},
             {'e': ['mn'],
              'n': ['note'],
@@ -2551,9 +2330,7 @@ SPECS_ARCH = [{'id': 'stack',
              'fs': 'l',
              'ts': 'r',
              'tt': 0.28,
-             'label': 'yes',
-             'lx': 726,
-             'ly': 264},
+             'label': 'yes'},
             {'id': 'ue', 'pts': [[752, 92], [748, 92], [748, 222], [636, 222], [636, 236]]},
             {'id': 'er', 'from': 'ex', 'to': 'r', 'fs': 'b', 'ts': 't'}],
   'steps': [{'n': ['s'], 'c': 'ovat setup installs the OVMS server for this machine.', 'd': 2.6},
@@ -2688,7 +2465,7 @@ SPECS_ARCH = [{'id': 'stack',
             {'id': 'b', 'from': 'loc', 'to': 'fd'},
             {'id': 'c', 'from': 'fd', 'to': 'offer', 'fs': 'b', 'ts': 't', 'ft': 0.3, 'my': 172},
             {'id': 'd', 'from': 'fd', 'to': 'ref', 'fs': 'b', 'ts': 't', 'ft': 0.7, 'my': 172},
-            {'id': 'e', 'from': 'fd', 'to': 'env', 'label': 'yes', 'lx': 531, 'ly': 112},
+            {'id': 'e', 'from': 'fd', 'to': 'env', 'label': 'yes'},
             {'id': 'f', 'from': 'env', 'to': 'sp'},
             {'id': 'g', 'from': 'sp', 'to': 'wt', 'fs': 'b', 'ts': 't'},
             {'id': 'h', 'from': 'wt', 'to': 'rdy', 'fs': 'b', 'ts': 't'},
@@ -2898,7 +2675,7 @@ SPECS_ARCH = [{'id': 'stack',
             {'id': 'b', 'from': 'c', 'to': 'l', 'fs': 'b', 'ts': 't', 'label': 'no'},
             {'id': 'd', 'from': 'c', 'to': 'm', 'label': 'yes'},
             {'id': 'e', 'from': 'm', 'to': 'v', 'fs': 'b', 'ts': 't', 'label': 'no'},
-            {'id': 'g', 'from': 'm', 'to': 'u', 'tt': 0.34, 'label': 'yes', 'lx': 680, 'ly': 124}],
+            {'id': 'g', 'from': 'm', 'to': 'u', 'tt': 0.34, 'label': 'yes'}],
   'steps': [{'n': ['f'],
              'c': 'OVAT looks inside a model folder to decide what kind of model it is.'},
             {'e': ['a'], 'n': ['c'], 'c': 'Are there OpenVINO vision or language-model files?'},
@@ -3096,6 +2873,34 @@ SPECS_ARCH = [{'id': 'stack',
 
 DIAGRAMS = SPECS_README + SPECS_ARCH
 
+# What the plain boxes are, where a color helps. A box with a `kind` has one already.
+_FILLED = {
+    "core-flow": {"file": "yaml", "model": "ovms local"},
+    "agent-loop": {"model": "model", "ok": "tool"},
+    "engines": {"file": "yaml", "model": "ovms"},
+    "rag": {"file": "files store", "model": "emb qe"},
+    "devices": {"model": "gpu", "file": "npu", "ok": "cpu all"},
+    "agent-tui": {"model": "ovms", "ok": "wrap"},
+    "subagents": {"agent": "wf api a2a", "model": "main"},
+    "a2a-flow": {"agent": "caller", "file": "d1 d2 d3 d4", "ok": "tools"},
+    "approval-flow": {"model": "wrap", "ok": "allow", "fail": "deny", "file": "panel"},
+    "stack": {"file": "yaml", "model": "ovms genai", "ok": "builtin mcp"},
+    "run-sequence": {"ok": "tool", "model": "ovms"},
+    "load-config": {"file": "yaml"},
+    "loop-exits": {"model": "ask", "ok": "act"},
+    "providers": {"model": "l1 l2 m1 m2 v1", "file": "r1 r2"},
+    "tool-source": {"ok": "b m"},
+    "serve": {"model": "sp"},
+    "device-routing": {"model": "c1 c2 c3"},
+    "model-scout": {"file": "f", "ok": "v"},
+    "plano": {"agent": "p b", "model": "v"},
+}
+for _spec in DIAGRAMS:
+    for _fill, _ids in _FILLED.get(_spec["id"], {}).items():
+        for _node in _spec["nodes"]:
+            if _node["id"] in _ids.split():
+                _node["fill"] = _fill
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -3104,10 +2909,9 @@ def main() -> None:
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     for spec in DIAGRAMS:
-        for theme in ("light", "dark"):
-            path = args.out / f"{spec['id']}-{theme}.svg"
-            path.write_text(build_svg(spec, theme), encoding="utf-8")
-            print("wrote", path.name)
+        path = args.out / f"{spec['id']}.svg"
+        path.write_text(build_svg(spec), encoding="utf-8")
+        print("wrote", path.name)
         if args.site_out:
             args.site_out.mkdir(parents=True, exist_ok=True)
             (args.site_out / f"{spec['id']}.html").write_text(build_site(spec) + "\n", encoding="utf-8")

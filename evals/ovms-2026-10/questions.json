@@ -1,0 +1,198 @@
+[
+ {
+  "id": "R1",
+  "group": "rag",
+  "question": "What is OVAT's memory budget? Cite the file.",
+  "must_contain": [
+   [
+    "8 gb",
+    "8gb"
+   ]
+  ]
+ },
+ {
+  "id": "R2",
+  "group": "rag",
+  "question": "According to my documents, which device does OVAT route Whisper to?",
+  "must_contain": [
+   [
+    "cpu"
+   ]
+  ]
+ },
+ {
+  "id": "R3",
+  "group": "rag",
+  "question": "According to my documents, how many characters do neighbouring chunks share when indexing?",
+  "must_contain": [
+   [
+    "64"
+   ]
+  ]
+ },
+ {
+  "id": "R4",
+  "group": "rag",
+  "question": "Search my documents for OVAT's memory budget, then search them again for how Whisper is routed, and answer both.",
+  "must_contain": [
+   [
+    "8 gb",
+    "8gb"
+   ],
+   [
+    "cpu"
+   ]
+  ]
+ },
+ {
+  "id": "A1",
+  "group": "audio",
+  "question": "What is said in examples/audio-multimodal/sample.wav?",
+  "must_contain": [
+   [
+    "how are you doing today"
+   ]
+  ]
+ },
+ {
+  "id": "A2",
+  "group": "audio",
+  "question": "Transcribe the audio file docs/jfk.wav and tell me what it says.",
+  "must_contain": [
+   [
+    "ask not what your country"
+   ]
+  ]
+ },
+ {
+  "id": "A3",
+  "group": "audio",
+  "question": "Transcribe both examples/audio-multimodal/sample.wav and docs/jfk.wav, then tell me which of the two mentions a country.",
+  "must_contain": [
+   [
+    "jfk"
+   ],
+   [
+    "country"
+   ]
+  ],
+  "must_contain_strict": [
+   [
+    "ask not what your country"
+   ],
+   [
+    "how are you doing"
+   ]
+  ]
+ },
+ {
+  "id": "V1",
+  "group": "images",
+  "question": "Describe the image at ovat/assets/intel-phase-1.png",
+  "must_contain": [
+   [
+    "intel"
+   ]
+  ],
+  "must_contain_strict": [
+   [
+    "logo",
+    "blue"
+   ]
+  ]
+ },
+ {
+  "id": "V2",
+  "group": "images",
+  "question": "What text is written in the image docs/assets/ovat-logo.png?",
+  "must_contain": [
+   [
+    "openvino"
+   ]
+  ]
+ },
+ {
+  "id": "V3",
+  "group": "images",
+  "question": "Describe the image ovat/assets/intel-phase-1.png and transcribe examples/audio-multimodal/sample.wav.",
+  "must_contain": [
+   [
+    "intel"
+   ],
+   [
+    "how are you doing today"
+   ]
+  ],
+  "must_contain_strict": [
+   [
+    "logo",
+    "blue"
+   ],
+   [
+    "how are you doing today"
+   ]
+  ]
+ },
+ {
+  "id": "D1",
+  "group": "docqa",
+  "question": "In the plano gateway setup described in my docs, which port does the id bridge listen on?",
+  "must_contain": [
+   [
+    "8001"
+   ]
+  ]
+ },
+ {
+  "id": "D2",
+  "group": "docqa",
+  "question": "Which OVMS build do my docs say to take for tool calling, python_on or python_off, and why?",
+  "must_contain": [
+   [
+    "python_on"
+   ]
+  ],
+  "must_contain_strict": [
+   [
+    "python_on"
+   ],
+   [
+    "cannot",
+    "can't",
+    "can not",
+    "unable",
+    "not able",
+    "doesn't support",
+    "does not support",
+    "no tool",
+    "not support",
+    "lacks",
+    "without"
+   ]
+  ]
+ },
+ {
+  "id": "D3",
+  "group": "docqa",
+  "question": "(withheld: asks about a private local note)",
+  "must_contain": null
+ },
+ {
+  "id": "N1",
+  "group": "npu",
+  "question": "According to my docs, how long did Qwen3-8B take to compile for the NPU?",
+  "must_contain": [
+   [
+    "36 s",
+    "36s",
+    "36 seconds"
+   ]
+  ]
+ },
+ {
+  "id": "N2",
+  "group": "npu",
+  "question": "(withheld: asks about a private local note)",
+  "must_contain": null
+ }
+]

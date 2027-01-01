@@ -7,10 +7,7 @@ OVAT has its own version of that loop (`agent.type: native`). This example
 runs the same workflow through **LangChain** instead, to show that the loop is
 a part you can swap, not the product itself.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../docs/assets/diagrams/engines-dark.svg">
-  <img src="../../docs/assets/diagrams/engines-light.svg" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
-</picture>
+<img src="../../docs/assets/diagrams/engines.svg" alt="agent.type in workflow.yml selects one of four engines: native (built in), react (LangChain), llamaindex or openai-agents. All four talk to the same OVMS server with the same model, tools and endpoint.">
 
 ## Run it
 
