@@ -34,10 +34,11 @@ An "AI agent" is a simple idea: a model that can call your functions. Ask it
 about a file, and instead of guessing, it calls `search_docs` and reads the
 answer back to you.
 
-The loop that resends the conversation to the model and runs the tools it asks for, 
-a JSON schema for every tool, retries and does error handling for when the model or 
-a tool gets it wrong, and the setup starts a model server on the right device. Change 
-the framework, the model or the device, and a good part of that code changes too.
+You end up writing the same pieces by hand: the loop that resends the conversation to
+the model and runs the tools it asks for, a JSON schema for every tool, retries and
+error handling for when the model or a tool gets it wrong, and the setup that starts
+a model server on the right device. Change the framework, the model or the device, and
+a good part of that code changes too.
 
 Here is the smallest version of that loop, against a local model server:
 
@@ -214,9 +215,9 @@ pip install ovat
 ovat setup
 ```
 
-The few system packages are listed below: 
+`ovat setup` does three things:
 
-- `ovat setup` works out which operating system you are on (and on Linux, which distribution).
+- Works out which operating system you are on (and on Linux, which distribution).
 - Downloads the matching OpenVINO Model Server archive.
 - Checks its SHA-256, and unpacks it into `~/.ovat/ovms`, a folder OVAT already searches. 
 
