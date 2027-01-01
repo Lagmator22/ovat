@@ -347,11 +347,17 @@ order as ARCHITECTURE.md.
   | | OVMS 2026.2.1 | OVMS 2026.4.1 |
   | --- | --- | --- |
   | correct answers | 42 / 60 | **56 / 60** |
-  | same answer on every repeat | no (up to 5 different answers in 5 runs) | yes |
+  | one question asked 5 times or more, temperature 0 | up to 5 different answers in 5 runs | the same answer 10 times out of 10 |
+  | all 15 questions asked twice, identical pairs | 24 / 60 | 47 / 60 |
   | peak memory of the GPU server | 17.3 GB | **4.9 GB** |
 
   14 answers went from wrong to right and none the other way (McNemar
-  p = 0.0001). Linux has not been measured on 2026.4.1.
+  p = 0.0001). Four engines on one question are not independent, so by
+  question: 9 of 15 improved and none got worse (sign test, p = 0.004). Of the
+  13 pairs that still differ on 2026.4.1, 12 use the vision model, which runs
+  outside OVMS. Linux has not been measured on 2026.4.1. The questions, the
+  answers and the script that computes these numbers are in
+  [`evals/ovms-2026-10/`](../evals/ovms-2026-10/).
 
 ### D27. `setup` and `doctor` check the installed version
 
