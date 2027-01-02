@@ -29,6 +29,24 @@ MAX_REDIRECTS = 20
 _VOID_SKIP = {"embed"}
 _AWS_V6_METADATA = ipaddress.ip_network("fd00:ec2::/32")
 _LITERAL_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+# Older Python (<3.10.15 / <3.11.10 / <3.12.4, pre-gh-113171) omitted parts of
+# 192.0.0.0/24 (such as 192.0.0.8) and several special-use IPv6 ranges from
+# ipaddress.is_private / is_global, and lacks RFC 9637 3fff::/20.
+_NON_GLOBAL_V4 = (
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("192.0.0.0/24"),
+    ipaddress.ip_network("192.88.99.0/24"),
+)
+_GLOBAL_V4_EXCEPTIONS = frozenset((
+    ipaddress.ip_address("192.0.0.9"),
+    ipaddress.ip_address("192.0.0.10"),
+))
+_NON_GLOBAL_V6 = (
+    ipaddress.ip_network("64:ff9b:1::/48"),
+    ipaddress.ip_network("2002::/16"),
+    ipaddress.ip_network("3fff::/20"),
+    ipaddress.ip_network("5f00::/16"),
+)
 # Download slightly more than the kept text budget because HTML markup shrinks
 # substantially when converted to plain text.
 MAX_DOWNLOAD_BYTES = 4_000_000
@@ -269,6 +287,17 @@ def _decode(data: bytes, content_type: str) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+def _is_non_global(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Return True when `ip` is not globally reachable across Python >=3.10."""
+    if ip.is_private or not ip.is_global:
+        return True
+    if isinstance(ip, ipaddress.IPv4Address):
+        if ip in _GLOBAL_V4_EXCEPTIONS:
+            return False
+        return any(ip in net for net in _NON_GLOBAL_V4)
+    return ip.is_site_local or any(ip in net for net in _NON_GLOBAL_V6)
+
+
 def _check_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address,
               host: str, allow_private_lan: bool) -> str | None:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
@@ -282,9 +311,9 @@ def _check_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address,
         return "refusing to fetch a link-local or cloud metadata address."
     if ip.is_unspecified or ip.is_multicast:
         return "refusing to fetch a reserved or unspecified address."
-    # is_global also covers shared address space (100.64.0.0/10), which
-    # is_private misses on python 3.10.
-    if (ip.is_private or not ip.is_global) and not allow_private_lan:
+    # is_global and _is_non_global cover shared address space (100.64.0.0/10)
+    # and special-use blocks (e.g. 192.0.0.0/24) missed by older ipaddress.
+    if _is_non_global(ip) and not allow_private_lan:
         return "refusing to fetch a private network address."
     if ip.is_reserved and not ip.is_private:
         return "refusing to fetch a reserved or unspecified address."
